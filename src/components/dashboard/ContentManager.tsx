@@ -466,7 +466,7 @@ export function ContentManager() {
       {/* After sales page */}
       <ContentCard
         title="After sales page"
-        description="The website's After Sales page: hero, workshop services, warranty band and service booking. Leave a field empty to hide that element."
+        description="The website's After Sales page: hero, photo tiles, warranty band and service booking. Leave a tile title empty to hide that tile."
       >
         <div className="space-y-6">
           <div className="grid gap-4 sm:grid-cols-2">
@@ -504,10 +504,16 @@ export function ContentManager() {
           </div>
 
           <div className="space-y-4">
-            {[1, 2, 3, 4].map((n) => (
+            <p className="text-xs text-[#6f7578]">
+              Photo tiles shown in rows of 4 / 3 / 3 below the hero. Each tile links to an
+              internal page (models, accessories, parts, test-ride, contact, about) or a full
+              https URL — or use #service-booking to scroll to the booking desk.
+            </p>
+            {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
               <div key={n} className="rounded-lg border border-line p-4">
                 <p className="mb-3 font-mono text-xs uppercase tracking-[0.2em] text-[#6f7578]">
-                  Service slot {n}
+                  Tile slot {n}
+                  {n <= 4 ? ' · top row' : n <= 7 ? ' · middle row' : ' · bottom row'}
                 </p>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field label="Title">
@@ -518,12 +524,28 @@ export function ContentManager() {
                       placeholder="e.g. Periodic maintenance"
                     />
                   </Field>
-                  <Field label="Description" className="sm:col-span-2">
+                  <Field label="Link">
+                    <Input
+                      value={draft[`aftersales_service${n}_link`] ?? ''}
+                      onChange={(e) => set(`aftersales_service${n}_link`, e.target.value)}
+                      disabled={!canEdit}
+                      placeholder="e.g. parts · test-ride · #service-booking · https://…"
+                    />
+                  </Field>
+                  <Field label="Short description" className="sm:col-span-2">
                     <Textarea
                       rows={2}
                       value={draft[`aftersales_service${n}_text`] ?? ''}
                       onChange={(e) => set(`aftersales_service${n}_text`, e.target.value)}
                       disabled={!canEdit}
+                    />
+                  </Field>
+                  <Field label="Image" className="sm:col-span-2">
+                    <ImageInput
+                      value={draft[`aftersales_service${n}_image`] ?? ''}
+                      onChange={(url) => set(`aftersales_service${n}_image`, url)}
+                      disabled={!canEdit}
+                      alt={`After sales tile ${n}`}
                     />
                   </Field>
                 </div>
@@ -570,6 +592,68 @@ export function ContentManager() {
                 disabled={!canEdit}
               />
             </Field>
+          </div>
+        </div>
+      </ContentCard>
+
+      {/* After sales — Support FAQ */}
+      <ContentCard
+        title="After sales — Support FAQ"
+        description="Questions shown in the Support section of the After Sales page. Group them by typing the same category name — categories appear in the order first used. A slot with an empty question is hidden."
+      >
+        <div className="space-y-6">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Support heading">
+              <Input
+                value={draft.aftersales_support_title ?? ''}
+                onChange={(e) => set('aftersales_support_title', e.target.value)}
+                disabled={!canEdit}
+                placeholder="e.g. Support"
+              />
+            </Field>
+            <Field label="Support intro" className="sm:col-span-2">
+              <Textarea
+                rows={2}
+                value={draft.aftersales_support_text ?? ''}
+                onChange={(e) => set('aftersales_support_text', e.target.value)}
+                disabled={!canEdit}
+              />
+            </Field>
+          </div>
+
+          <div className="space-y-4">
+            {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => (
+              <div key={n} className="rounded-lg border border-line p-4">
+                <p className="mb-3 font-mono text-xs uppercase tracking-[0.2em] text-[#6f7578]">
+                  Question slot {n}
+                </p>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label="Category">
+                    <Input
+                      value={draft[`aftersales_faq${n}_category`] ?? ''}
+                      onChange={(e) => set(`aftersales_faq${n}_category`, e.target.value)}
+                      disabled={!canEdit}
+                      placeholder="e.g. Motorcycles"
+                    />
+                  </Field>
+                  <Field label="Question">
+                    <Input
+                      value={draft[`aftersales_faq${n}_question`] ?? ''}
+                      onChange={(e) => set(`aftersales_faq${n}_question`, e.target.value)}
+                      disabled={!canEdit}
+                    />
+                  </Field>
+                  <Field label="Answer" className="sm:col-span-2">
+                    <Textarea
+                      rows={3}
+                      value={draft[`aftersales_faq${n}_answer`] ?? ''}
+                      onChange={(e) => set(`aftersales_faq${n}_answer`, e.target.value)}
+                      disabled={!canEdit}
+                    />
+                  </Field>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       </ContentCard>
