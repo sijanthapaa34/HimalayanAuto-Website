@@ -15,12 +15,18 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 
-export function ProductsPage({ kind }: { kind: 'ACCESSORY' | 'PART' }) {
+export function ProductsPage({
+  kind,
+  initialCategory,
+}: {
+  kind: 'ACCESSORY' | 'PART';
+  initialCategory?: string;
+}) {
   const { navigate } = useApp();
   const [products, setProducts] = useState<PublicProduct[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [category, setCategory] = useState('ALL');
+  const [category, setCategory] = useState(initialCategory ?? 'ALL');
   const [query, setQuery] = useState('');
 
   const load = useCallback(async () => {
@@ -40,11 +46,8 @@ export function ProductsPage({ kind }: { kind: 'ACCESSORY' | 'PART' }) {
     void load();
   }, [load]);
 
-  // Reset filters when switching between accessories and spare parts.
-  useEffect(() => {
-    setCategory('ALL');
-    setQuery('');
-  }, [kind]);
+  // Note: filters no longer need a reset effect — the page is remounted with
+  // a fresh key whenever the route's kind/category changes (see WebsiteApp).
 
   const categories = useMemo(
     () => Array.from(new Set(products.map((p) => p.category))),

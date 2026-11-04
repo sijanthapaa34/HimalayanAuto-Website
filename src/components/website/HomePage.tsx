@@ -10,7 +10,10 @@
 //     (dashboard-managed); picking a name in the bar jumps to that slide.
 //   • The featured "showpiece" bike is a single full-bleed photo — no detail
 //     grid on the home page.
-//   • Accessories & spare parts as long horizontal bands.
+//   • Accessories & spare parts as category slideshows (same style as
+//     events): one slide per category — a single photo, the category's
+//     items as description, and an Explore button that opens the listing
+//     pre-filtered to that category.
 //   • "Locate us" dark band for the Buddha Chowk showroom.
 // Everything is driven by the central database / dashboard content — no
 // hardcoded inventory or copy.
@@ -70,18 +73,8 @@ function HomeLoadingState() {
       <Skeleton className="h-[540px] w-full rounded-none md:h-[72vh] md:min-h-[540px]" />
       <Skeleton className="h-[500px] w-full rounded-none md:h-[64vh] md:min-h-[500px]" />
       <Skeleton className="h-[480px] w-full rounded-none md:h-[62vh] md:min-h-[480px]" />
-      <div className="mx-auto w-full max-w-7xl space-y-14 px-4 py-14 md:px-6 md:py-20">
-        {[0, 1].map((i) => (
-          <div key={i} className="grid items-center gap-8 md:grid-cols-2">
-            <Skeleton className="aspect-[16/10] w-full rounded-lg" />
-            <div className="space-y-4">
-              <Skeleton className="h-4 w-32" />
-              <Skeleton className="h-10 w-72" />
-              <Skeleton className="h-20 w-full" />
-            </div>
-          </div>
-        ))}
-      </div>
+      <Skeleton className="h-[500px] w-full rounded-none md:h-[64vh] md:min-h-[500px]" />
+      <Skeleton className="h-[500px] w-full rounded-none md:h-[64vh] md:min-h-[500px]" />
     </div>
   );
 }
@@ -95,6 +88,7 @@ interface Slide {
   title: string;
   blurb: string;
   location?: string;
+  action?: { label: string; onSelect: () => void };
 }
 
 function PhotoSlideshow({
@@ -198,6 +192,14 @@ function PhotoSlideshow({
                   {slide.location}
                 </p>
               ) : null}
+              {slide.action ? (
+                <Button
+                  onClick={slide.action.onSelect}
+                  className="mt-5 min-h-11 bg-accent-brand px-6 text-white hover:bg-accent-deep"
+                >
+                  {slide.action.label}
+                </Button>
+              ) : null}
             </div>
           </div>
         </div>
@@ -288,53 +290,6 @@ function SectionBar({
   );
 }
 
-// ─── Horizontal gear band (accessories / spare parts) ──────────────────
-
-function GearBand({
-  kicker,
-  title,
-  text,
-  image,
-  imageAlt,
-  cta,
-  onCta,
-  reverse = false,
-}: {
-  kicker: string;
-  title: string;
-  text: string;
-  image: string;
-  imageAlt: string;
-  cta: string;
-  onCta: () => void;
-  reverse?: boolean;
-}) {
-  return (
-    <div className="mx-auto grid w-full max-w-7xl items-center gap-8 px-4 py-12 md:grid-cols-2 md:px-6 md:py-16">
-      <div className={`overflow-hidden rounded-lg border border-line ${reverse ? 'md:order-2' : ''}`}>
-        <SafeImage
-          src={image}
-          alt={imageAlt}
-          className="aspect-[16/10] w-full object-cover transition-transform duration-300 hover:scale-[1.02]"
-        />
-      </div>
-      <div className={reverse ? 'md:order-1' : ''}>
-        <p className="font-mono text-xs uppercase tracking-[0.25em] text-accent-brand">{kicker}</p>
-        <h2 className="mt-2 font-serif text-2xl font-bold text-ink md:text-3xl">{title}</h2>
-        <div className="mt-3 h-0.5 w-12 rounded-full bg-accent-brand" aria-hidden />
-        <p className="mt-4 max-w-lg leading-relaxed text-[#3a4045]">{text}</p>
-        <Button
-          variant="outline"
-          onClick={onCta}
-          className="mt-6 min-h-11 border-accent-brand/40 text-accent-deep hover:bg-accent-brand hover:text-white"
-        >
-          {cta}
-        </Button>
-      </div>
-    </div>
-  );
-}
-
 // ─── Page ──────────────────────────────────────────────────────────────
 
 export function HomePage({ content }: { content: SiteContentMap }) {
@@ -343,6 +298,8 @@ export function HomePage({ content }: { content: SiteContentMap }) {
   const [accessories, setAccessories] = useState<PublicProduct[]>([]);
   const [parts, setParts] = useState<PublicProduct[]>([]);
   const [activeEvent, setActiveEvent] = useState(0);
+  const [activeAccessory, setActiveAccessory] = useState(0);
+  const [activePart, setActivePart] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -410,6 +367,32 @@ export function HomePage({ content }: { content: SiteContentMap }) {
     .filter((e) => e.title.trim() !== '');
 
   const waNumber = (content.showroom_whatsapp ?? '').replace(/[^\d]/g, '');
+
+  // Gear categories (accessories / spare parts): one slide per category —
+  // a single photo, the category's items as description, and an Explore
+  // button that opens the listing pre-filtered to that category.
+  const gearSlides = (
+    products: PublicProduct[],
+    page: 'accessories' | 'parts',
+    fallbackImage: string,
+  ): Slide[] =>
+    Array.from(new Set(products.map((p) => p.category))).map((cat, i) => {
+      const inCat = products.filter((p) => p.category === cat);
+      return {
+        key: `${page}-cat-${i}`,
+        image: inCat.find((p) => p.image)?.image || fallbackImage,
+        kicker: `${inCat.length} ${inCat.length === 1 ? 'item' : 'items'}`,
+        title: cat,
+        blurb: inCat.map((p) => p.name).join(' · '),
+        action: {
+          label: page === 'accessories' ? 'Explore accessories' : 'Explore spare parts',
+          onSelect: () => navigate({ page, category: cat }),
+        },
+      };
+    });
+
+  const accessorySlides = gearSlides(accessories, 'accessories', '/images/helmet.png');
+  const partSlides = gearSlides(parts, 'parts', '/images/brakepad.png');
 
   return (
     <>
@@ -492,50 +475,51 @@ export function HomePage({ content }: { content: SiteContentMap }) {
         </>
       ) : null}
 
-      {/* ── Accessories — section bar + long horizontal band ─────────── */}
-      <SectionBar
-        ariaLabel="Accessories"
-        title="Accessories"
-        items={accessories.slice(0, 4).map((p) => ({
-          key: p.id,
-          label: p.name,
-          onSelect: () => navigate({ page: 'accessories' }),
-        }))}
-      />
-      <section className="border-y border-line bg-mist">
-        <GearBand
-          kicker="Gear up"
-          title="Accessories"
-          text="Helmets, riding jackets, gloves and luggage — everything you need to outfit your CFMoto, fitted and ready at the showroom."
-          image={accessories.find((p) => p.image)?.image || '/images/helmet.png'}
-          imageAlt="CFMoto riding gear and accessories"
-          cta="Browse accessories"
-          onCta={() => navigate({ page: 'accessories' })}
-        />
-      </section>
+      {/* ── Accessories — section bar + category slideshow ───────────── */}
+      {accessorySlides.length > 0 ? (
+        <>
+          <SectionBar
+            ariaLabel="Accessories"
+            title="Accessories"
+            items={accessorySlides.map((s, i) => ({
+              key: s.key,
+              label: s.title,
+              accent: i === activeAccessory,
+              onSelect: () => setActiveAccessory(i),
+            }))}
+          />
+          <PhotoSlideshow
+            slides={accessorySlides}
+            heightClass="h-[500px] md:h-[64vh] md:min-h-[500px]"
+            label="Accessories category slideshow"
+            activeIndex={Math.min(activeAccessory, accessorySlides.length - 1)}
+            onActiveChange={setActiveAccessory}
+          />
+        </>
+      ) : null}
 
-      {/* ── Spare parts — section bar + long horizontal band ─────────── */}
-      <SectionBar
-        ariaLabel="Spare parts"
-        title="Spare parts"
-        items={parts.slice(0, 4).map((p) => ({
-          key: p.id,
-          label: p.name,
-          onSelect: () => navigate({ page: 'parts' }),
-        }))}
-      />
-      <section>
-        <GearBand
-          reverse
-          kicker="Workshop stock"
-          title="Spare parts"
-          text="Genuine CFMoto parts for the 250–450 range — filters, brakes, chains and more, fitted by our workshop or shipped Nepal-wide."
-          image={parts.find((p) => p.image)?.image || '/images/brakepad.png'}
-          imageAlt="Genuine CFMoto spare parts"
-          cta="Browse spare parts"
-          onCta={() => navigate({ page: 'parts' })}
-        />
-      </section>
+      {/* ── Spare parts — section bar + category slideshow ───────────── */}
+      {partSlides.length > 0 ? (
+        <>
+          <SectionBar
+            ariaLabel="Spare parts"
+            title="Spare parts"
+            items={partSlides.map((s, i) => ({
+              key: s.key,
+              label: s.title,
+              accent: i === activePart,
+              onSelect: () => setActivePart(i),
+            }))}
+          />
+          <PhotoSlideshow
+            slides={partSlides}
+            heightClass="h-[500px] md:h-[64vh] md:min-h-[500px]"
+            label="Spare parts category slideshow"
+            activeIndex={Math.min(activePart, partSlides.length - 1)}
+            onActiveChange={setActivePart}
+          />
+        </>
+      ) : null}
 
       {/* ── Locate us ────────────────────────────────────────────────── */}
       <section className="bg-ink text-white">

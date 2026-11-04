@@ -21,6 +21,8 @@ export interface WebsiteRoute {
   page: WebsitePage;
   slug?: string;
   prefillSlug?: string;
+  /** Optional category pre-filter for the accessories / parts listing. */
+  category?: string;
 }
 
 // ─── Auth ─────────────────────────────────────────────────────────────

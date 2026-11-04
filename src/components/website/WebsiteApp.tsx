@@ -236,9 +236,9 @@ function renderPage(route: WebsiteRoute, content: SiteContentMap) {
     case 'motorcycle-detail':
       return <MotorcycleDetailPage slug={route.slug ?? ''} content={content} />;
     case 'accessories':
-      return <ProductsPage kind="ACCESSORY" />;
+      return <ProductsPage key={`acc-${route.category ?? 'all'}`} kind="ACCESSORY" initialCategory={route.category} />;
     case 'parts':
-      return <ProductsPage kind="PART" />;
+      return <ProductsPage key={`part-${route.category ?? 'all'}`} kind="PART" initialCategory={route.category} />;
     case 'product-detail':
       return <ProductDetailPage slug={route.slug ?? ''} content={content} />;
     case 'about':
