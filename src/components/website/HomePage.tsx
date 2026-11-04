@@ -467,7 +467,7 @@ export function HomePage({ content }: { content: SiteContentMap }) {
                   onClick={() => navigate({ page: 'motorcycles' })}
                   className="mt-5 min-h-11 bg-accent-brand px-6 text-white hover:bg-accent-deep"
                 >
-                  Explore motorcycles
+                  Explore models
                 </Button>
               </div>
             </div>

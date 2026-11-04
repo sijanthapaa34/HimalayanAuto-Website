@@ -33,7 +33,7 @@ import { ProductsPage } from '@/components/website/ProductsPage';
 import { TestRidePage } from '@/components/website/TestRidePage';
 
 const NAV_ITEMS: { label: string; page: WebsiteRoute['page'] }[] = [
-  { label: 'Motorcycles', page: 'motorcycles' },
+  { label: 'Models', page: 'motorcycles' },
   { label: 'Accessories', page: 'accessories' },
   { label: 'Spare Parts', page: 'parts' },
   { label: 'About', page: 'about' },
@@ -41,7 +41,7 @@ const NAV_ITEMS: { label: string; page: WebsiteRoute['page'] }[] = [
 ];
 
 const FOOTER_LINKS: { label: string; page: WebsiteRoute['page'] }[] = [
-  { label: 'Motorcycles', page: 'motorcycles' },
+  { label: 'Models', page: 'motorcycles' },
   { label: 'Accessories', page: 'accessories' },
   { label: 'Spare Parts', page: 'parts' },
   { label: 'Test Ride', page: 'test-ride' },
@@ -51,8 +51,8 @@ const FOOTER_LINKS: { label: string; page: WebsiteRoute['page'] }[] = [
 
 const DEFAULT_TITLES: Record<string, string> = {
   home: 'CFMoto Pokhara — Authorized CFMoto Showroom in Pokhara',
-  motorcycles: 'Motorcycles — CFMoto Pokhara',
-  'motorcycle-detail': 'Motorcycles — CFMoto Pokhara',
+  motorcycles: 'Models — CFMoto Pokhara',
+  'motorcycle-detail': 'Models — CFMoto Pokhara',
   accessories: 'Accessories — CFMoto Pokhara',
   parts: 'Spare Parts — CFMoto Pokhara',
   'product-detail': 'CFMoto Pokhara',
