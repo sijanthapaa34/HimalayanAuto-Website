@@ -3,11 +3,13 @@
 // Public landing page, modelled on the Royal Enfield style:
 //   • Full-bleed hero SLIDESHOW of the models themselves (photo + model name +
 //     short description per slide), auto-advancing with arrows/dots/swipe.
-//   • RE-style dark SECTION BARS above Events / Featured / Accessories /
+//   • RE-style dark SECTION BARS below Events / Featured / Accessories /
 //     Spare parts — bold section name on the left, that section's items in
-//     columns separated by thin dividers (event names / bike name / products).
+//     columns separated by thin dividers (event names / bike name / categories).
 //   • EVENTS rendered as a full-bleed slideshow of huge event photos
 //     (dashboard-managed); picking a name in the bar jumps to that slide.
+//   • Photos are alive: a slow Ken Burns pan/zoom on every active slide and
+//     a gentle zoom-in while hovering.
 //   • The featured "showpiece" bike is a single full-bleed photo — no detail
 //     grid on the home page.
 //   • Accessories & spare parts as category slideshows (same style as
@@ -168,12 +170,18 @@ function PhotoSlideshow({
             i === active ? 'opacity-100' : 'pointer-events-none opacity-0'
           }`}
         >
-          <SafeImage
-            src={slide.image}
-            alt={slide.title}
-            loading={i === 0 ? 'eager' : 'lazy'}
-            className="absolute inset-0 h-full w-full object-cover"
-          />
+          <div
+            className={`absolute inset-0 transition-transform duration-[1600ms] ease-out ${
+              paused ? 'scale-[1.045]' : 'scale-100'
+            }`}
+          >
+            <SafeImage
+              src={slide.image}
+              alt={slide.title}
+              loading={i === 0 ? 'eager' : 'lazy'}
+              className={`h-full w-full object-cover ${i === active ? 'kenburns' : ''}`}
+            />
+          </div>
           <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/45 to-ink/10" aria-hidden />
           <div className="absolute inset-x-0 bottom-0">
             <div className="mx-auto w-full max-w-7xl px-4 pb-16 md:px-6 md:pb-20">
@@ -263,7 +271,7 @@ function SectionBar({
   ariaLabel: string;
 }) {
   return (
-    <nav aria-label={ariaLabel} className="border-b border-white/10 bg-ink text-white">
+    <nav aria-label={ariaLabel} className="border-y border-white/10 bg-ink text-white">
       <div className="mx-auto flex w-full max-w-7xl items-center gap-x-5 px-4 py-4 md:gap-x-7 md:px-6 md:py-5">
         <h2 className="shrink-0 font-serif text-xl font-bold md:text-2xl">{title}</h2>
         {items.length > 0 ? (
@@ -403,19 +411,9 @@ export function HomePage({ content }: { content: SiteContentMap }) {
         label="CFMoto model slideshow"
       />
 
-      {/* ── Events — section bar + huge-photo slideshow ──────────────── */}
+      {/* ── Events — huge-photo slideshow, section bar below ─────────── */}
       {events.length > 0 ? (
         <>
-          <SectionBar
-            ariaLabel="Events"
-            title="Events"
-            items={events.map((ev, i) => ({
-              key: `event-nav-${i}`,
-              label: ev.title,
-              accent: i === activeEvent,
-              onSelect: () => setActiveEvent(i),
-            }))}
-          />
           <PhotoSlideshow
             slides={events.map((ev, i) => ({
               key: `event-${i}`,
@@ -430,33 +428,33 @@ export function HomePage({ content }: { content: SiteContentMap }) {
             activeIndex={Math.min(activeEvent, events.length - 1)}
             onActiveChange={setActiveEvent}
           />
+          <SectionBar
+            ariaLabel="Events"
+            title="Events"
+            items={events.map((ev, i) => ({
+              key: `event-nav-${i}`,
+              label: ev.title,
+              accent: i === activeEvent,
+              onSelect: () => setActiveEvent(i),
+            }))}
+          />
         </>
       ) : null}
 
-      {/* ── Featured motorcycle — section bar + one full-bleed photo ──── */}
+      {/* ── Featured motorcycle — full-bleed photo, section bar below ─── */}
       {showpiece ? (
         <>
-          <SectionBar
-            ariaLabel="Featured"
-            title="Featured"
-            items={[
-              {
-                key: 'featured-nav',
-                label: showpieceLabel,
-                accent: true,
-                onSelect: () => navigate({ page: 'motorcycle-detail', slug: showpiece.slug }),
-              },
-            ]}
-          />
           <section
             aria-label="Featured motorcycle"
-            className="relative h-[480px] w-full overflow-hidden bg-ink md:h-[62vh] md:min-h-[480px]"
+            className="group relative h-[480px] w-full overflow-hidden bg-ink md:h-[62vh] md:min-h-[480px]"
           >
-            <SafeImage
-              src={showpiece.images[0]}
-              alt={`${showpieceLabel} — the current showpiece at CFMoto Pokhara`}
-              className="absolute inset-0 h-full w-full object-cover"
-            />
+            <div className="absolute inset-0 transition-transform duration-[1600ms] ease-out group-hover:scale-[1.045]">
+              <SafeImage
+                src={showpiece.images[0]}
+                alt={`${showpieceLabel} — the current showpiece at CFMoto Pokhara`}
+                className="kenburns-loop h-full w-full object-cover"
+              />
+            </div>
             <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/35 to-ink/5" aria-hidden />
             <div className="absolute inset-x-0 bottom-0">
               <div className="mx-auto w-full max-w-7xl px-4 pb-12 md:px-6 md:pb-16">
@@ -472,12 +470,31 @@ export function HomePage({ content }: { content: SiteContentMap }) {
               </div>
             </div>
           </section>
+          <SectionBar
+            ariaLabel="Featured"
+            title="Featured"
+            items={[
+              {
+                key: 'featured-nav',
+                label: showpieceLabel,
+                accent: true,
+                onSelect: () => navigate({ page: 'motorcycle-detail', slug: showpiece.slug }),
+              },
+            ]}
+          />
         </>
       ) : null}
 
-      {/* ── Accessories — section bar + category slideshow ───────────── */}
+      {/* ── Accessories — category slideshow, section bar below ──────── */}
       {accessorySlides.length > 0 ? (
         <>
+          <PhotoSlideshow
+            slides={accessorySlides}
+            heightClass="h-[500px] md:h-[64vh] md:min-h-[500px]"
+            label="Accessories category slideshow"
+            activeIndex={Math.min(activeAccessory, accessorySlides.length - 1)}
+            onActiveChange={setActiveAccessory}
+          />
           <SectionBar
             ariaLabel="Accessories"
             title="Accessories"
@@ -488,19 +505,19 @@ export function HomePage({ content }: { content: SiteContentMap }) {
               onSelect: () => setActiveAccessory(i),
             }))}
           />
-          <PhotoSlideshow
-            slides={accessorySlides}
-            heightClass="h-[500px] md:h-[64vh] md:min-h-[500px]"
-            label="Accessories category slideshow"
-            activeIndex={Math.min(activeAccessory, accessorySlides.length - 1)}
-            onActiveChange={setActiveAccessory}
-          />
         </>
       ) : null}
 
-      {/* ── Spare parts — section bar + category slideshow ───────────── */}
+      {/* ── Spare parts — category slideshow, section bar below ──────── */}
       {partSlides.length > 0 ? (
         <>
+          <PhotoSlideshow
+            slides={partSlides}
+            heightClass="h-[500px] md:h-[64vh] md:min-h-[500px]"
+            label="Spare parts category slideshow"
+            activeIndex={Math.min(activePart, partSlides.length - 1)}
+            onActiveChange={setActivePart}
+          />
           <SectionBar
             ariaLabel="Spare parts"
             title="Spare parts"
@@ -510,13 +527,6 @@ export function HomePage({ content }: { content: SiteContentMap }) {
               accent: i === activePart,
               onSelect: () => setActivePart(i),
             }))}
-          />
-          <PhotoSlideshow
-            slides={partSlides}
-            heightClass="h-[500px] md:h-[64vh] md:min-h-[500px]"
-            label="Spare parts category slideshow"
-            activeIndex={Math.min(activePart, partSlides.length - 1)}
-            onActiveChange={setActivePart}
           />
         </>
       ) : null}
