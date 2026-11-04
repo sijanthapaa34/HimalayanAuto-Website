@@ -4,7 +4,8 @@
 //   • Full-bleed hero SLIDESHOW of the models themselves (photo + model name +
 //     short description per slide), auto-advancing with arrows/dots/swipe.
 //   • Explore / Book-a-test-ride CTAs sit BELOW the photo area, not on it.
-//   • Events band (dashboard-managed) → featured "showpiece" bike showcase.
+//   • EVENTS rendered the same way — a full-bleed slideshow of huge event
+//     photos (dashboard-managed) — followed by the featured "showpiece" bike.
 //   • Accessories & spare parts as long horizontal bands.
 //   • "Locate us" dark band for the Buddha Chowk showroom.
 // Everything is driven by the central database / dashboard content — no
@@ -12,7 +13,6 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  CalendarDays,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -77,11 +77,6 @@ function HomeLoadingState() {
     <div aria-hidden>
       <Skeleton className="h-[520px] w-full rounded-none md:h-[68vh]" />
       <div className="mx-auto w-full max-w-7xl space-y-14 px-4 py-14 md:px-6 md:py-20">
-        <div className="grid gap-6 md:grid-cols-3">
-          {[0, 1, 2].map((i) => (
-            <Skeleton key={i} className="h-64 rounded-lg" />
-          ))}
-        </div>
         <div className="grid items-center gap-8 md:grid-cols-2">
           <Skeleton className="aspect-[4/3] w-full rounded-lg" />
           <div className="space-y-4">
@@ -90,22 +85,36 @@ function HomeLoadingState() {
             <Skeleton className="h-24 w-full" />
           </div>
         </div>
+        <div className="grid gap-6 md:grid-cols-2">
+          {[0, 1].map((i) => (
+            <Skeleton key={i} className="h-72 rounded-lg" />
+          ))}
+        </div>
       </div>
     </div>
   );
 }
 
-// ─── Hero slideshow ────────────────────────────────────────────────────
+// ─── Photo slideshow (shared by the hero and the events section) ──────
 
-interface HeroSlide {
+interface Slide {
   key: string;
   image: string;
   kicker: string;
   title: string;
   blurb: string;
+  location?: string;
 }
 
-function HeroSlideshow({ slides }: { slides: HeroSlide[] }) {
+function PhotoSlideshow({
+  slides,
+  heightClass,
+  label,
+}: {
+  slides: Slide[];
+  heightClass: string;
+  label: string;
+}) {
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
   const touchStartX = useRef<number | null>(null);
@@ -116,18 +125,20 @@ function HeroSlideshow({ slides }: { slides: HeroSlide[] }) {
     [count],
   );
 
-  // Auto-advance every 6s unless the visitor is hovering / focusing it.
+  // Auto-advance every 6s. The timer restarts whenever `active` changes
+  // (arrows / dots / auto), so a manual navigation always gets a full 6s
+  // before the next auto-advance. Hover / focus pauses it.
   useEffect(() => {
     if (paused || count <= 1) return;
     const timer = setInterval(() => setActive((a) => (a + 1) % count), 6000);
     return () => clearInterval(timer);
-  }, [paused, count]);
+  }, [paused, count, active]);
 
   return (
     <section
       aria-roledescription="carousel"
-      aria-label="CFMoto model slideshow"
-      className="relative h-[540px] w-full overflow-hidden bg-ink md:h-[72vh] md:min-h-[540px]"
+      aria-label={label}
+      className={`relative w-full overflow-hidden bg-ink ${heightClass}`}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
@@ -173,6 +184,12 @@ function HeroSlideshow({ slides }: { slides: HeroSlide[] }) {
               <p className="mt-3 max-w-xl text-sm leading-relaxed text-white/85 line-clamp-3 md:text-base">
                 {slide.blurb}
               </p>
+              {slide.location ? (
+                <p className="mt-2.5 flex items-center gap-1.5 text-xs text-white/80 md:text-sm">
+                  <MapPin className="h-4 w-4 shrink-0 text-accent-brand" aria-hidden />
+                  {slide.location}
+                </p>
+              ) : null}
             </div>
           </div>
         </div>
@@ -303,7 +320,7 @@ export function HomePage({ content }: { content: SiteContentMap }) {
   // Hero slideshow: the bikes themselves are the slides (featured first).
   const featuredFlagged = bikes.filter((b) => b.featured);
   const slideBikes = [...featuredFlagged, ...bikes.filter((b) => !b.featured)].slice(0, 5);
-  const slides: HeroSlide[] =
+  const slides: Slide[] =
     slideBikes.length > 0
       ? slideBikes.map((b) => ({
           key: b.id,
@@ -342,75 +359,45 @@ export function HomePage({ content }: { content: SiteContentMap }) {
   return (
     <>
       {/* ── Hero slideshow (the models themselves) ───────────────────── */}
-      <HeroSlideshow slides={slides} />
+      <PhotoSlideshow
+        slides={slides}
+        heightClass="h-[540px] md:h-[72vh] md:min-h-[540px]"
+        label="CFMoto model slideshow"
+      />
 
       {/* ── CTAs — outside the photo area ────────────────────────────── */}
       <section aria-label="Quick actions" className="border-b border-line bg-white">
-        <div className="mx-auto flex w-full max-w-7xl flex-col items-center justify-between gap-4 px-4 py-5 sm:flex-row md:px-6">
-          <p className="text-center text-sm text-[#3a4045] sm:text-left">
-            {bikes.length > 0
-              ? `${bikes.length} models on the floor right now — find the one that fits your ride.`
-              : 'Explore the CFMoto range at Buddha Chowk, Pokhara.'}
-          </p>
-          <div className="flex flex-wrap justify-center gap-3">
-            <Button
-              onClick={() => navigate({ page: 'motorcycles' })}
-              className="min-h-11 bg-accent-brand px-6 text-white hover:bg-accent-deep"
-            >
-              Explore motorcycles
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => navigate({ page: 'test-ride' })}
-              className="min-h-11 border-ink/25 px-6 text-ink hover:bg-ink hover:text-white"
-            >
-              Book a test ride
-            </Button>
-          </div>
+        <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-center gap-3 px-4 py-5 md:px-6">
+          <Button
+            onClick={() => navigate({ page: 'motorcycles' })}
+            className="min-h-11 bg-accent-brand px-6 text-white hover:bg-accent-deep"
+          >
+            Explore motorcycles
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => navigate({ page: 'test-ride' })}
+            className="min-h-11 border-ink/25 px-6 text-ink hover:bg-ink hover:text-white"
+          >
+            Book a test ride
+          </Button>
         </div>
       </section>
 
-      {/* ── Events ───────────────────────────────────────────────────── */}
+      {/* ── Events — huge-photo slideshow, same style as the hero ────── */}
       {events.length > 0 ? (
-        <section className="bg-mist py-14 md:py-20">
-          <div className="mx-auto w-full max-w-7xl px-4 md:px-6">
-            <SectionHeader kicker="What&apos;s happening" title="Events" />
-            <div className="mt-8 grid gap-6 md:grid-cols-3">
-              {events.map((ev, i) => (
-                <article
-                  key={`event-${i}`}
-                  className="flex flex-col overflow-hidden rounded-lg border border-line bg-white"
-                >
-                  <div className="relative">
-                    <SafeImage
-                      src={ev.image}
-                      alt={ev.title}
-                      className="aspect-[16/10] w-full object-cover"
-                    />
-                    {ev.date ? (
-                      <p className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-ink/85 px-3 py-1 text-xs font-medium text-white backdrop-blur">
-                        <CalendarDays className="h-3.5 w-3.5 text-accent-brand" aria-hidden />
-                        {ev.date}
-                      </p>
-                    ) : null}
-                  </div>
-                  <div className="flex flex-1 flex-col p-5">
-                    <h3 className="font-serif text-lg font-semibold text-ink">{ev.title}</h3>
-                    {ev.location ? (
-                      <p className="mt-1 flex items-center gap-1.5 text-xs text-[#6f7578]">
-                        <MapPin className="h-3.5 w-3.5 shrink-0 text-accent-deep" aria-hidden />
-                        {ev.location}
-                      </p>
-                    ) : null}
-                    {ev.text ? (
-                      <p className="mt-2.5 text-sm leading-relaxed text-[#3a4045] line-clamp-3">{ev.text}</p>
-                    ) : null}
-                  </div>
-                </article>
-              ))}
-            </div>
-          </div>
-        </section>
+        <PhotoSlideshow
+          slides={events.map((ev, i) => ({
+            key: `event-${i}`,
+            image: ev.image || '/images/showroom.png',
+            kicker: ev.date || 'Event',
+            title: ev.title,
+            blurb: ev.text,
+            location: ev.location || undefined,
+          }))}
+          heightClass="h-[500px] md:h-[64vh] md:min-h-[500px]"
+          label="Showroom events slideshow"
+        />
       ) : null}
 
       {/* ── Featured motorcycle — the showroom showpiece ─────────────── */}
