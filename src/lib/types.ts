@@ -13,6 +13,7 @@ export type WebsitePage =
   | 'accessories'
   | 'parts'
   | 'product-detail'
+  | 'after-sales'
   | 'about'
   | 'test-ride'
   | 'contact';
@@ -229,5 +230,24 @@ export const SITE_CONTENT_KEYS = [
   'social_instagram',
   'about_title',
   'about_text',
+  // After Sales page — hero, image, 4 service slots, warranty band, booking
+  // block + workshop hours. Empty slots hide their section on the page.
+  'aftersales_kicker',
+  'aftersales_title',
+  'aftersales_text',
+  'aftersales_image',
+  'aftersales_service1_title',
+  'aftersales_service1_text',
+  'aftersales_service2_title',
+  'aftersales_service2_text',
+  'aftersales_service3_title',
+  'aftersales_service3_text',
+  'aftersales_service4_title',
+  'aftersales_service4_text',
+  'aftersales_warranty_title',
+  'aftersales_warranty_text',
+  'aftersales_booking_title',
+  'aftersales_booking_text',
+  'workshop_hours',
   'footer_note',
 ] as const;

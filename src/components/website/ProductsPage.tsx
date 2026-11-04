@@ -1,7 +1,9 @@
 'use client';
 
-// Accessories / spare parts listing. Fetches published products of one kind,
-// then filters by category and search client-side. The product card lives here.
+// Accessories / spare parts listing — the DISCOVER target of the dark
+// selector panels. A dark band carries the category chips + title (matching
+// the Models listing), followed by the matching products as picture cards.
+// Categories are derived live from published inventory, never hardcoded.
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { SearchX, Star, TriangleAlert } from 'lucide-react';
@@ -26,6 +28,7 @@ export function ProductsPage({
   const [products, setProducts] = useState<PublicProduct[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [retry, setRetry] = useState(0);
   const [category, setCategory] = useState(initialCategory ?? 'ALL');
   const [query, setQuery] = useState('');
 
@@ -44,7 +47,7 @@ export function ProductsPage({
 
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, retry]);
 
   // Note: filters no longer need a reset effect — the page is remounted with
   // a fresh key whenever the route's kind/category changes (see WebsiteApp).
@@ -73,95 +76,102 @@ export function ProductsPage({
     [navigate],
   );
 
-  const title = kind === 'ACCESSORY' ? 'Accessories' : 'Spare Parts';
-  const subtitle =
-    kind === 'ACCESSORY'
-      ? 'Riding gear and accessories for every CFMoto.'
-      : 'Genuine CFMoto parts — fitted by our workshop, shipped Nepal-wide.';
+  const title = kind === 'ACCESSORY' ? 'Accessories' : 'Spare parts';
+  const countText = loading
+    ? 'Loading…'
+    : kind === 'ACCESSORY'
+      ? `${filtered.length} accessory${filtered.length === 1 ? '' : 'ries'} available at Buddha Chowk`
+      : `${filtered.length} part${filtered.length === 1 ? '' : 's'} available at Buddha Chowk`;
 
   return (
-    <section className="py-14 md:py-20">
-      <div className="mx-auto w-full max-w-7xl px-4 md:px-6">
-        <p className="font-mono text-xs uppercase tracking-[0.25em] text-accent-brand">
-          Genuine parts &amp; gear
-        </p>
-        <h1 className="mt-2 font-serif text-3xl font-bold text-ink md:text-4xl">{title}</h1>
-        <p className="mt-3 max-w-2xl text-sm text-[#6f7578] md:text-base">
-          {subtitle}
-          {!loading && !error && products.length > 0 ? (
-            <span className="ml-1 font-medium text-ink">
-              {filtered.length} item{filtered.length === 1 ? '' : 's'}.
-            </span>
-          ) : null}
-        </p>
-
-        {loading ? (
-          <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" aria-hidden>
-            {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
-              <Skeleton key={i} className="h-72 rounded-lg" />
-            ))}
-          </div>
-        ) : error ? (
-          <div className="mt-10 flex flex-col items-center rounded-lg border border-line bg-mist px-6 py-14 text-center">
-            <TriangleAlert className="h-8 w-8 text-warn" aria-hidden />
-            <h2 className="mt-3 font-serif text-xl font-semibold text-ink">We couldn&apos;t load the products</h2>
-            <p className="mt-1 text-sm text-[#6f7578]">{error} — please try again.</p>
-            <Button
-              onClick={() => void load()}
-              className="mt-5 min-h-11 bg-accent-brand px-6 text-white hover:bg-accent-deep"
-            >
-              Try again
-            </Button>
-          </div>
-        ) : (
-          <>
-            <div className="mt-8 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-              <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter by category">
-                <Chip label="All" active={category === 'ALL'} onClick={() => setCategory('ALL')} />
-                {categories.map((c) => (
-                  <Chip key={c} label={c} active={category === c} onClick={() => setCategory(c)} />
-                ))}
-              </div>
-              <Input
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder={kind === 'ACCESSORY' ? 'Search gear…' : 'Search parts or SKU…'}
-                aria-label="Search products"
-                className="min-h-11 w-full lg:w-64"
-              />
+    <article>
+      {/* ── Dark category band ─────────────────────────────────────────── */}
+      <section className="bg-ink text-white">
+        <div className="mx-auto w-full max-w-7xl px-4 pb-12 pt-10 md:px-6 md:pb-14 md:pt-14">
+          {!error ? (
+            <div className="flex gap-2 overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              <Chip label="All" active={category === 'ALL'} onClick={() => setCategory('ALL')} />
+              {categories.map((c) => (
+                <Chip
+                  key={c}
+                  label={c}
+                  active={category === c}
+                  onClick={() => setCategory(c)}
+                />
+              ))}
             </div>
+          ) : null}
 
-            {filtered.length === 0 ? (
-              <div className="mt-10 flex flex-col items-center rounded-lg border border-line bg-mist px-6 py-14 text-center">
-                <SearchX className="h-8 w-8 text-[#6f7578]" aria-hidden />
-                <h2 className="mt-3 font-serif text-xl font-semibold text-ink">
-                  {products.length === 0
-                    ? `No ${kind === 'ACCESSORY' ? 'accessories' : 'spare parts'} are listed right now`
-                    : 'No products match these filters'}
-                </h2>
-                <p className="mt-1 text-sm text-[#6f7578]">
-                  {products.length === 0
-                    ? 'Please check back soon — new stock arrives regularly.'
-                    : 'Try a different category or search term.'}
-                </p>
-                {products.length > 0 ? (
-                  <Button variant="outline" onClick={clearFilters} className="mt-5 min-h-11">
-                    Clear filters
-                  </Button>
-                ) : null}
-              </div>
-            ) : (
-              <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                {filtered.map((p) => (
-                  <ProductCard key={p.id} product={p} onOpen={openProduct} />
-                ))}
-              </div>
-            )}
-          </>
-        )}
-      </div>
-    </section>
+          <h1 className="mt-10 font-mono text-4xl font-bold uppercase leading-[0.95] tracking-tight break-words sm:text-5xl md:text-6xl">
+            {title}
+          </h1>
+          <p className="mt-4 font-mono text-xs uppercase tracking-[0.25em] text-white/55">
+            {error ? 'Genuine parts & gear' : countText}
+          </p>
+
+          <Input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={kind === 'ACCESSORY' ? 'Search gear…' : 'Search parts or SKU…'}
+            aria-label="Search products"
+            className="mt-8 min-h-11 w-full max-w-md border-white/25 bg-white/10 text-white placeholder:text-white/40 focus-visible:ring-accent-brand"
+          />
+        </div>
+      </section>
+
+      {/* ── Product grid ───────────────────────────────────────────────── */}
+      <section className="bg-white py-12 md:py-16">
+        <div className="mx-auto w-full max-w-7xl px-4 md:px-6">
+          {loading ? (
+            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" aria-hidden>
+              {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+                <Skeleton key={i} className="h-72 rounded-lg" />
+              ))}
+            </div>
+          ) : error ? (
+            <div className="flex flex-col items-center rounded-lg border border-line bg-mist px-6 py-14 text-center">
+              <TriangleAlert className="h-8 w-8 text-warn" aria-hidden />
+              <h2 className="mt-3 font-serif text-xl font-semibold text-ink">
+                We couldn&apos;t load the {kind === 'ACCESSORY' ? 'accessories' : 'spare parts'}
+              </h2>
+              <p className="mt-1 text-sm text-[#6f7578]">{error} — please try again.</p>
+              <Button
+                onClick={() => setRetry((r) => r + 1)}
+                className="mt-5 min-h-11 bg-accent-brand px-6 text-white hover:bg-accent-deep"
+              >
+                Try again
+              </Button>
+            </div>
+          ) : filtered.length === 0 ? (
+            <div className="flex flex-col items-center rounded-lg border border-line bg-mist px-6 py-14 text-center">
+              <SearchX className="h-8 w-8 text-[#6f7578]" aria-hidden />
+              <h2 className="mt-3 font-serif text-xl font-semibold text-ink">
+                {products.length === 0
+                  ? `No ${kind === 'ACCESSORY' ? 'accessories' : 'spare parts'} are listed right now`
+                  : 'No products match these filters'}
+              </h2>
+              <p className="mt-1 text-sm text-[#6f7578]">
+                {products.length === 0
+                  ? 'Please check back soon — new stock arrives regularly.'
+                  : 'Try a different category or search term.'}
+              </p>
+              {products.length > 0 ? (
+                <Button variant="outline" onClick={clearFilters} className="mt-5 min-h-11">
+                  Clear filters
+                </Button>
+              ) : null}
+            </div>
+          ) : (
+            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {filtered.map((p) => (
+                <ProductCard key={p.id} product={p} onOpen={openProduct} />
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+    </article>
   );
 }
 
@@ -172,10 +182,10 @@ function Chip({ label, active, onClick }: { label: string; active: boolean; onCl
       onClick={onClick}
       aria-pressed={active}
       className={cn(
-        'min-h-11 rounded-full border px-4 text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent-brand',
+        'min-h-11 shrink-0 whitespace-nowrap rounded-full border px-4 font-mono text-xs uppercase tracking-[0.18em] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent-brand',
         active
-          ? 'border-ink bg-ink text-white'
-          : 'border-line bg-white text-steel hover:border-ink hover:text-ink',
+          ? 'border-accent-brand bg-accent-brand text-white'
+          : 'border-white/20 text-white/65 hover:border-white/45 hover:text-white',
       )}
     >
       {label}

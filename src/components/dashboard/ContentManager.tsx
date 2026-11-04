@@ -463,6 +463,117 @@ export function ContentManager() {
         </div>
       </ContentCard>
 
+      {/* After sales page */}
+      <ContentCard
+        title="After sales page"
+        description="The website's After Sales page: hero, workshop services, warranty band and service booking. Leave a field empty to hide that element."
+      >
+        <div className="space-y-6">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Hero kicker">
+              <Input
+                value={draft.aftersales_kicker ?? ''}
+                onChange={(e) => set('aftersales_kicker', e.target.value)}
+                disabled={!canEdit}
+                placeholder="e.g. Workshop · Warranty · Genuine parts"
+              />
+            </Field>
+            <Field label="Hero title">
+              <Input
+                value={draft.aftersales_title ?? ''}
+                onChange={(e) => set('aftersales_title', e.target.value)}
+                disabled={!canEdit}
+              />
+            </Field>
+            <Field label="Hero intro" className="sm:col-span-2">
+              <Textarea
+                rows={2}
+                value={draft.aftersales_text ?? ''}
+                onChange={(e) => set('aftersales_text', e.target.value)}
+                disabled={!canEdit}
+              />
+            </Field>
+            <Field label="Hero image" className="sm:col-span-2">
+              <ImageInput
+                value={draft.aftersales_image ?? ''}
+                onChange={(url) => set('aftersales_image', url)}
+                disabled={!canEdit}
+                alt="After sales"
+              />
+            </Field>
+          </div>
+
+          <div className="space-y-4">
+            {[1, 2, 3, 4].map((n) => (
+              <div key={n} className="rounded-lg border border-line p-4">
+                <p className="mb-3 font-mono text-xs uppercase tracking-[0.2em] text-[#6f7578]">
+                  Service slot {n}
+                </p>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label="Title">
+                    <Input
+                      value={draft[`aftersales_service${n}_title`] ?? ''}
+                      onChange={(e) => set(`aftersales_service${n}_title`, e.target.value)}
+                      disabled={!canEdit}
+                      placeholder="e.g. Periodic maintenance"
+                    />
+                  </Field>
+                  <Field label="Description" className="sm:col-span-2">
+                    <Textarea
+                      rows={2}
+                      value={draft[`aftersales_service${n}_text`] ?? ''}
+                      onChange={(e) => set(`aftersales_service${n}_text`, e.target.value)}
+                      disabled={!canEdit}
+                    />
+                  </Field>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Warranty band title">
+              <Input
+                value={draft.aftersales_warranty_title ?? ''}
+                onChange={(e) => set('aftersales_warranty_title', e.target.value)}
+                disabled={!canEdit}
+              />
+            </Field>
+            <Field label="Workshop hours" hint="Shown on the After Sales page; falls back to opening hours.">
+              <Input
+                value={draft.workshop_hours ?? ''}
+                onChange={(e) => set('workshop_hours', e.target.value)}
+                disabled={!canEdit}
+                placeholder="e.g. Sun–Fri 10:00–18:00 · Walk-ins welcome"
+              />
+            </Field>
+            <Field label="Warranty band text" className="sm:col-span-2">
+              <Textarea
+                rows={2}
+                value={draft.aftersales_warranty_text ?? ''}
+                onChange={(e) => set('aftersales_warranty_text', e.target.value)}
+                disabled={!canEdit}
+              />
+            </Field>
+            <Field label="Booking section title">
+              <Input
+                value={draft.aftersales_booking_title ?? ''}
+                onChange={(e) => set('aftersales_booking_title', e.target.value)}
+                disabled={!canEdit}
+              />
+            </Field>
+            <Field label="Booking section text" className="sm:col-span-2">
+              <Textarea
+                rows={2}
+                value={draft.aftersales_booking_text ?? ''}
+                onChange={(e) => set('aftersales_booking_text', e.target.value)}
+                disabled={!canEdit}
+              />
+            </Field>
+          </div>
+        </div>
+      </ContentCard>
+
       {/* Footer */}
       <ContentCard title="Footer" description="Small print shown at the bottom of every page.">
         <Field label="Footer note" hint="Shown small in the website footer (pricing disclaimer).">

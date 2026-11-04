@@ -28,15 +28,17 @@ import { ContactPage } from '@/components/website/ContactPage';
 import { HomePage } from '@/components/website/HomePage';
 import { MotorcycleDetailPage } from '@/components/website/MotorcycleDetailPage';
 import { MotorcyclesPage } from '@/components/website/MotorcyclesPage';
-import { ModelsMenu } from '@/components/website/ModelsMenu';
+import { CatalogMenu, type MenuVariant } from '@/components/website/CatalogMenu';
 import { ProductDetailPage } from '@/components/website/ProductDetailPage';
 import { ProductsPage } from '@/components/website/ProductsPage';
 import { TestRidePage } from '@/components/website/TestRidePage';
+import { AfterSalesPage } from '@/components/website/AfterSalesPage';
 
 const NAV_ITEMS: { label: string; page: WebsiteRoute['page'] }[] = [
   { label: 'Models', page: 'motorcycles' },
   { label: 'Accessories', page: 'accessories' },
   { label: 'Spare Parts', page: 'parts' },
+  { label: 'After Sales', page: 'after-sales' },
   { label: 'About', page: 'about' },
   { label: 'Contact', page: 'contact' },
 ];
@@ -45,10 +47,15 @@ const FOOTER_LINKS: { label: string; page: WebsiteRoute['page'] }[] = [
   { label: 'Models', page: 'motorcycles' },
   { label: 'Accessories', page: 'accessories' },
   { label: 'Spare Parts', page: 'parts' },
+  { label: 'After Sales', page: 'after-sales' },
   { label: 'Test Ride', page: 'test-ride' },
   { label: 'About', page: 'about' },
   { label: 'Contact', page: 'contact' },
 ];
+
+/** Nav items that open a dark selector panel instead of navigating. */
+const menuVariantFor = (page: WebsiteRoute['page']): MenuVariant | null =>
+  page === 'motorcycles' ? 'models' : page === 'accessories' ? 'accessories' : page === 'parts' ? 'parts' : null;
 
 const DEFAULT_TITLES: Record<string, string> = {
   home: 'CFMoto Pokhara — Authorized CFMoto Showroom in Pokhara',
@@ -56,6 +63,7 @@ const DEFAULT_TITLES: Record<string, string> = {
   'motorcycle-detail': 'Models — CFMoto Pokhara',
   accessories: 'Accessories — CFMoto Pokhara',
   parts: 'Spare Parts — CFMoto Pokhara',
+  'after-sales': 'After Sales — CFMoto Pokhara',
   'product-detail': 'CFMoto Pokhara',
   about: 'About us — CFMoto Pokhara',
   'test-ride': 'Book a test ride — CFMoto Pokhara',
@@ -242,6 +250,8 @@ function renderPage(route: WebsiteRoute, content: SiteContentMap) {
       return <ProductsPage key={`part-${route.category ?? 'all'}`} kind="PART" initialCategory={route.category} />;
     case 'product-detail':
       return <ProductDetailPage slug={route.slug ?? ''} content={content} />;
+    case 'after-sales':
+      return <AfterSalesPage content={content} />;
     case 'about':
       return <AboutPage content={content} />;
     case 'test-ride':
@@ -259,7 +269,7 @@ export function WebsiteApp() {
   const [contentError, setContentError] = useState<string | null>(null);
   const [contentLoading, setContentLoading] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [modelsOpen, setModelsOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState<MenuVariant | null>(null);
 
   const loadContent = useCallback(async () => {
     setContentLoading(true);
@@ -287,7 +297,7 @@ export function WebsiteApp() {
 
   useEffect(() => {
     setMobileOpen(false);
-    setModelsOpen(false);
+    setMenuOpen(null);
   }, [route]);
 
   const go = useCallback(
@@ -303,15 +313,17 @@ export function WebsiteApp() {
     return page === 'motorcycles' && route.page === 'motorcycle-detail';
   }
 
-  // The Models nav item opens the dark selector panel instead of navigating.
+  // Models / Accessories / Spare Parts open the dark selector panel instead
+  // of navigating; every other nav item navigates directly.
   const handleNavClick = useCallback(
     (page: WebsiteRoute['page']) => {
-      if (page === 'motorcycles') {
-        setMobileOpen(false);
-        setModelsOpen((open) => !open);
+      setMobileOpen(false);
+      const variant = menuVariantFor(page);
+      if (variant) {
+        setMenuOpen((cur) => (cur === variant ? null : variant));
         return;
       }
-      setMobileOpen(false);
+      setMenuOpen(null);
       navigate({ page });
     },
     [navigate],
@@ -331,16 +343,16 @@ export function WebsiteApp() {
 
           <nav className="hidden items-center gap-1 md:flex" aria-label="Primary">
             {NAV_ITEMS.map((item) => {
-              const isModels = item.page === 'motorcycles';
-              const active = isNavActive(item.page) || (isModels && modelsOpen);
+              const variant = menuVariantFor(item.page);
+              const active = isNavActive(item.page) || (variant !== null && menuOpen === variant);
               return (
                 <button
                   key={item.page}
                   type="button"
                   onClick={() => handleNavClick(item.page)}
-                  aria-current={isNavActive(item.page) && !isModels ? 'page' : undefined}
-                  aria-expanded={isModels ? modelsOpen : undefined}
-                  aria-haspopup={isModels ? 'dialog' : undefined}
+                  aria-current={isNavActive(item.page) && !variant ? 'page' : undefined}
+                  aria-expanded={variant ? menuOpen === variant : undefined}
+                  aria-haspopup={variant ? 'dialog' : undefined}
                   className={cn(
                     'rounded-md px-3 py-2 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent-brand',
                     active
@@ -425,7 +437,11 @@ export function WebsiteApp() {
           ) : null}
         </div>
 
-        <ModelsMenu open={modelsOpen} onClose={() => setModelsOpen(false)} />
+        <CatalogMenu
+          variant={menuOpen ?? 'models'}
+          open={menuOpen !== null}
+          onClose={() => setMenuOpen(null)}
+        />
       </header>
 
       <main className="flex-1">

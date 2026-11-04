@@ -322,6 +322,30 @@ async function main() {
     about_title: 'The authorized CFMoto home in Gandaki Province',
     about_text:
       'CFMoto Pokhara is the authorized CFMoto showroom at Buddha Chowk-10, part of the CFMOTO Nepal network operated by Rishi Trade Center Pvt. Ltd. — the official distributor of CFMoto motorcycles and Zeeho electric two-wheelers in Nepal.\n\nWe serve Pokhara city and the wider Gandaki corridor: commuting professionals upgrading their daily ride, touring riders preparing for the Annapurna circuit, and riders entering the premium segment for the first time. Every bike we sell is backed by factory warranty, genuine parts and technicians who know these machines inside out.\n\nDrop by for a chai, a proper look at the bikes, and straight answers on prices, EMI and exchange.',
+    aftersales_kicker: 'WORKSHOP · WARRANTY · GENUINE PARTS',
+    aftersales_title: 'After sales that keeps you riding.',
+    aftersales_text:
+      'Buying the bike is only the beginning. Our factory-trained technicians, genuine CFMoto parts and transparent service menu keep your machine ready — from the daily Pokhara commute to the Annapurna circuit.',
+    aftersales_image: '/images/showroom.png',
+    aftersales_service1_title: 'Periodic maintenance',
+    aftersales_service1_text:
+      'Factory-schedule services with genuine filters, fluids and a 20-point inspection — the honest way to protect your warranty and your resale value.',
+    aftersales_service2_title: 'Warranty & claims',
+    aftersales_service2_text:
+      'Every new CFMoto carries the full factory warranty, handled in-house. We diagnose, claim and repair — you just ride.',
+    aftersales_service3_title: 'Crash & repair work',
+    aftersales_service3_text:
+      'From dropped-bike scuffs to full accident rebuilds, our workshop restores your CFMoto with genuine body and mechanical parts.',
+    aftersales_service4_title: 'Tyres, chains & consumables',
+    aftersales_service4_text:
+      'Tyre fitting, chain-sprocket replacement, brakes and batteries — wear parts in stock and fitted while you wait wherever possible.',
+    aftersales_warranty_title: 'Ride backed by warranty',
+    aftersales_warranty_text:
+      'Every CFMoto sold at Buddha Chowk is covered by the official CFMOTO Nepal factory warranty when serviced to schedule with genuine parts. Book with us and the paperwork takes care of itself.',
+    aftersales_booking_title: 'Book your CFMoto in',
+    aftersales_booking_text:
+      'Tell us what your machine needs — our service advisor calls back within working hours to confirm the slot and quote.',
+    workshop_hours: 'Sun–Fri 10:00–18:00 · Walk-ins welcome',
     footer_note: 'Prices shown are ex-showroom Pokhara (NPR) including VAT and are indicative; confirm current pricing with the showroom.',
   };
   for (const [key, value] of Object.entries(content)) {
