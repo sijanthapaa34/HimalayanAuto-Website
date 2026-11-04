@@ -28,6 +28,7 @@ import { ContactPage } from '@/components/website/ContactPage';
 import { HomePage } from '@/components/website/HomePage';
 import { MotorcycleDetailPage } from '@/components/website/MotorcycleDetailPage';
 import { MotorcyclesPage } from '@/components/website/MotorcyclesPage';
+import { ModelsMenu } from '@/components/website/ModelsMenu';
 import { ProductDetailPage } from '@/components/website/ProductDetailPage';
 import { ProductsPage } from '@/components/website/ProductsPage';
 import { TestRidePage } from '@/components/website/TestRidePage';
@@ -232,7 +233,7 @@ function renderPage(route: WebsiteRoute, content: SiteContentMap) {
     case 'home':
       return <HomePage content={content} />;
     case 'motorcycles':
-      return <MotorcyclesPage />;
+      return <MotorcyclesPage key={`mc-${route.category ?? 'all'}`} initialCategory={route.category} />;
     case 'motorcycle-detail':
       return <MotorcycleDetailPage slug={route.slug ?? ''} content={content} />;
     case 'accessories':
@@ -258,6 +259,7 @@ export function WebsiteApp() {
   const [contentError, setContentError] = useState<string | null>(null);
   const [contentLoading, setContentLoading] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [modelsOpen, setModelsOpen] = useState(false);
 
   const loadContent = useCallback(async () => {
     setContentLoading(true);
@@ -285,6 +287,7 @@ export function WebsiteApp() {
 
   useEffect(() => {
     setMobileOpen(false);
+    setModelsOpen(false);
   }, [route]);
 
   const go = useCallback(
@@ -300,6 +303,20 @@ export function WebsiteApp() {
     return page === 'motorcycles' && route.page === 'motorcycle-detail';
   }
 
+  // The Models nav item opens the dark selector panel instead of navigating.
+  const handleNavClick = useCallback(
+    (page: WebsiteRoute['page']) => {
+      if (page === 'motorcycles') {
+        setMobileOpen(false);
+        setModelsOpen((open) => !open);
+        return;
+      }
+      setMobileOpen(false);
+      navigate({ page });
+    },
+    [navigate],
+  );
+
   return (
     <div className="flex min-h-screen flex-col bg-white text-ink">
       {content && content.announcement_active === 'true' && content.announcement_text ? (
@@ -313,22 +330,28 @@ export function WebsiteApp() {
           <LogoMark onHome={() => go({ page: 'home' })} />
 
           <nav className="hidden items-center gap-1 md:flex" aria-label="Primary">
-            {NAV_ITEMS.map((item) => (
-              <button
-                key={item.page}
-                type="button"
-                onClick={() => go({ page: item.page })}
-                aria-current={isNavActive(item.page) ? 'page' : undefined}
-                className={cn(
-                  'rounded-md px-3 py-2 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent-brand',
-                  isNavActive(item.page)
-                    ? 'bg-white/10 text-white'
-                    : 'text-white/80 hover:bg-white/5 hover:text-white',
-                )}
-              >
-                {item.label}
-              </button>
-            ))}
+            {NAV_ITEMS.map((item) => {
+              const isModels = item.page === 'motorcycles';
+              const active = isNavActive(item.page) || (isModels && modelsOpen);
+              return (
+                <button
+                  key={item.page}
+                  type="button"
+                  onClick={() => handleNavClick(item.page)}
+                  aria-current={isNavActive(item.page) && !isModels ? 'page' : undefined}
+                  aria-expanded={isModels ? modelsOpen : undefined}
+                  aria-haspopup={isModels ? 'dialog' : undefined}
+                  className={cn(
+                    'rounded-md px-3 py-2 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent-brand',
+                    active
+                      ? 'bg-white/10 text-white'
+                      : 'text-white/80 hover:bg-white/5 hover:text-white',
+                  )}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
           </nav>
 
           <div className="flex items-center gap-1.5">
@@ -367,8 +390,8 @@ export function WebsiteApp() {
                   <button
                     key={item.page}
                     type="button"
-                    onClick={() => go({ page: item.page })}
-                    aria-current={isNavActive(item.page) ? 'page' : undefined}
+                    onClick={() => handleNavClick(item.page)}
+                    aria-current={isNavActive(item.page) && item.page !== 'motorcycles' ? 'page' : undefined}
                     className={cn(
                       'block w-full rounded-md px-3 py-2.5 text-left text-sm transition-colors',
                       isNavActive(item.page)
@@ -401,6 +424,8 @@ export function WebsiteApp() {
             </div>
           ) : null}
         </div>
+
+        <ModelsMenu open={modelsOpen} onClose={() => setModelsOpen(false)} />
       </header>
 
       <main className="flex-1">
