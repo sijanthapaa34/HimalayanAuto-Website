@@ -512,8 +512,7 @@ export function ContentManager() {
             {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
               <div key={n} className="rounded-lg border border-line p-4">
                 <p className="mb-3 font-mono text-xs uppercase tracking-[0.2em] text-[#6f7578]">
-                  Tile slot {n}
-                  {n <= 4 ? ' · top row' : n <= 7 ? ' · middle row' : ' · bottom row'}
+                  Tile slot {n} · photo grid
                 </p>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field label="Title">

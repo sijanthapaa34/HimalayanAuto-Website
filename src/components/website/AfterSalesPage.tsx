@@ -1,11 +1,11 @@
 'use client';
 
 // After Sales — ownership hub on the KTM dark theme, laid out like the big
-// motorcycle-brand after-sales pages: dark hero, "Know More" photo tiles in
-// 4/3/3 rows, warranty band, a Support FAQ (category rail + accordion) and
-// quick actions above the service booking desk. Every title, text, image and
-// link comes from the dashboard-managed site content map (aftersales_* keys);
-// an empty slot hides its element — nothing on this page is hardcoded.
+// motorcycle-brand after-sales pages: dark hero, a uniform "Know More" photo
+// tile grid (3-across on desktop), warranty band, a Support FAQ (category rail
+// + accordion) and quick actions above the service booking desk. Every title,
+// text, image and link comes from the dashboard-managed site content map
+// (aftersales_* keys); an empty slot hides its element — nothing is hardcoded.
 
 import { useState } from 'react';
 import {
@@ -81,7 +81,7 @@ interface TileData {
 }
 
 const KNOW_MORE_CLASSES =
-  'min-h-11 rounded-none border-white/30 bg-transparent px-7 font-mono text-xs font-bold uppercase tracking-[0.22em] text-white hover:border-accent-brand hover:bg-transparent hover:text-accent-brand';
+  'min-h-11 rounded-none border-white/30 bg-transparent px-7 font-mono text-xs font-bold uppercase tracking-[0.22em] text-white transition-all duration-300 hover:border-accent-brand hover:bg-transparent hover:text-accent-brand';
 
 function KnowMoreButton({ link }: { link: TileLink }) {
   const { navigate } = useApp();
@@ -113,20 +113,44 @@ function ServiceTile({ tile, index }: { tile: TileData; index: number }) {
   const PlaceholderIcon = TILE_PLACEHOLDER_ICONS[index % TILE_PLACEHOLDER_ICONS.length];
 
   return (
-    <figure className="flex flex-col bg-ink">
-      {tile.image ? (
-        <SafeImage src={tile.image} alt={tile.title} className="aspect-[4/3] w-full object-cover" />
-      ) : (
-        <div className="flex aspect-[4/3] w-full items-center justify-center bg-white/[0.04]" aria-hidden>
-          <PlaceholderIcon className="h-10 w-10 text-white/20" strokeWidth={1.25} />
-        </div>
-      )}
-      <figcaption className="flex flex-1 flex-col items-center px-5 py-7 text-center md:px-6 md:py-8">
-        <h3 className="font-mono text-sm font-bold uppercase leading-snug tracking-[0.2em] text-white md:text-[15px]">
+    <figure className="group relative flex h-full flex-col overflow-hidden bg-ink outline-none transition-colors duration-300 focus-within:bg-white/[0.04] hover:bg-white/[0.04]">
+      <div className="relative overflow-hidden">
+        {tile.image ? (
+          <SafeImage
+            src={tile.image}
+            alt={tile.title}
+            className="aspect-[4/3] w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.06]"
+          />
+        ) : (
+          <div
+            className="flex aspect-[4/3] w-full items-center justify-center bg-white/[0.04] transition-colors duration-300 group-hover:bg-white/[0.07]"
+            aria-hidden
+          >
+            <PlaceholderIcon
+              className="h-10 w-10 text-white/20 transition-all duration-500 group-hover:scale-110 group-hover:text-accent-brand/70"
+              strokeWidth={1.25}
+            />
+          </div>
+        )}
+        {/* Hover wash — dark gradient rising from the bottom of the photo */}
+        <div
+          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink/70 via-ink/10 to-transparent opacity-0 transition-opacity duration-500 group-hover:opacity-100"
+          aria-hidden
+        />
+        {/* Accent sweep — hairline bar racing across the photo edge */}
+        <div
+          className="absolute bottom-0 left-0 h-[3px] w-0 bg-accent-brand transition-[width] duration-500 ease-out group-hover:w-full"
+          aria-hidden
+        />
+      </div>
+      <figcaption className="flex flex-1 flex-col items-center px-5 py-7 text-center transition-colors duration-300 md:px-6 md:py-8">
+        <h3 className="font-mono text-sm font-bold uppercase leading-snug tracking-[0.2em] text-white transition-colors duration-300 group-hover:text-accent-brand md:text-[15px]">
           {tile.title}
         </h3>
         {tile.text ? (
-          <p className="mt-3 text-xs leading-relaxed text-white/55 md:text-[13px]">{tile.text}</p>
+          <p className="mt-3 text-xs leading-relaxed text-white/55 transition-colors duration-300 group-hover:text-white/80 md:text-[13px]">
+            {tile.text}
+          </p>
         ) : null}
         {link ? (
           <div className="mt-auto flex flex-1 items-end pt-5">
@@ -137,16 +161,6 @@ function ServiceTile({ tile, index }: { tile: TileData; index: number }) {
     </figure>
   );
 }
-
-/** Grid class for a tile row based on how many tiles it carries. */
-const rowGridClass = (count: number) =>
-  count >= 4
-    ? 'sm:grid-cols-2 lg:grid-cols-4'
-    : count === 3
-      ? 'sm:grid-cols-3'
-      : count === 2
-        ? 'sm:grid-cols-2'
-        : '';
 
 // ─── Page ─────────────────────────────────────────────────────────────
 
@@ -176,18 +190,14 @@ export function AfterSalesPage({ content }: { content: SiteContentMap }) {
   const address = content.showroom_address;
   const mapUrl = content.showroom_map_url;
 
-  // Photo tiles (rows of 4 / 3 / 3 like the reference layout). Tiles with an
-  // empty title drop out; the rest flow into the rows in slot order.
+  // Photo tiles in one uniform grid — every row carries the same number of
+  // columns. Tiles with an empty title drop out; the rest flow in slot order.
   const tiles: TileData[] = Array.from({ length: 10 }, (_, i) => ({
     title: (content[`aftersales_service${i + 1}_title`] ?? '').trim(),
     text: (content[`aftersales_service${i + 1}_text`] ?? '').trim(),
     image: (content[`aftersales_service${i + 1}_image`] ?? '').trim(),
     link: (content[`aftersales_service${i + 1}_link`] ?? '').trim(),
   })).filter((t) => t.title);
-
-  const tileRows: TileData[][] = [tiles.slice(0, 4), tiles.slice(4, 7), tiles.slice(7, 10)].filter(
-    (row) => row.length > 0,
-  );
 
   // Support FAQ — grouped by the free-text category the staff typed.
   const faqs: FaqEntry[] = Array.from({ length: 12 }, (_, i) => ({
@@ -258,17 +268,13 @@ export function AfterSalesPage({ content }: { content: SiteContentMap }) {
         </div>
       </section>
 
-      {/* ── Know-More photo tiles — rows of 4 / 3 / 3 ─────────────────── */}
-      {tileRows.length > 0 ? (
+      {/* ── Know-More photo tiles — uniform 3-across grid ─────────────── */}
+      {tiles.length > 0 ? (
         <section aria-label="After sales highlights" className="bg-ink text-white">
           <div className="mx-auto w-full max-w-7xl">
-            <div className="space-y-px bg-white/10">
-              {tileRows.map((row, rowIndex) => (
-                <div key={rowIndex} className={cn('grid gap-px', rowGridClass(row.length))}>
-                  {row.map((tile, i) => (
-                    <ServiceTile key={tile.title} tile={tile} index={rowIndex * 4 + i} />
-                  ))}
-                </div>
+            <div className="grid gap-px bg-white/10 sm:grid-cols-2 lg:grid-cols-3">
+              {tiles.map((tile, i) => (
+                <ServiceTile key={tile.title} tile={tile} index={i} />
               ))}
             </div>
           </div>
