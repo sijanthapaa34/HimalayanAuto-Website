@@ -33,6 +33,7 @@ import { ProductDetailPage } from '@/components/website/ProductDetailPage';
 import { ProductsPage } from '@/components/website/ProductsPage';
 import { TestRidePage } from '@/components/website/TestRidePage';
 import { AfterSalesPage } from '@/components/website/AfterSalesPage';
+import { OwnersManualPage } from '@/components/website/OwnersManualPage';
 
 const NAV_ITEMS: { label: string; page: WebsiteRoute['page'] }[] = [
   { label: 'Models', page: 'motorcycles' },
@@ -48,6 +49,7 @@ const FOOTER_LINKS: { label: string; page: WebsiteRoute['page'] }[] = [
   { label: 'Accessories', page: 'accessories' },
   { label: 'Spare Parts', page: 'parts' },
   { label: 'After Sales', page: 'after-sales' },
+  { label: "Owner's Manual", page: 'owners-manual' },
   { label: 'Test Ride', page: 'test-ride' },
   { label: 'About', page: 'about' },
   { label: 'Contact', page: 'contact' },
@@ -64,6 +66,7 @@ const DEFAULT_TITLES: Record<string, string> = {
   accessories: 'Accessories — CFMoto Pokhara',
   parts: 'Spare Parts — CFMoto Pokhara',
   'after-sales': 'After Sales — CFMoto Pokhara',
+  'owners-manual': "Owner's Manual — CFMoto Pokhara",
   'product-detail': 'CFMoto Pokhara',
   about: 'About us — CFMoto Pokhara',
   'test-ride': 'Book a test ride — CFMoto Pokhara',
@@ -252,6 +255,8 @@ function renderPage(route: WebsiteRoute, content: SiteContentMap) {
       return <ProductDetailPage slug={route.slug ?? ''} content={content} />;
     case 'after-sales':
       return <AfterSalesPage content={content} />;
+    case 'owners-manual':
+      return <OwnersManualPage content={content} />;
     case 'about':
       return <AboutPage content={content} />;
     case 'test-ride':

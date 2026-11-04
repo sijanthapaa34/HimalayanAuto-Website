@@ -138,6 +138,7 @@ interface MotoForm {
   unitsInStock: string;
   stockStatus: string;
   featured: boolean;
+  manualUrl: string;
   seoTitle: string;
   seoDescription: string;
   internalNotes: string;
@@ -159,6 +160,7 @@ function emptyForm(): MotoForm {
     unitsInStock: '1',
     stockStatus: 'AVAILABLE',
     featured: false,
+    manualUrl: '',
     seoTitle: '',
     seoDescription: '',
     internalNotes: '',
@@ -194,6 +196,7 @@ function formFromRow(m: AdminMotorcycle): MotoForm {
     unitsInStock: String(m.unitsInStock ?? 0),
     stockStatus: m.stockStatus || 'AVAILABLE',
     featured: Boolean(m.featured),
+    manualUrl: m.manualUrl ?? '',
     seoTitle: m.seoTitle ?? '',
     seoDescription: m.seoDescription ?? '',
     internalNotes: m.internalNotes ?? '',
@@ -395,6 +398,7 @@ export function MotorcyclesManager() {
       unitsInStock: units,
       stockStatus: form.stockStatus,
       featured: form.featured,
+      manualUrl: form.manualUrl.trim(),
       seoTitle: form.seoTitle.trim(),
       seoDescription: form.seoDescription.trim(),
       internalNotes: form.internalNotes,
@@ -1060,6 +1064,20 @@ export function MotorcyclesManager() {
                   </Button>
                 </div>
               </div>
+            </EditorSection>
+
+            {/* Owner's manual */}
+            <EditorSection title="Owner's manual">
+              <Field
+                label="Manual document link"
+                hint="Shown on the public Owner's Manual page — paste a PDF URL (e.g. /manuals/450mt.pdf or https://…). Leave empty to hide the download button."
+              >
+                <Input
+                  value={form.manualUrl}
+                  onChange={(e) => setForm((f) => ({ ...f, manualUrl: e.target.value }))}
+                  placeholder="/manuals/450mt.pdf"
+                />
+              </Field>
             </EditorSection>
 
             {/* SEO */}

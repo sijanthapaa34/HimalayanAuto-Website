@@ -14,6 +14,7 @@ export type WebsitePage =
   | 'parts'
   | 'product-detail'
   | 'after-sales'
+  | 'owners-manual'
   | 'about'
   | 'test-ride'
   | 'contact';
@@ -55,6 +56,7 @@ export interface PublicMotorcycle {
   availability: AvailabilityKey;
   availabilityLabel: string;
   featured: boolean;
+  manualUrl: string;
   seoTitle?: string;
   seoDescription?: string;
   createdAt: string;

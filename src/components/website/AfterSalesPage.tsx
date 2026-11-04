@@ -46,6 +46,8 @@ const PAGE_LINKS: Record<string, WebsitePage> = {
   parts: 'parts',
   'spare-parts': 'parts',
   'after-sales': 'after-sales',
+  'owners-manual': 'owners-manual',
+  manual: 'owners-manual',
   'test-ride': 'test-ride',
   contact: 'contact',
   about: 'about',

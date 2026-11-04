@@ -53,6 +53,7 @@ model Motorcycle {
   stockStatus    String   @default("AVAILABLE") // AVAILABLE | RESERVED | SOLD | IN_TRANSIT | UNDER_INSPECTION | UNAVAILABLE
   publishStatus  String   @default("DRAFT") // DRAFT | PUBLISHED | UNPUBLISHED | ARCHIVED
   featured       Boolean  @default(false)
+  manualUrl      String   @default("") // owner's manual document link (per-model, dashboard-managed)
   seoTitle       String?
   seoDescription String?
   internalNotes  String? // staff-only; never exposed publicly

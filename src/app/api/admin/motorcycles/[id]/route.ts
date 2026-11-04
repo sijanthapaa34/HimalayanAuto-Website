@@ -34,6 +34,7 @@ const motorcycleUpdateSchema = z
     unitsInStock: z.number().int().min(0),
     stockStatus: z.enum(STOCK_STATUSES),
     featured: z.boolean(),
+    manualUrl: z.string().trim().max(500),
     seoTitle: z.string().max(200).nullish(),
     seoDescription: z.string().max(300).nullish(),
     internalNotes: z.string().max(5000).nullish(),
@@ -55,6 +56,7 @@ interface MotorcycleUpdates {
   unitsInStock?: number;
   stockStatus?: string;
   featured?: boolean;
+  manualUrl?: string;
   seoTitle?: string | null;
   seoDescription?: string | null;
   internalNotes?: string | null;
@@ -140,6 +142,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     track('unitsInStock', d.unitsInStock, row.unitsInStock);
     track('stockStatus', d.stockStatus, row.stockStatus);
     track('featured', d.featured, row.featured);
+    track('manualUrl', d.manualUrl, row.manualUrl);
     // Note: explicit null clears the field (absent = no change).
     track('seoTitle', d.seoTitle, row.seoTitle);
     track('seoDescription', d.seoDescription, row.seoDescription);
