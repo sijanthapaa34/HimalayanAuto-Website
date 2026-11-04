@@ -3,10 +3,13 @@
 // Public landing page, modelled on the Royal Enfield style:
 //   • Full-bleed hero SLIDESHOW of the models themselves (photo + model name +
 //     short description per slide), auto-advancing with arrows/dots/swipe.
-//   • EVENTS rendered the same way — a full-bleed slideshow of huge event
-//     photos (dashboard-managed).
-//   • The featured "showpiece" bike is a single full-bleed photo with an
-//     "Explore motorcycles" link — no detail grid on the home page.
+//   • RE-style dark SECTION BARS above Events / Featured / Accessories /
+//     Spare parts — bold section name on the left, that section's items in
+//     columns separated by thin dividers (event names / bike name / products).
+//   • EVENTS rendered as a full-bleed slideshow of huge event photos
+//     (dashboard-managed); picking a name in the bar jumps to that slide.
+//   • The featured "showpiece" bike is a single full-bleed photo — no detail
+//     grid on the home page.
 //   • Accessories & spare parts as long horizontal bands.
 //   • "Locate us" dark band for the Buddha Chowk showroom.
 // Everything is driven by the central database / dashboard content — no
@@ -98,19 +101,36 @@ function PhotoSlideshow({
   slides,
   heightClass,
   label,
+  activeIndex,
+  onActiveChange,
 }: {
   slides: Slide[];
   heightClass: string;
   label: string;
+  /** When provided together with onActiveChange, the selected slide is
+      controlled from outside (e.g. the Events bar above the slideshow). */
+  activeIndex?: number;
+  onActiveChange?: (index: number) => void;
 }) {
-  const [active, setActive] = useState(0);
+  const [internalActive, setInternalActive] = useState(0);
   const [paused, setPaused] = useState(false);
   const touchStartX = useRef<number | null>(null);
   const count = slides.length;
 
+  const controlled = activeIndex !== undefined && onActiveChange !== undefined;
+  const active = controlled ? (activeIndex as number) : internalActive;
+
+  const setActive = useCallback(
+    (update: (prev: number) => number) => {
+      if (controlled) onActiveChange?.(update(activeIndex as number));
+      else setInternalActive(update);
+    },
+    [controlled, onActiveChange, activeIndex],
+  );
+
   const go = useCallback(
     (dir: 1 | -1) => setActive((a) => (a + dir + count) % count),
-    [count],
+    [setActive, count],
   );
 
   // Auto-advance every 6s. The timer restarts whenever `active` changes
@@ -120,7 +140,7 @@ function PhotoSlideshow({
     if (paused || count <= 1) return;
     const timer = setInterval(() => setActive((a) => (a + 1) % count), 6000);
     return () => clearInterval(timer);
-  }, [paused, count, active]);
+  }, [paused, count, active, setActive]);
 
   return (
     <section
@@ -209,7 +229,7 @@ function PhotoSlideshow({
                 role="tab"
                 aria-selected={i === active}
                 aria-label={`Go to slide ${i + 1} — ${slide.title}`}
-                onClick={() => setActive(i)}
+                onClick={() => setActive(() => i)}
                 className={`h-2.5 rounded-full transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-brand focus-visible:ring-offset-1 focus-visible:ring-offset-ink ${
                   i === active ? 'w-7 bg-accent-brand' : 'w-2.5 bg-white/50 hover:bg-white/80'
                 }`}
@@ -219,6 +239,52 @@ function PhotoSlideshow({
         </>
       ) : null}
     </section>
+  );
+}
+
+// ─── RE-style section bar (dark strip above each major section) ────────
+
+interface BarItem {
+  key: string;
+  label: string;
+  accent?: boolean;
+  onSelect: () => void;
+}
+
+function SectionBar({
+  title,
+  items = [],
+  ariaLabel,
+}: {
+  title: string;
+  items?: BarItem[];
+  ariaLabel: string;
+}) {
+  return (
+    <nav aria-label={ariaLabel} className="border-b border-white/10 bg-ink text-white">
+      <div className="mx-auto flex w-full max-w-7xl items-center gap-x-5 px-4 py-4 md:gap-x-7 md:px-6 md:py-5">
+        <h2 className="shrink-0 font-serif text-xl font-bold md:text-2xl">{title}</h2>
+        {items.length > 0 ? (
+          <ul className="flex min-w-0 flex-1 items-center gap-x-5 overflow-x-auto py-1 [scrollbar-width:none] md:gap-x-7 [&::-webkit-scrollbar]:hidden">
+            {items.map((item, i) => (
+              <li key={item.key} className="flex shrink-0 items-center gap-x-5 md:gap-x-7">
+                {i > 0 ? <span aria-hidden className="h-4 w-px shrink-0 bg-white/25" /> : null}
+                <button
+                  type="button"
+                  onClick={item.onSelect}
+                  aria-current={item.accent ? 'true' : undefined}
+                  className={`whitespace-nowrap rounded-sm text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-brand md:text-base ${
+                    item.accent ? 'font-semibold text-accent-brand' : 'text-white/80 hover:text-white'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
+    </nav>
   );
 }
 
@@ -276,6 +342,7 @@ export function HomePage({ content }: { content: SiteContentMap }) {
   const [bikes, setBikes] = useState<PublicMotorcycle[]>([]);
   const [accessories, setAccessories] = useState<PublicProduct[]>([]);
   const [parts, setParts] = useState<PublicProduct[]>([]);
+  const [activeEvent, setActiveEvent] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -353,51 +420,88 @@ export function HomePage({ content }: { content: SiteContentMap }) {
         label="CFMoto model slideshow"
       />
 
-      {/* ── Events — huge-photo slideshow, same style as the hero ────── */}
+      {/* ── Events — section bar + huge-photo slideshow ──────────────── */}
       {events.length > 0 ? (
-        <PhotoSlideshow
-          slides={events.map((ev, i) => ({
-            key: `event-${i}`,
-            image: ev.image || '/images/showroom.png',
-            kicker: ev.date || 'Event',
-            title: ev.title,
-            blurb: ev.text,
-            location: ev.location || undefined,
-          }))}
-          heightClass="h-[500px] md:h-[64vh] md:min-h-[500px]"
-          label="Showroom events slideshow"
-        />
-      ) : null}
-
-      {/* ── Featured motorcycle — one full-bleed photo of the showpiece ── */}
-      {showpiece ? (
-        <section
-          aria-label="Featured motorcycle"
-          className="relative h-[480px] w-full overflow-hidden bg-ink md:h-[62vh] md:min-h-[480px]"
-        >
-          <SafeImage
-            src={showpiece.images[0]}
-            alt={`${showpieceLabel} — the current showpiece at CFMoto Pokhara`}
-            className="absolute inset-0 h-full w-full object-cover"
+        <>
+          <SectionBar
+            ariaLabel="Events"
+            title="Events"
+            items={events.map((ev, i) => ({
+              key: `event-nav-${i}`,
+              label: ev.title,
+              accent: i === activeEvent,
+              onSelect: () => setActiveEvent(i),
+            }))}
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/35 to-ink/5" aria-hidden />
-          <div className="absolute inset-x-0 bottom-0">
-            <div className="mx-auto w-full max-w-7xl px-4 pb-12 md:px-6 md:pb-16">
-              <p className="border-l-2 border-accent-brand pl-3 font-mono text-[11px] uppercase tracking-[0.3em] text-white/85 md:text-xs">
-                Featured · {showpieceLabel}
-              </p>
-              <Button
-                onClick={() => navigate({ page: 'motorcycles' })}
-                className="mt-5 min-h-11 bg-accent-brand px-6 text-white hover:bg-accent-deep"
-              >
-                Explore motorcycles
-              </Button>
-            </div>
-          </div>
-        </section>
+          <PhotoSlideshow
+            slides={events.map((ev, i) => ({
+              key: `event-${i}`,
+              image: ev.image || '/images/showroom.png',
+              kicker: ev.date || 'Event',
+              title: ev.title,
+              blurb: ev.text,
+              location: ev.location || undefined,
+            }))}
+            heightClass="h-[500px] md:h-[64vh] md:min-h-[500px]"
+            label="Showroom events slideshow"
+            activeIndex={Math.min(activeEvent, events.length - 1)}
+            onActiveChange={setActiveEvent}
+          />
+        </>
       ) : null}
 
-      {/* ── Accessories — long horizontal band ───────────────────────── */}
+      {/* ── Featured motorcycle — section bar + one full-bleed photo ──── */}
+      {showpiece ? (
+        <>
+          <SectionBar
+            ariaLabel="Featured"
+            title="Featured"
+            items={[
+              {
+                key: 'featured-nav',
+                label: showpieceLabel,
+                accent: true,
+                onSelect: () => navigate({ page: 'motorcycle-detail', slug: showpiece.slug }),
+              },
+            ]}
+          />
+          <section
+            aria-label="Featured motorcycle"
+            className="relative h-[480px] w-full overflow-hidden bg-ink md:h-[62vh] md:min-h-[480px]"
+          >
+            <SafeImage
+              src={showpiece.images[0]}
+              alt={`${showpieceLabel} — the current showpiece at CFMoto Pokhara`}
+              className="absolute inset-0 h-full w-full object-cover"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/35 to-ink/5" aria-hidden />
+            <div className="absolute inset-x-0 bottom-0">
+              <div className="mx-auto w-full max-w-7xl px-4 pb-12 md:px-6 md:pb-16">
+                <p className="border-l-2 border-accent-brand pl-3 font-mono text-[11px] uppercase tracking-[0.3em] text-white/85 md:text-xs">
+                  Featured · {showpieceLabel}
+                </p>
+                <Button
+                  onClick={() => navigate({ page: 'motorcycles' })}
+                  className="mt-5 min-h-11 bg-accent-brand px-6 text-white hover:bg-accent-deep"
+                >
+                  Explore motorcycles
+                </Button>
+              </div>
+            </div>
+          </section>
+        </>
+      ) : null}
+
+      {/* ── Accessories — section bar + long horizontal band ─────────── */}
+      <SectionBar
+        ariaLabel="Accessories"
+        title="Accessories"
+        items={accessories.slice(0, 4).map((p) => ({
+          key: p.id,
+          label: p.name,
+          onSelect: () => navigate({ page: 'accessories' }),
+        }))}
+      />
       <section className="border-y border-line bg-mist">
         <GearBand
           kicker="Gear up"
@@ -410,7 +514,16 @@ export function HomePage({ content }: { content: SiteContentMap }) {
         />
       </section>
 
-      {/* ── Spare parts — long horizontal band ───────────────────────── */}
+      {/* ── Spare parts — section bar + long horizontal band ─────────── */}
+      <SectionBar
+        ariaLabel="Spare parts"
+        title="Spare parts"
+        items={parts.slice(0, 4).map((p) => ({
+          key: p.id,
+          label: p.name,
+          onSelect: () => navigate({ page: 'parts' }),
+        }))}
+      />
       <section>
         <GearBand
           reverse
