@@ -3,9 +3,10 @@
 // Public landing page, modelled on the Royal Enfield style:
 //   • Full-bleed hero SLIDESHOW of the models themselves (photo + model name +
 //     short description per slide), auto-advancing with arrows/dots/swipe.
-//   • Explore / Book-a-test-ride CTAs sit BELOW the photo area, not on it.
 //   • EVENTS rendered the same way — a full-bleed slideshow of huge event
-//     photos (dashboard-managed) — followed by the featured "showpiece" bike.
+//     photos (dashboard-managed).
+//   • The featured "showpiece" bike is a single full-bleed photo with an
+//     "Explore motorcycles" link — no detail grid on the home page.
 //   • Accessories & spare parts as long horizontal bands.
 //   • "Locate us" dark band for the Buddha Chowk showroom.
 // Everything is driven by the central database / dashboard content — no
@@ -25,10 +26,8 @@ import { apiGet } from '@/lib/client-api';
 import type { PublicMotorcycle, PublicProduct, SiteContentMap } from '@/lib/types';
 import { useApp } from '@/components/providers/AppProvider';
 import { SafeImage } from '@/components/SafeImage';
-import { AvailabilityBadge } from '@/components/status-badges';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { formatNpr } from '@/lib/format';
 import { CATEGORY_LABELS } from '@/lib/public-status';
 
 // ─── Small helpers ─────────────────────────────────────────────────────
@@ -42,16 +41,6 @@ function shortBlurb(text: string, max = 150): string {
   if (first.length <= max) return first;
   const cut = first.slice(0, max);
   return `${cut.slice(0, Math.max(cut.lastIndexOf(' '), 60))}…`;
-}
-
-function SectionHeader({ kicker, title }: { kicker: string; title: string }) {
-  return (
-    <div>
-      <p className="font-mono text-xs uppercase tracking-[0.25em] text-accent-brand">{kicker}</p>
-      <h2 className="mt-2 font-serif text-2xl font-bold text-ink md:text-3xl">{title}</h2>
-      <div className="mt-3 h-0.5 w-12 rounded-full bg-accent-brand" aria-hidden />
-    </div>
-  );
 }
 
 function HomeErrorPanel({ message, onRetry }: { message: string; onRetry: () => void }) {
@@ -75,21 +64,20 @@ function HomeErrorPanel({ message, onRetry }: { message: string; onRetry: () => 
 function HomeLoadingState() {
   return (
     <div aria-hidden>
-      <Skeleton className="h-[520px] w-full rounded-none md:h-[68vh]" />
+      <Skeleton className="h-[540px] w-full rounded-none md:h-[72vh] md:min-h-[540px]" />
+      <Skeleton className="h-[500px] w-full rounded-none md:h-[64vh] md:min-h-[500px]" />
+      <Skeleton className="h-[480px] w-full rounded-none md:h-[62vh] md:min-h-[480px]" />
       <div className="mx-auto w-full max-w-7xl space-y-14 px-4 py-14 md:px-6 md:py-20">
-        <div className="grid items-center gap-8 md:grid-cols-2">
-          <Skeleton className="aspect-[4/3] w-full rounded-lg" />
-          <div className="space-y-4">
-            <Skeleton className="h-4 w-32" />
-            <Skeleton className="h-10 w-72" />
-            <Skeleton className="h-24 w-full" />
+        {[0, 1].map((i) => (
+          <div key={i} className="grid items-center gap-8 md:grid-cols-2">
+            <Skeleton className="aspect-[16/10] w-full rounded-lg" />
+            <div className="space-y-4">
+              <Skeleton className="h-4 w-32" />
+              <Skeleton className="h-10 w-72" />
+              <Skeleton className="h-20 w-full" />
+            </div>
           </div>
-        </div>
-        <div className="grid gap-6 md:grid-cols-2">
-          {[0, 1].map((i) => (
-            <Skeleton key={i} className="h-72 rounded-lg" />
-          ))}
-        </div>
+        ))}
       </div>
     </div>
   );
@@ -365,25 +353,6 @@ export function HomePage({ content }: { content: SiteContentMap }) {
         label="CFMoto model slideshow"
       />
 
-      {/* ── CTAs — outside the photo area ────────────────────────────── */}
-      <section aria-label="Quick actions" className="border-b border-line bg-white">
-        <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-center gap-3 px-4 py-5 md:px-6">
-          <Button
-            onClick={() => navigate({ page: 'motorcycles' })}
-            className="min-h-11 bg-accent-brand px-6 text-white hover:bg-accent-deep"
-          >
-            Explore motorcycles
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => navigate({ page: 'test-ride' })}
-            className="min-h-11 border-ink/25 px-6 text-ink hover:bg-ink hover:text-white"
-          >
-            Book a test ride
-          </Button>
-        </div>
-      </section>
-
       {/* ── Events — huge-photo slideshow, same style as the hero ────── */}
       {events.length > 0 ? (
         <PhotoSlideshow
@@ -400,59 +369,30 @@ export function HomePage({ content }: { content: SiteContentMap }) {
         />
       ) : null}
 
-      {/* ── Featured motorcycle — the showroom showpiece ─────────────── */}
+      {/* ── Featured motorcycle — one full-bleed photo of the showpiece ── */}
       {showpiece ? (
-        <section className="py-14 md:py-20">
-          <div className="mx-auto w-full max-w-7xl px-4 md:px-6">
-            <SectionHeader kicker="Star of the showroom" title="Featured motorcycle" />
-            <article className="mt-8 grid items-center gap-8 lg:grid-cols-2">
-              <button
-                type="button"
-                onClick={() => navigate({ page: 'motorcycle-detail', slug: showpiece.slug })}
-                aria-label={`View details for ${showpieceLabel}`}
-                className="group block overflow-hidden rounded-lg border border-line focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-brand focus-visible:ring-offset-2"
+        <section
+          aria-label="Featured motorcycle"
+          className="relative h-[480px] w-full overflow-hidden bg-ink md:h-[62vh] md:min-h-[480px]"
+        >
+          <SafeImage
+            src={showpiece.images[0]}
+            alt={`${showpieceLabel} — the current showpiece at CFMoto Pokhara`}
+            className="absolute inset-0 h-full w-full object-cover"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/35 to-ink/5" aria-hidden />
+          <div className="absolute inset-x-0 bottom-0">
+            <div className="mx-auto w-full max-w-7xl px-4 pb-12 md:px-6 md:pb-16">
+              <p className="border-l-2 border-accent-brand pl-3 font-mono text-[11px] uppercase tracking-[0.3em] text-white/85 md:text-xs">
+                Featured · {showpieceLabel}
+              </p>
+              <Button
+                onClick={() => navigate({ page: 'motorcycles' })}
+                className="mt-5 min-h-11 bg-accent-brand px-6 text-white hover:bg-accent-deep"
               >
-                <SafeImage
-                  src={showpiece.images[0]}
-                  alt={`${showpieceLabel} — the current showpiece at CFMoto Pokhara`}
-                  className="aspect-[4/3] w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
-                />
-              </button>
-              <div>
-                <p className="font-mono text-xs uppercase tracking-[0.2em] text-[#6f7578]">
-                  {CATEGORY_LABELS[showpiece.category] ?? showpiece.category} · {showpiece.year}
-                </p>
-                <h3 className="mt-2 font-serif text-3xl font-bold text-ink md:text-4xl">{showpieceLabel}</h3>
-                <div className="mt-4">
-                  <AvailabilityBadge
-                    availability={showpiece.availability}
-                    label={showpiece.availabilityLabel}
-                  />
-                </div>
-                <p className="mt-4 max-w-lg leading-relaxed text-[#3a4045]">
-                  {shortBlurb(showpiece.description)}
-                </p>
-                <p className="mt-5 font-mono text-2xl font-semibold text-ink">
-                  {formatNpr(showpiece.priceNpr)}
-                  <span className="ml-2 font-sans text-xs font-normal text-[#6f7578]">ex-showroom, incl. VAT</span>
-                </p>
-                <div className="mt-6 flex flex-wrap gap-3">
-                  <Button
-                    onClick={() => navigate({ page: 'motorcycle-detail', slug: showpiece.slug })}
-                    className="min-h-11 bg-accent-brand px-6 text-white hover:bg-accent-deep"
-                  >
-                    View this bike
-                  </Button>
-                  <Button
-                    variant="outline"
-                    onClick={() => navigate({ page: 'test-ride', prefillSlug: showpiece.slug })}
-                    className="min-h-11 border-ink/25 px-6 text-ink hover:bg-ink hover:text-white"
-                  >
-                    Book a test ride
-                  </Button>
-                </div>
-              </div>
-            </article>
+                Explore motorcycles
+              </Button>
+            </div>
           </div>
         </section>
       ) : null}
