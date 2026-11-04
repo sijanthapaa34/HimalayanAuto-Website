@@ -1,7 +1,7 @@
 'use client';
 
 // Dashboard › Content — edit the public website's editable copy (announcement
-// bar, hero, trust columns, showroom info, socials, about, footer note) with
+// bar, hero, homepage events, showroom info, socials, about, footer note) with
 // dirty tracking and a sticky save bar.
 
 import {
@@ -52,6 +52,109 @@ function ContentCard({
   );
 }
 
+/** Image picker with preview, upload and paste-a-URL — used by hero & events. */
+function ImageInput({
+  value,
+  onChange,
+  disabled,
+  alt,
+}: {
+  value: string;
+  onChange: (url: string) => void;
+  disabled?: boolean;
+  alt: string;
+}) {
+  const [uploading, setUploading] = useState(false);
+  const [url, setUrl] = useState('');
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  async function handleUpload(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setUploading(true);
+    try {
+      const res = await apiUpload<{ url: string }>('/api/admin/upload', file);
+      onChange(res.url);
+    } catch (err) {
+      toast.error(errMsg(err));
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-wrap items-start gap-3">
+      {value ? (
+        <SafeImage
+          src={value || null}
+          alt={alt}
+          className="h-24 w-24 rounded-md border border-line object-cover"
+        />
+      ) : (
+        <div className="flex h-24 w-24 items-center justify-center rounded-md border border-dashed border-line text-xs text-[#6f7578]">
+          No image
+        </div>
+      )}
+      <div className="min-w-56 flex-1 space-y-2">
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={(e) => void handleUpload(e)}
+        />
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="min-h-9"
+            onClick={() => fileRef.current?.click()}
+            disabled={disabled || uploading}
+          >
+            {uploading ? <InlineSpinner /> : <Upload className="h-4 w-4" />} Upload image
+          </Button>
+          {value && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="min-h-9 text-bad"
+              onClick={() => onChange('')}
+              disabled={disabled}
+            >
+              <X className="h-4 w-4" /> Remove
+            </Button>
+          )}
+        </div>
+        <div className="flex items-center gap-2">
+          <Input
+            value={url}
+            onChange={(e) => setUrl(e.target.value)}
+            placeholder="…or paste an image URL"
+            aria-label="Image URL"
+            disabled={disabled}
+          />
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="min-h-9"
+            disabled={disabled || !url.trim()}
+            onClick={() => {
+              onChange(url.trim());
+              setUrl('');
+            }}
+          >
+            Add
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ─── Component ─────────────────────────────────────────────────────────
 
 export function ContentManager() {
@@ -63,9 +166,6 @@ export function ContentManager() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [uploading, setUploading] = useState(false);
-  const [heroImageUrl, setHeroImageUrl] = useState('');
-  const heroFileRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -94,21 +194,6 @@ export function ContentManager() {
 
   function set(key: string, value: string) {
     setDraft((d) => ({ ...d, [key]: value }));
-  }
-
-  async function handleHeroUpload(e: ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    setUploading(true);
-    try {
-      const res = await apiUpload<{ url: string }>('/api/admin/upload', file);
-      set('hero_image', res.url);
-    } catch (err) {
-      toast.error(errMsg(err));
-    } finally {
-      setUploading(false);
-    }
   }
 
   async function handleSave() {
@@ -173,10 +258,10 @@ export function ContentManager() {
         </div>
       </ContentCard>
 
-      {/* Homepage hero */}
+      {/* Homepage hero — fallback slide when no motorcycles are published */}
       <ContentCard
-        title="Homepage hero"
-        description="The first thing visitors see — a short kicker above a bold headline."
+        title="Homepage hero fallback"
+        description="The homepage hero is a slideshow of your published motorcycles. This copy and image are shown instead only when no bikes are published."
       >
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Kicker">
@@ -202,96 +287,70 @@ export function ContentManager() {
               disabled={!canEdit}
             />
           </Field>
-          <Field label="Hero image" className="sm:col-span-2">
-            <div className="flex flex-wrap items-start gap-3">
-              <SafeImage
-                src={draft.hero_image || null}
-                alt="Homepage hero"
-                className="h-24 w-24 rounded-md border border-line object-cover"
-              />
-              <div className="min-w-56 flex-1 space-y-2">
-                <input
-                  ref={heroFileRef}
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={(e) => void handleHeroUpload(e)}
-                />
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="min-h-9"
-                    onClick={() => heroFileRef.current?.click()}
-                    disabled={!canEdit || uploading}
-                  >
-                    {uploading ? <InlineSpinner /> : <Upload className="h-4 w-4" />} Upload image
-                  </Button>
-                  {draft.hero_image && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="min-h-9 text-bad"
-                      onClick={() => set('hero_image', '')}
-                      disabled={!canEdit}
-                    >
-                      <X className="h-4 w-4" /> Remove
-                    </Button>
-                  )}
-                </div>
-                <div className="flex items-center gap-2">
-                  <Input
-                    value={heroImageUrl}
-                    onChange={(e) => setHeroImageUrl(e.target.value)}
-                    placeholder="…or paste an image URL"
-                    aria-label="Hero image URL"
-                    disabled={!canEdit}
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="min-h-9"
-                    disabled={!canEdit || !heroImageUrl.trim()}
-                    onClick={() => {
-                      set('hero_image', heroImageUrl.trim());
-                      setHeroImageUrl('');
-                    }}
-                  >
-                    Add
-                  </Button>
-                </div>
-              </div>
-            </div>
+          <Field label="Fallback image" className="sm:col-span-2">
+            <ImageInput
+              value={draft.hero_image ?? ''}
+              onChange={(url) => set('hero_image', url)}
+              disabled={!canEdit}
+              alt="Homepage hero fallback"
+            />
           </Field>
         </div>
       </ContentCard>
 
-      {/* Trust columns */}
+      {/* Homepage events */}
       <ContentCard
-        title="Why CFMoto Pokhara"
-        description="Three trust columns shown on the homepage."
+        title="Homepage events"
+        description="Up to three event cards shown above the featured motorcycle on the homepage. Leave the title empty to hide a slot."
       >
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="space-y-6">
           {[1, 2, 3].map((n) => (
-            <div key={n} className="space-y-3">
-              <Field label={`Column ${n} title`}>
-                <Input
-                  value={draft[`why${n}_title`] ?? ''}
-                  onChange={(e) => set(`why${n}_title`, e.target.value)}
-                  disabled={!canEdit}
-                />
-              </Field>
-              <Field label={`Column ${n} text`}>
-                <Textarea
-                  rows={3}
-                  value={draft[`why${n}_text`] ?? ''}
-                  onChange={(e) => set(`why${n}_text`, e.target.value)}
-                  disabled={!canEdit}
-                />
-              </Field>
+            <div key={n} className="rounded-lg border border-line p-4">
+              <p className="mb-3 font-mono text-xs uppercase tracking-[0.2em] text-[#6f7578]">
+                Event slot {n}
+              </p>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Title">
+                  <Input
+                    value={draft[`event${n}_title`] ?? ''}
+                    onChange={(e) => set(`event${n}_title`, e.target.value)}
+                    disabled={!canEdit}
+                    placeholder="e.g. Dashain ride fest"
+                  />
+                </Field>
+                <Field label="Date">
+                  <Input
+                    value={draft[`event${n}_date`] ?? ''}
+                    onChange={(e) => set(`event${n}_date`, e.target.value)}
+                    disabled={!canEdit}
+                    placeholder="e.g. 12–14 October"
+                  />
+                </Field>
+                <Field label="Location">
+                  <Input
+                    value={draft[`event${n}_location`] ?? ''}
+                    onChange={(e) => set(`event${n}_location`, e.target.value)}
+                    disabled={!canEdit}
+                    placeholder="e.g. Buddha Chowk showroom"
+                  />
+                </Field>
+                <Field label="Short description" className="sm:col-span-2">
+                  <Textarea
+                    rows={2}
+                    value={draft[`event${n}_text`] ?? ''}
+                    onChange={(e) => set(`event${n}_text`, e.target.value)}
+                    disabled={!canEdit}
+                  />
+                </Field>
+                <Field label="Image" className="sm:col-span-2">
+                  <ImageInput
+                    value={draft[`event${n}_image`] ?? ''}
+                    onChange={(url) => set(`event${n}_image`, url)}
+                    disabled={!canEdit}
+                    alt={`Event ${n}`}
+                  />
+                </Field>
+              </div>
             </div>
           ))}
         </div>
