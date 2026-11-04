@@ -1,0 +1,221 @@
+// Shared API contracts between the backend routes and both surfaces
+// (public website + staff dashboard). Both frontend agents and the API agent
+// code against these types.
+
+import type { AvailabilityKey } from './public-status';
+
+// ─── Website client-side routes (single-page app) ─────────────────────
+
+export type WebsitePage =
+  | 'home'
+  | 'motorcycles'
+  | 'motorcycle-detail'
+  | 'accessories'
+  | 'parts'
+  | 'product-detail'
+  | 'about'
+  | 'test-ride'
+  | 'contact';
+
+export interface WebsiteRoute {
+  page: WebsitePage;
+  slug?: string;
+  prefillSlug?: string;
+}
+
+// ─── Auth ─────────────────────────────────────────────────────────────
+
+export type StaffRole = 'OWNER' | 'MANAGER' | 'SALESPERSON' | 'INVENTORY_MGR' | 'PARTS_MGR';
+
+export interface PublicStaff {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+}
+
+// ─── Public website payloads (approved-for-display fields only) ───────
+
+export interface PublicMotorcycle {
+  id: string;
+  slug: string;
+  brand: string;
+  name: string;
+  category: string;
+  year: number;
+  priceNpr: number;
+  description: string;
+  images: string[];
+  colors: { name: string; hex: string; image?: string }[];
+  keySpecs: Record<string, string>;
+  fullSpecs: Record<string, Record<string, string>>;
+  availability: AvailabilityKey;
+  availabilityLabel: string;
+  featured: boolean;
+  seoTitle?: string;
+  seoDescription?: string;
+  createdAt: string;
+}
+
+export interface PublicProduct {
+  id: string;
+  slug: string;
+  kind: 'ACCESSORY' | 'PART';
+  sku: string;
+  name: string;
+  category: string;
+  description: string;
+  image: string;
+  priceNpr: number;
+  stockLabel: string;
+  inStock: boolean;
+  compatibleWith: string[];
+  featured: boolean;
+  createdAt: string;
+}
+
+export interface PublicMotorcycleDetail {
+  motorcycle: PublicMotorcycle;
+  related: PublicMotorcycle[];
+  preview: boolean;
+}
+
+export interface PublicProductDetail {
+  product: PublicProduct;
+  related: PublicProduct[];
+}
+
+// ─── Admin payloads (internal fields; access controlled) ──────────────
+
+export interface AdminMotorcycle extends Omit<PublicMotorcycle, 'availability' | 'availabilityLabel'> {
+  unitsInStock: number;
+  stockStatus: string;
+  publishStatus: string;
+  internalNotes?: string | null;
+  updatedAt: string;
+}
+
+export interface AdminProduct extends Omit<PublicProduct, 'stockLabel' | 'inStock'> {
+  barcode?: string | null;
+  costNpr?: number | null; // stripped unless role can(cost.view)
+  supplier?: string | null; // stripped unless role can(cost.view)
+  qtyOnHand: number;
+  minStock: number;
+  publishStatus: string;
+  updatedAt: string;
+}
+
+export interface StockMovementView {
+  id: string;
+  type: string;
+  qtyDelta: number;
+  refDoc?: string | null;
+  note?: string | null;
+  staffName?: string | null;
+  createdAt: string;
+}
+
+export interface InquiryHistoryEntry {
+  at: string;
+  action: string;
+  by?: string;
+}
+
+export interface AdminInquiry {
+  id: string;
+  type: string;
+  name: string;
+  phone: string;
+  email?: string | null;
+  message: string;
+  refType?: string | null;
+  refSlug?: string | null;
+  refLabel?: string | null;
+  preferredDate?: string | null;
+  status: string;
+  assignedTo?: string | null;
+  internalNotes: string;
+  history: InquiryHistoryEntry[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AuditEntry {
+  id: string;
+  staffName: string;
+  staffRole: string;
+  action: string;
+  entityType: string;
+  entityId: string;
+  entityLabel: string;
+  details: string;
+  createdAt: string;
+}
+
+export interface EmailEntry {
+  id: string;
+  toEmail: string;
+  subject: string;
+  body: string;
+  status: string;
+  createdAt: string;
+}
+
+export interface AdminStaffInfo {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  active: boolean;
+  createdAt: string;
+}
+
+export interface DashboardStats {
+  motorcycles: {
+    total: number;
+    published: number;
+    draft: number;
+    available: number;
+    reserved: number;
+    sold: number;
+    inTransit: number;
+  };
+  products: { accessories: number; parts: number; published: number; lowStock: number; outOfStock: number };
+  inquiries: { total: number; new: number; today: number; converted: number };
+  testRides: { upcoming: number; unscheduledNew: number };
+  recentInquiries: AdminInquiry[];
+  pendingPublish: AdminMotorcycle[];
+  lowStockProducts: AdminProduct[];
+  recentAudit: AuditEntry[];
+}
+
+// ─── Website content (G) ──────────────────────────────────────────────
+
+export type SiteContentMap = Record<string, string>;
+
+export const SITE_CONTENT_KEYS = [
+  'announcement_text',
+  'announcement_active',
+  'hero_kicker',
+  'hero_title',
+  'hero_subtitle',
+  'hero_image',
+  'why1_title',
+  'why1_text',
+  'why2_title',
+  'why2_text',
+  'why3_title',
+  'why3_text',
+  'showroom_name',
+  'showroom_address',
+  'showroom_phone',
+  'showroom_whatsapp',
+  'showroom_email',
+  'showroom_hours',
+  'showroom_map_url',
+  'social_facebook',
+  'social_instagram',
+  'about_title',
+  'about_text',
+  'footer_note',
+] as const;

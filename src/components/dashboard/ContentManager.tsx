@@ -1,0 +1,436 @@
+'use client';
+
+// Dashboard › Content — edit the public website's editable copy (announcement
+// bar, hero, trust columns, showroom info, socials, about, footer note) with
+// dirty tracking and a sticky save bar.
+
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type ReactNode,
+} from 'react';
+import { Upload, X } from 'lucide-react';
+import { toast } from 'sonner';
+
+import { SafeImage } from '@/components/SafeImage';
+import { Field, InlineSpinner, TableSkeleton } from '@/components/dashboard/shared';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Switch } from '@/components/ui/switch';
+import { Textarea } from '@/components/ui/textarea';
+import { useApp } from '@/components/providers/AppProvider';
+import { apiGet, apiSend, apiUpload } from '@/lib/client-api';
+import { SITE_CONTENT_KEYS, type SiteContentMap } from '@/lib/types';
+import { can } from '@/lib/rbac';
+
+// ─── Local helpers ─────────────────────────────────────────────────────
+
+function errMsg(err: unknown): string {
+  return err instanceof Error ? err.message : 'Something went wrong';
+}
+
+function ContentCard({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className="space-y-3 rounded-lg border border-line bg-white p-4">
+      <div>
+        <h3 className="text-sm font-semibold text-ink">{title}</h3>
+        {description && <p className="mt-0.5 text-xs text-[#6f7578]">{description}</p>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+// ─── Component ─────────────────────────────────────────────────────────
+
+export function ContentManager() {
+  const { staff } = useApp();
+  const canEdit = can(staff?.role ?? '', 'content.edit');
+
+  const [content, setContent] = useState<SiteContentMap | null>(null);
+  const [draft, setDraft] = useState<SiteContentMap>({});
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [heroImageUrl, setHeroImageUrl] = useState('');
+  const heroFileRef = useRef<HTMLInputElement>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await apiGet<{ content: SiteContentMap }>('/api/admin/content');
+      const seeded: SiteContentMap = Object.fromEntries(
+        SITE_CONTENT_KEYS.map((k) => [k, res.content?.[k] ?? '']),
+      );
+      setContent(seeded);
+      setDraft(seeded);
+    } catch (err) {
+      setError(errMsg(err));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const refetch = useCallback(() => load(), [load]);
+
+  const dirty = content !== null && JSON.stringify(draft) !== JSON.stringify(content);
+
+  function set(key: string, value: string) {
+    setDraft((d) => ({ ...d, [key]: value }));
+  }
+
+  async function handleHeroUpload(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setUploading(true);
+    try {
+      const res = await apiUpload<{ url: string }>('/api/admin/upload', file);
+      set('hero_image', res.url);
+    } catch (err) {
+      toast.error(errMsg(err));
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  async function handleSave() {
+    setSaving(true);
+    try {
+      await apiSend('/api/admin/content', 'PUT', { updates: draft });
+      toast.success('Website content updated — the public site reflects it immediately');
+      await load();
+    } catch (err) {
+      toast.error(errMsg(err));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (loading) return <TableSkeleton rows={8} />;
+
+  if (error) {
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-bad/30 bg-bad/5 p-3 text-sm text-bad">
+        <span>{error}</span>
+        <Button variant="outline" size="sm" className="min-h-9" onClick={() => void refetch()}>
+          Retry
+        </Button>
+      </div>
+    );
+  }
+
+  if (!content) return null;
+
+  return (
+    <div className="space-y-4">
+      {!canEdit && (
+        <div className="rounded-lg border border-line bg-mist p-3 text-sm text-[#334650]">
+          View only — managers and the owner can edit website content.
+        </div>
+      )}
+
+      {/* Announcement bar */}
+      <ContentCard
+        title="Announcement bar"
+        description="A thin banner shown above the website header — great for offers and notices."
+      >
+        <div className="space-y-3">
+          <label className="flex items-center gap-3 text-sm font-medium text-ink">
+            <Switch
+              checked={draft.announcement_active === 'true'}
+              onCheckedChange={(v) => set('announcement_active', v ? 'true' : 'false')}
+              disabled={!canEdit}
+              aria-label="Show announcement bar"
+            />
+            Show announcement bar
+          </label>
+          <Field label="Announcement text">
+            <Input
+              value={draft.announcement_text ?? ''}
+              onChange={(e) => set('announcement_text', e.target.value)}
+              disabled={!canEdit || draft.announcement_active !== 'true'}
+              placeholder="e.g. Dash offer — free helmet with every 450 NK this month"
+            />
+          </Field>
+        </div>
+      </ContentCard>
+
+      {/* Homepage hero */}
+      <ContentCard
+        title="Homepage hero"
+        description="The first thing visitors see — a short kicker above a bold headline."
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Kicker">
+            <Input
+              value={draft.hero_kicker ?? ''}
+              onChange={(e) => set('hero_kicker', e.target.value)}
+              disabled={!canEdit}
+              placeholder="e.g. CFMOTO Pokhara"
+            />
+          </Field>
+          <Field label="Title">
+            <Input
+              value={draft.hero_title ?? ''}
+              onChange={(e) => set('hero_title', e.target.value)}
+              disabled={!canEdit}
+            />
+          </Field>
+          <Field label="Subtitle" className="sm:col-span-2">
+            <Textarea
+              rows={2}
+              value={draft.hero_subtitle ?? ''}
+              onChange={(e) => set('hero_subtitle', e.target.value)}
+              disabled={!canEdit}
+            />
+          </Field>
+          <Field label="Hero image" className="sm:col-span-2">
+            <div className="flex flex-wrap items-start gap-3">
+              <SafeImage
+                src={draft.hero_image || null}
+                alt="Homepage hero"
+                className="h-24 w-24 rounded-md border border-line object-cover"
+              />
+              <div className="min-w-56 flex-1 space-y-2">
+                <input
+                  ref={heroFileRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => void handleHeroUpload(e)}
+                />
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="min-h-9"
+                    onClick={() => heroFileRef.current?.click()}
+                    disabled={!canEdit || uploading}
+                  >
+                    {uploading ? <InlineSpinner /> : <Upload className="h-4 w-4" />} Upload image
+                  </Button>
+                  {draft.hero_image && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="min-h-9 text-bad"
+                      onClick={() => set('hero_image', '')}
+                      disabled={!canEdit}
+                    >
+                      <X className="h-4 w-4" /> Remove
+                    </Button>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  <Input
+                    value={heroImageUrl}
+                    onChange={(e) => setHeroImageUrl(e.target.value)}
+                    placeholder="…or paste an image URL"
+                    aria-label="Hero image URL"
+                    disabled={!canEdit}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="min-h-9"
+                    disabled={!canEdit || !heroImageUrl.trim()}
+                    onClick={() => {
+                      set('hero_image', heroImageUrl.trim());
+                      setHeroImageUrl('');
+                    }}
+                  >
+                    Add
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </Field>
+        </div>
+      </ContentCard>
+
+      {/* Trust columns */}
+      <ContentCard
+        title="Why CFMoto Pokhara"
+        description="Three trust columns shown on the homepage."
+      >
+        <div className="grid gap-4 md:grid-cols-3">
+          {[1, 2, 3].map((n) => (
+            <div key={n} className="space-y-3">
+              <Field label={`Column ${n} title`}>
+                <Input
+                  value={draft[`why${n}_title`] ?? ''}
+                  onChange={(e) => set(`why${n}_title`, e.target.value)}
+                  disabled={!canEdit}
+                />
+              </Field>
+              <Field label={`Column ${n} text`}>
+                <Textarea
+                  rows={3}
+                  value={draft[`why${n}_text`] ?? ''}
+                  onChange={(e) => set(`why${n}_text`, e.target.value)}
+                  disabled={!canEdit}
+                />
+              </Field>
+            </div>
+          ))}
+        </div>
+      </ContentCard>
+
+      {/* Showroom information */}
+      <ContentCard
+        title="Showroom information"
+        description="Contact details used across the website and in the footer."
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Showroom name">
+            <Input
+              value={draft.showroom_name ?? ''}
+              onChange={(e) => set('showroom_name', e.target.value)}
+              disabled={!canEdit}
+            />
+          </Field>
+          <Field label="Address">
+            <Input
+              value={draft.showroom_address ?? ''}
+              onChange={(e) => set('showroom_address', e.target.value)}
+              disabled={!canEdit}
+            />
+          </Field>
+          <Field label="Phone">
+            <Input
+              value={draft.showroom_phone ?? ''}
+              onChange={(e) => set('showroom_phone', e.target.value)}
+              disabled={!canEdit}
+              className="font-mono"
+            />
+          </Field>
+          <Field
+            label="WhatsApp"
+            hint="WhatsApp number in international digits, e.g. 9779846012345"
+          >
+            <Input
+              value={draft.showroom_whatsapp ?? ''}
+              onChange={(e) => set('showroom_whatsapp', e.target.value)}
+              disabled={!canEdit}
+              className="font-mono"
+            />
+          </Field>
+          <Field label="Email">
+            <Input
+              type="email"
+              value={draft.showroom_email ?? ''}
+              onChange={(e) => set('showroom_email', e.target.value)}
+              disabled={!canEdit}
+            />
+          </Field>
+          <Field label="Opening hours">
+            <Input
+              value={draft.showroom_hours ?? ''}
+              onChange={(e) => set('showroom_hours', e.target.value)}
+              disabled={!canEdit}
+            />
+          </Field>
+          <Field label="Map URL" className="sm:col-span-2" hint="Google Maps link used by the 'Get directions' button.">
+            <Input
+              value={draft.showroom_map_url ?? ''}
+              onChange={(e) => set('showroom_map_url', e.target.value)}
+              disabled={!canEdit}
+            />
+          </Field>
+        </div>
+      </ContentCard>
+
+      {/* Social links */}
+      <ContentCard title="Social links" description="Shown in the website footer.">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Facebook URL">
+            <Input
+              value={draft.social_facebook ?? ''}
+              onChange={(e) => set('social_facebook', e.target.value)}
+              disabled={!canEdit}
+              placeholder="https://facebook.com/…"
+            />
+          </Field>
+          <Field label="Instagram URL">
+            <Input
+              value={draft.social_instagram ?? ''}
+              onChange={(e) => set('social_instagram', e.target.value)}
+              disabled={!canEdit}
+              placeholder="https://instagram.com/…"
+            />
+          </Field>
+        </div>
+      </ContentCard>
+
+      {/* About page */}
+      <ContentCard title="About page" description="The story shown on the website's About page.">
+        <div className="space-y-4">
+          <Field label="Title">
+            <Input
+              value={draft.about_title ?? ''}
+              onChange={(e) => set('about_title', e.target.value)}
+              disabled={!canEdit}
+            />
+          </Field>
+          <Field label="Text" hint="Separate paragraphs with a blank line.">
+            <Textarea
+              rows={6}
+              value={draft.about_text ?? ''}
+              onChange={(e) => set('about_text', e.target.value)}
+              disabled={!canEdit}
+            />
+          </Field>
+        </div>
+      </ContentCard>
+
+      {/* Footer */}
+      <ContentCard title="Footer" description="Small print shown at the bottom of every page.">
+        <Field label="Footer note" hint="Shown small in the website footer (pricing disclaimer).">
+          <Textarea
+            rows={2}
+            value={draft.footer_note ?? ''}
+            onChange={(e) => set('footer_note', e.target.value)}
+            disabled={!canEdit}
+          />
+        </Field>
+      </ContentCard>
+
+      {/* Sticky save bar */}
+      {dirty && (
+        <div className="sticky bottom-4 z-10 mt-6">
+          <div className="flex items-center justify-between gap-3 rounded-lg border border-line bg-white p-3 shadow-lg">
+            <p className="text-sm font-medium text-ink">Unsaved changes</p>
+            <Button
+              className="min-h-11 bg-accent-brand text-white hover:bg-accent-deep"
+              onClick={() => void handleSave()}
+              disabled={!dirty || !canEdit || saving}
+            >
+              {saving && <InlineSpinner />} Save changes
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

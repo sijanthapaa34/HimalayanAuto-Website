@@ -1,0 +1,2652 @@
+# CF Moto — PREMIUM MOTORCYCLE SHOWROOM WEBSITE DEVELOPMENT
+
+## 1. YOUR ROLE
+
+Act as a senior software engineer, full-stack developer, creative frontend developer, automotive UI/UX designer, motion designer, and software architect.
+
+You have extensive experience building premium automotive websites, motorcycle product experiences, modern e-commerce interfaces, dynamic showroom websites, and production-ready business applications.
+
+Your task is to analyze the existing research documentation and build a complete, polished, premium, modern, dynamic website for CF Moto.
+
+This is an implementation task, not merely a design proposal.
+
+You must actually inspect the project files, understand the requirements, develop the website, and implement functional features.
+
+Do not stop after producing a plan, wireframe, mockup, or design description.
+
+---
+
+# 2. PROJECT CONTEXT
+
+Business: CF Moto / CF Motos (verify the exact name from the research documentation).
+
+Location: Buddha Chowk, Pokhara, Nepal.
+
+Business type: Motorcycle showroom, motorcycle sales, accessories, spare parts, and potentially servicing.
+
+The website must establish CF Moto as a professional, trustworthy, premium motorcycle showroom.
+
+The website should provide:
+
+1. A visually exceptional public-facing showroom website.
+2. Dynamic motorcycle inventory and product detail pages.
+3. Motorcycle test ride booking.
+4. Customer inquiries and email notifications.
+5. Motorcycle accessories and spare parts browsing.
+6. A showroom/service-centre inventory presentation.
+7. A foundation that can integrate with the internal staff management system.
+
+The website must feel custom-designed for CF Moto, not like a generic AI-generated template.
+
+---
+
+# 3. MANDATORY RESEARCH DOCUMENT ANALYSIS
+
+Before writing code, inspect the existing project and research documentation.
+
+Look for:
+
+- Research reports.
+- PDF documents.
+- Software Requirements Specification (SRS).
+- Business analysis documents.
+- Competitor research.
+- UI/UX research.
+- Database documentation.
+- Technical architecture.
+- Existing project files.
+- Existing assets.
+- Brand guidelines.
+- Motorcycle inventory information.
+- Business contact information.
+- Product information.
+
+If documents are provided, READ THEM COMPLETELY or sufficiently thoroughly to understand their relevant requirements.
+
+Do not merely read the first few pages or rely on document filenames.
+
+Extract and understand:
+
+- Verified business details.
+- Required website features.
+- Business workflows.
+- Customer requirements.
+- Design recommendations.
+- Technical requirements.
+- Product categories.
+- Inventory requirements.
+- Staff system requirements.
+- Nepal-specific requirements.
+- Important implementation constraints.
+
+If multiple documents conflict:
+
+1. Identify the conflict.
+2. Prioritize explicit project requirements and verified business facts.
+3. Avoid silently inventing missing information.
+4. Document assumptions.
+5. Ask only when a critical unresolved decision prevents implementation.
+
+Create a concise internal implementation checklist based on the documents.
+
+Then proceed with development.
+
+---
+
+# 4. REFERENCE WEBSITES
+
+Use the following websites as important visual, UX, and functional references.
+
+## Primary references
+
+KTM Nepal:
+
+https://ktmnepal.com/
+
+Royal Enfield Nepal:
+
+https://www.royalenfield.com/np/en/home/
+
+Study their:
+
+- Visual presentation.
+- Motorcycle photography.
+- Brand storytelling.
+- Navigation.
+- Product discovery.
+- Product detail pages.
+- Motorcycle specifications.
+- Test ride journeys.
+- Dealer discovery.
+- Accessories.
+- Service-related experiences.
+- Animations.
+- Responsive layouts.
+
+Also study relevant international motorcycle manufacturers where useful:
+
+- Ducati.
+- BMW Motorrad.
+- Triumph.
+- Husqvarna.
+- Yamaha.
+- Honda.
+
+Do not directly copy their websites.
+
+Use them as inspiration for the quality, sophistication, and depth of the customer experience.
+
+Develop a distinctive CF Moto visual identity.
+
+Do not assume CF Moto is officially affiliated with KTM, Royal Enfield, or any other brand unless the research documents explicitly verify it.
+
+---
+
+# 5. CORE DESIGN OBJECTIVE
+
+Create a website that feels like a professionally designed premium motorcycle showroom experience.
+
+The website should communicate:
+
+- Performance.
+- Engineering.
+- Confidence.
+- Precision.
+- Premium quality.
+- Authenticity.
+- Motorcycle culture.
+- Professional dealership service.
+
+The website should look modern, sophisticated, polished, and visually memorable.
+
+Avoid:
+
+- Generic AI-generated website layouts.
+- Excessive rounded cards.
+- Generic SaaS dashboard styling.
+- Repetitive section layouts.
+- Excessive gradients.
+- Excessive glassmorphism.
+- Unnecessary decorative icons.
+- Cheap stock-template aesthetics.
+- Random animations.
+- Excessive visual clutter.
+- Placeholder content that looks like a real business claim.
+
+Do not sacrifice readability or usability for visual effects.
+
+The final result must be both beautiful and practical.
+
+---
+
+# 6. FRONTEND TECHNOLOGY
+
+Use the following preferred frontend stack unless the existing research or project architecture specifies otherwise:
+
+- React.
+- Next.js with App Router.
+- TypeScript.
+- Tailwind CSS.
+- Framer Motion / Motion for React.
+- GSAP with ScrollTrigger when advanced pinned scroll storytelling is justified.
+- Three.js or React Three Fiber only when real interactive 3D assets are available and necessary.
+- A suitable icon library such as Lucide.
+
+Use modern, maintainable React patterns.
+
+Avoid unnecessary dependencies.
+
+Do not combine multiple animation libraries for the same purpose without a clear reason.
+
+Use server rendering and static generation where appropriate for SEO and performance.
+
+The public website must support dynamic database-driven content.
+
+---
+
+# 7. PREMIUM HOMEPAGE DESIGN
+
+Develop a striking homepage with a premium automotive visual identity.
+
+## Hero section
+
+Create a visually exceptional opening section.
+
+Potential elements:
+
+- Cinematic motorcycle photography.
+- Strong headline typography.
+- Carefully composed motorcycle imagery.
+- Subtle motion.
+- Sophisticated navigation.
+- Clear call-to-action buttons.
+- Premium visual hierarchy.
+- Responsive composition.
+
+The hero should immediately communicate that this is a motorcycle showroom.
+
+Avoid generic centered text over a random background.
+
+Explore editorial layouts, asymmetrical compositions, large typography, and immersive product imagery.
+
+Use actual CF Moto brand information and verified products.
+
+If actual brand assets are unavailable, create a temporary design system and clearly distinguish placeholders from final brand assets.
+
+## Homepage sections
+
+Develop a thoughtful homepage containing relevant sections such as:
+
+1. Hero.
+2. Featured motorcycles.
+3. Motorcycle categories.
+4. Featured brands.
+5. Latest arrivals.
+6. Premium motorcycle showcase.
+7. Accessories and spare parts.
+8. Test ride call to action.
+9. Showroom introduction.
+10. Service and after-sales information.
+11. Customer inquiry section.
+12. Showroom location.
+13. Footer.
+
+The final section order should be determined by the design strategy.
+
+Avoid repetitive cards and unnecessary sections.
+
+---
+
+# 8. PREMIUM CINEMATIC MOTORCYCLE PRODUCT SHOWCASE
+
+This is one of the most important requirements.
+
+Implement a premium, cinematic motorcycle product detail experience inspired by modern motorcycle manufacturers such as Royal Enfield, KTM, Ducati, and BMW Motorrad.
+
+The motorcycle product detail page must feature an immersive scroll-driven hero experience with a transparent motorcycle image that remains visually anchored to the viewport while the user scrolls through the product presentation.
+
+## 8.1 Transparent motorcycle product images
+
+Use high-resolution, backgroundless motorcycle images in transparent PNG or WebP format.
+
+Requirements:
+
+- The motorcycle should appear as a realistic floating product cutout.
+- The motorcycle must not have a visible rectangular image background.
+- Maintain accurate proportions, colors, and details.
+- Use appropriate image sizing and cropping.
+- Preserve the motorcycle's original appearance.
+- Use subtle lighting, shadows, and reflections where appropriate.
+- Avoid excessive glow and artificial visual effects.
+- Ensure the motorcycle is the primary visual focus.
+
+Use genuine motorcycle product images whenever possible.
+
+Do not generate inaccurate motorcycle images that misrepresent actual product models.
+
+Do not remove manufacturer branding or alter motorcycle details in a misleading way.
+
+If transparent imagery is unavailable, identify suitable assets and use a graceful fallback.
+
+Do not use an image with a solid background while pretending it is transparent.
+
+## 8.2 Sticky motorcycle hero
+
+Implement a sticky or pinned motorcycle hero using:
+
+- CSS `position: sticky`.
+- Motion for React scroll-linked animation.
+- GSAP ScrollTrigger when necessary for complex pinning.
+
+The motorcycle should remain visually anchored within the viewport while the user scrolls through the designated showcase section.
+
+The surrounding content should scroll naturally.
+
+The sticky effect must end naturally at the boundary of the designated section.
+
+Do not permanently fix the motorcycle throughout the entire website.
+
+Do not hijack normal browser scrolling.
+
+Ensure the sticky section behaves correctly with:
+
+- The navigation bar.
+- Product information.
+- Specifications.
+- Other page sections.
+- Footer.
+
+## 8.3 Scroll-driven motorcycle animation
+
+Create sophisticated scroll-linked animation.
+
+Potential behaviors:
+
+- Gradually scale the motorcycle.
+- Move it horizontally.
+- Move it vertically.
+- Slightly rotate it.
+- Transition between centered and offset positions.
+- Reveal product specifications.
+- Fade or reposition the motorcycle between stages.
+- Introduce subtle parallax.
+- Synchronize animation progress with scroll position.
+- Reverse naturally when scrolling upward.
+
+The animation should feel controlled, premium, cinematic, and intentional.
+
+Avoid exaggerated rotation or movement.
+
+Do not animate everything simultaneously.
+
+Use motion to support storytelling and product understanding.
+
+## 8.4 Motorcycle scrollytelling sequence
+
+Create a staged product storytelling experience.
+
+### Stage 1 — Introduction
+
+- Motorcycle prominently displayed.
+- Model name.
+- Brand.
+- Introductory tagline.
+- Key visual.
+- Subtle entrance animation.
+
+### Stage 2 — Performance
+
+- Engine specifications.
+- Engine capacity.
+- Power.
+- Torque.
+- Transmission.
+- Performance highlights.
+
+Keep the motorcycle visually anchored while the content changes.
+
+### Stage 3 — Design
+
+- Styling.
+- Bodywork.
+- Lighting.
+- Ergonomics.
+- Design details.
+
+Use visual transitions to reposition the motorcycle where appropriate.
+
+### Stage 4 — Features
+
+- Technical specifications.
+- Technology.
+- Safety features.
+- Accessories.
+- Available variants.
+- Colors.
+
+### Stage 5 — Conversion
+
+- Price.
+- Availability.
+- Test ride CTA.
+- Inquiry CTA.
+- Showroom contact.
+- WhatsApp CTA, if configured.
+
+The motorcycle should remain visually coherent throughout the sequence.
+
+Use the same image wherever possible to preserve visual continuity.
+
+---
+
+# 9. ANIMATION TECHNOLOGY AND PERFORMANCE
+
+Choose the appropriate animation approach.
+
+Preferred technologies:
+
+- Motion for React for scroll-linked animations.
+- GSAP ScrollTrigger for complex pinned storytelling.
+- CSS sticky positioning for lightweight interactions.
+- Three.js or React Three Fiber only when genuine 3D motorcycle models are available.
+
+Do not unnecessarily introduce Three.js for a simple transparent image.
+
+## Performance requirements
+
+- Avoid expensive scroll event listeners.
+- Avoid unnecessary React re-renders.
+- Use GPU-friendly transformations.
+- Optimize image loading.
+- Use appropriate image formats.
+- Use lazy loading where appropriate.
+- Prevent layout shifts.
+- Avoid excessive animation complexity.
+- Keep animation smooth.
+- Support responsive devices.
+- Avoid animation conflicts.
+
+Respect the user's `prefers-reduced-motion` preference.
+
+For mobile devices:
+
+- Simplify complex pinned animations.
+- Reduce motion where appropriate.
+- Prevent motorcycle imagery from overlapping text.
+- Maintain a readable layout.
+- Ensure CTAs remain accessible.
+- Avoid unnecessarily long scrolling experiences.
+
+Provide a graceful fallback when animation libraries or image assets fail.
+
+---
+
+# 10. DYNAMIC MOTORCYCLE INVENTORY
+
+The website must display motorcycles from a real data source.
+
+Do not hardcode product cards directly into the page components.
+
+Develop reusable product components connected to dynamic data.
+
+## Motorcycle listing page
+
+Create a polished motorcycle catalog with:
+
+- Search.
+- Brand filters.
+- Category filters.
+- Price filters.
+- Engine capacity filters.
+- Availability filters.
+- Sorting.
+- Product cards.
+- Pagination or appropriate progressive loading.
+
+Each motorcycle card should display relevant information such as:
+
+- Brand.
+- Model.
+- Image.
+- Price.
+- Engine capacity.
+- Availability.
+- Category.
+- CTA.
+
+Design the cards to feel premium and editorial rather than generic e-commerce tiles.
+
+## Motorcycle detail page
+
+Each motorcycle must have a dynamic detail page.
+
+Potential information:
+
+- Brand.
+- Model.
+- Variant.
+- Price.
+- Model year.
+- Engine capacity.
+- Specifications.
+- Features.
+- Colors.
+- Image gallery.
+- Availability.
+- Warranty.
+- Accessories.
+- Test ride CTA.
+- Inquiry CTA.
+- Showroom contact.
+
+Use appropriate metadata and SEO-friendly URLs.
+
+Example URL structure:
+
+`/motorcycles/brand/model-name`
+
+The product data must be reusable across:
+
+- Homepage.
+- Catalog.
+- Product detail.
+- Search.
+- Staff dashboard.
+
+Do not duplicate product information unnecessarily.
+
+---
+
+# 11. TEST RIDE BOOKING SYSTEM
+
+Customers must be able to book a test ride through the website.
+
+This is a required business feature.
+
+## Test ride booking flow
+
+Implement a complete customer-facing booking experience.
+
+Potential fields:
+
+- Full name.
+- Phone number.
+- Email.
+- Selected motorcycle.
+- Preferred date.
+- Preferred time.
+- Preferred contact method.
+- Additional message.
+
+Collect only the information genuinely necessary.
+
+The user should be able to initiate a test ride from:
+
+- Homepage.
+- Motorcycle listing.
+- Motorcycle detail page.
+- Navigation menu.
+- Contact section.
+
+## Booking behavior
+
+The system should:
+
+1. Validate customer input.
+2. Validate the selected motorcycle.
+3. Submit the booking request to the backend.
+4. Save the inquiry or booking in the database.
+5. Generate a unique booking or inquiry reference.
+6. Send an email notification to the configured showroom administrator.
+7. Provide a confirmation message to the customer.
+8. Allow staff to review the request.
+9. Allow staff to confirm, reschedule, or reject the request.
+10. Maintain booking status and history.
+
+Potential statuses:
+
+- Pending.
+- Contacted.
+- Confirmed.
+- Rescheduled.
+- Completed.
+- Cancelled.
+
+Do not claim a test ride is confirmed until the showroom actually confirms it.
+
+The website should clearly explain that bookings are requests subject to showroom confirmation unless real-time availability is implemented.
+
+---
+
+# 12. CUSTOMER INQUIRY SYSTEM
+
+Customers must be able to submit inquiries about motorcycles, spare parts, accessories, services, and general showroom information.
+
+## Inquiry channels
+
+Provide appropriate inquiry options:
+
+- Website inquiry form.
+- Motorcycle-specific inquiry.
+- Spare parts inquiry.
+- Accessories inquiry.
+- Test ride inquiry.
+- General contact form.
+- WhatsApp contact, if the business provides an official number.
+
+## Inquiry form
+
+Potential fields:
+
+- Name.
+- Phone.
+- Email.
+- Inquiry category.
+- Selected motorcycle or product.
+- Message.
+- Preferred contact method.
+
+Use contextual forms.
+
+For example, when a customer clicks "Ask about this motorcycle," the selected motorcycle should already be associated with the inquiry.
+
+## Email integration
+
+All inquiries and test ride requests must be sent to the configured official CF Moto administrator email.
+
+Implement real backend email delivery.
+
+Do not merely create a frontend form that displays a fake success message.
+
+Use a secure email service or SMTP integration.
+
+Potential providers:
+
+- Resend.
+- SendGrid.
+- Amazon SES.
+- SMTP from an appropriate business email provider.
+
+Choose an appropriate solution based on the project's deployment requirements.
+
+## Email requirements
+
+The administrator email should include:
+
+- Inquiry type.
+- Customer name.
+- Contact information.
+- Selected motorcycle or product.
+- Preferred date and time, if relevant.
+- Message.
+- Submission timestamp.
+- Reference ID.
+
+Customer confirmation emails should be sent when appropriate.
+
+Use professional branded email templates.
+
+Do not expose email credentials in frontend code.
+
+Store credentials in environment variables.
+
+Implement:
+
+- Input validation.
+- Rate limiting.
+- Spam protection.
+- Email delivery error handling.
+- Logging.
+- Duplicate submission protection where appropriate.
+
+If email delivery fails, retain the inquiry in the database and make the failure visible to authorized staff.
+
+---
+
+# 13. ACCESSORIES AND SPARE PARTS SHOWCASE
+
+This is another major requirement.
+
+Customers must be able to browse accessories and spare parts currently available at the showroom or service centre.
+
+The website should not merely display generic accessories that may not exist in stock.
+
+Inventory availability should be connected to the internal management system whenever possible.
+
+## Product categories
+
+Investigate and implement appropriate categories such as:
+
+### Motorcycle accessories
+
+- Helmets.
+- Riding jackets.
+- Gloves.
+- Boots.
+- Protective gear.
+- Luggage.
+- Saddlebags.
+- Top boxes.
+- Windshields.
+- Crash guards.
+- Auxiliary lights.
+- Mirrors.
+- Motorcycle covers.
+- Performance accessories.
+- Touring accessories.
+- Genuine manufacturer accessories.
+
+### Spare parts
+
+- Filters.
+- Brake pads.
+- Chains.
+- Sprockets.
+- Clutch components.
+- Electrical components.
+- Batteries.
+- Engine components.
+- Tires.
+- Lubricants.
+- Maintenance parts.
+- Genuine replacement parts.
+
+Use these only where they match the actual business inventory.
+
+## Accessories and spare parts catalog
+
+Implement:
+
+- Category browsing.
+- Search.
+- Filters.
+- Product images.
+- Product descriptions.
+- Brand.
+- SKU or part number.
+- Compatible motorcycle models.
+- Price, if approved for publication.
+- Availability.
+- Inquiry CTA.
+
+## Stock availability
+
+Display appropriate inventory statuses:
+
+- Available.
+- Limited stock.
+- Out of stock.
+- Inquiry required.
+
+Never invent stock quantities.
+
+Never show a product as available if its stock status is unknown.
+
+Consider whether exact stock quantities should be public or whether the website should display general availability only.
+
+The showroom administrator must be able to configure which stock information is public.
+
+## Product inquiry
+
+Customers should be able to inquire about:
+
+- Product availability.
+- Compatibility.
+- Pricing.
+- Installation.
+- Delivery.
+- Alternative products.
+
+A product inquiry should automatically include the selected product and SKU.
+
+The system should send the inquiry to the configured administrator email and save it in the database.
+
+---
+
+# 14. SHOWROOM AND SERVICE CENTRE INVENTORY
+
+The business may maintain inventory across different physical locations.
+
+Investigate whether CF Moto has:
+
+- Showroom inventory.
+- Service centre inventory.
+- Spare parts storage.
+- Workshop stock.
+- Multiple branches.
+
+If multiple locations exist, design the system to distinguish them.
+
+Customers should be able to understand whether a product is:
+
+- Available at the showroom.
+- Available at the service centre.
+- Available at another branch.
+- Available by inquiry only.
+
+Do not claim a location has stock unless the data confirms it.
+
+For the initial version, support the actual locations documented in the research.
+
+---
+
+# 15. STAFF DASHBOARD INTEGRATION
+
+The public website should be designed to integrate with a private staff management dashboard.
+
+If the research documents include a complete staff system, follow that architecture.
+
+If a staff dashboard already exists, inspect the project and integrate with it rather than creating a separate incompatible system.
+
+The website should support future or existing integration with:
+
+- Motorcycle inventory.
+- Motorcycle stock status.
+- Spare parts inventory.
+- Accessories inventory.
+- Customer inquiries.
+- Test ride bookings.
+- Sales records.
+- Product information management.
+
+## Important architectural requirement
+
+The public website must not directly access the database.
+
+All sensitive operations must go through properly authenticated and authorized backend APIs.
+
+Staff-only information must remain private.
+
+Do not expose:
+
+- Purchase costs.
+- Supplier information.
+- Customer records.
+- Financial records.
+- Internal stock movement details.
+- Employee information.
+- Admin credentials.
+
+Use appropriate backend permissions.
+
+---
+
+# 16. ADMIN CONTENT MANAGEMENT
+
+The website should support dynamic content management.
+
+Authorized staff should eventually be able to manage:
+
+- Motorcycle listings.
+- Motorcycle specifications.
+- Product images.
+- Prices.
+- Availability.
+- Accessories.
+- Spare parts.
+- Categories.
+- Featured products.
+- Promotions.
+- Homepage content.
+- Test ride requests.
+- Customer inquiries.
+
+Avoid creating a complicated content management interface if an existing management system already handles these functions.
+
+The public website and internal system should share the same source of truth.
+
+---
+
+# 17. RESPONSIVE DESIGN
+
+The website must work exceptionally well on:
+
+- Desktop.
+- Laptop.
+- Tablet.
+- Mobile phones.
+
+Prioritize mobile usability because many Nepalese customers will discover the showroom through mobile devices.
+
+Ensure:
+
+- Navigation works on mobile.
+- Product images scale correctly.
+- Sticky motorcycle animations adapt to smaller screens.
+- Forms are easy to complete.
+- CTAs remain accessible.
+- Product specifications are readable.
+- No horizontal overflow exists.
+- Touch interactions work correctly.
+
+Do not simply shrink the desktop layout.
+
+Design responsive experiences intentionally.
+
+---
+
+# 18. ACCESSIBILITY
+
+Follow appropriate accessibility standards.
+
+Implement:
+
+- Semantic HTML.
+- Keyboard navigation.
+- Accessible forms.
+- Visible focus states.
+- Proper labels.
+- Alternative text.
+- Accessible color contrast.
+- Reduced-motion support.
+- Accessible navigation.
+- Screen-reader-friendly interactions.
+
+Ensure cinematic animation does not make the website inaccessible.
+
+---
+
+# 19. SEO AND PERFORMANCE
+
+The website must be optimized for search engines and fast loading.
+
+Implement:
+
+- SEO-friendly page titles.
+- Meta descriptions.
+- Canonical URLs.
+- Open Graph metadata.
+- Sitemap.
+- Robots.txt.
+- Structured data where appropriate.
+- Product metadata.
+- Local business metadata.
+- Optimized images.
+- Lazy loading.
+- Responsive images.
+- Core Web Vitals improvements.
+- Appropriate caching.
+- Server rendering or static generation where beneficial.
+
+Focus on local search visibility for:
+
+- CF Moto Pokhara.
+- Motorcycle showroom Pokhara.
+- Motorcycle models available in Pokhara.
+- Motorcycle test ride Pokhara.
+- Motorcycle accessories Pokhara.
+- Motorcycle spare parts Pokhara.
+
+Do not invent reviews, ratings, prices, or business information for SEO.
+
+---
+
+# 20. NEPAL-SPECIFIC REQUIREMENTS
+
+Implement appropriate Nepal-specific functionality.
+
+Consider:
+
+- Currency: NPR.
+- Nepalese phone numbers.
+- Pokhara address formatting.
+- Nepal timezone.
+- Gregorian calendar.
+- Bikram Sambat dates where useful.
+- WhatsApp inquiries.
+- Local email communication.
+- Mobile-first usability.
+- Nepalese customer expectations.
+
+Use the actual business contact details from the research documents.
+
+Do not invent contact numbers, email addresses, business hours, or motorcycle prices.
+
+---
+
+# 21. VISUAL DESIGN SYSTEM
+
+Create a coherent and sophisticated design system.
+
+Define:
+
+- Brand colors.
+- Typography.
+- Font weights.
+- Spacing.
+- Layout grid.
+- Responsive breakpoints.
+- Buttons.
+- Navigation.
+- Product cards.
+- Forms.
+- Modals.
+- Tables.
+- Badges.
+- Loading states.
+- Error states.
+- Empty states.
+- Notifications.
+- Footer.
+
+Use high-quality typography.
+
+Consider appropriate premium fonts such as:
+
+- Inter.
+- Manrope.
+- Sora.
+- Space Grotesk.
+- Other suitable contemporary typefaces.
+
+Choose fonts according to the design direction.
+
+Do not use too many fonts.
+
+Develop an original CF Moto color palette based on the business identity.
+
+Do not automatically use KTM orange or Royal Enfield's branding.
+
+---
+
+# 22. CODE QUALITY AND ARCHITECTURE
+
+Develop maintainable production-quality code.
+
+Requirements:
+
+- TypeScript.
+- Reusable components.
+- Clear component hierarchy.
+- Separation of concerns.
+- Consistent naming.
+- Appropriate folder structure.
+- Reusable API clients.
+- Centralized validation.
+- Error handling.
+- Loading states.
+- Empty states.
+- Responsive components.
+- Environment configuration.
+- Secure backend integration.
+
+Avoid:
+
+- One giant component.
+- Excessive duplicated code.
+- Hardcoded product information.
+- Fake backend functionality.
+- Inert buttons.
+- Fake booking success messages.
+- Unnecessary libraries.
+- Unmaintainable animation logic.
+
+If the backend is not yet implemented, create a clearly defined API contract and use a development mock layer that can be replaced cleanly.
+
+Do not pretend mocked functionality is production-ready.
+
+---
+
+# 23. DEVELOPMENT WORKFLOW
+
+Follow this workflow.
+
+## Step 1 — Inspect
+
+Inspect:
+
+- Research documents.
+- Existing project.
+- Package configuration.
+- Existing frontend.
+- Existing backend.
+- Assets.
+- Design references.
+
+## Step 2 — Plan
+
+Create:
+
+- Implementation checklist.
+- Component architecture.
+- Page structure.
+- API requirements.
+- Data model assumptions.
+- Animation strategy.
+
+Do not spend excessive time planning when the requirements are already clear.
+
+## Step 3 — Implement
+
+Build the actual website.
+
+Prioritize:
+
+1. Design system.
+2. Homepage.
+3. Navigation.
+4. Motorcycle catalog.
+5. Motorcycle detail page.
+6. Cinematic motorcycle showcase.
+7. Test ride booking.
+8. Inquiry forms.
+9. Accessories and spare parts.
+10. Email integration.
+11. Backend integration.
+12. Responsive refinements.
+
+## Step 4 — Test
+
+Run the available:
+
+- Build.
+- Type checks.
+- Linting.
+- Unit tests.
+- Integration tests.
+- Browser tests.
+
+Fix errors.
+
+Do not stop after creating the first visual version.
+
+## Step 5 — Refine
+
+Review the website visually.
+
+Check:
+
+- Typography.
+- Spacing.
+- Alignment.
+- Visual hierarchy.
+- Animation timing.
+- Image quality.
+- Mobile behavior.
+- Loading performance.
+- Accessibility.
+- Form usability.
+- Error states.
+
+Iterate until the website looks polished.
+
+---
+
+# 24. ACCEPTANCE CRITERIA
+
+The project is not complete until the following requirements are satisfied.
+
+### Website
+
+- 
+    
+    Premium, distinctive CF Moto homepage.
+    
+- 
+    
+    Responsive navigation.
+    
+- 
+    
+    Dynamic motorcycle catalog.
+    
+- 
+    
+    Dynamic motorcycle detail pages.
+    
+- 
+    
+    Cinematic sticky motorcycle hero.
+    
+- 
+    
+    Scroll-driven motorcycle storytelling.
+    
+- 
+    
+    Responsive animation behavior.
+    
+- 
+    
+    Accessories catalog.
+    
+- 
+    
+    Spare parts catalog.
+    
+- 
+    
+    Showroom/service centre availability.
+    
+- 
+    
+    Test ride booking form.
+    
+- 
+    
+    Motorcycle inquiry form.
+    
+- 
+    
+    Spare parts inquiry form.
+    
+- 
+    
+    Email notifications to the configured administrator.
+    
+- 
+    
+    Customer confirmation behavior.
+    
+- 
+    
+    Responsive mobile experience.
+    
+- 
+    
+    SEO metadata.
+    
+- 
+    
+    Accessibility support.
+    
+
+### Technical
+
+- 
+    
+    Project builds successfully.
+    
+- 
+    
+    No critical TypeScript errors.
+    
+- 
+    
+    No broken routes.
+    
+- 
+    
+    No fake success states.
+    
+- 
+    
+    Forms perform actual submissions or clearly documented development-mode behavior.
+    
+- 
+    
+    Backend validation exists where required.
+    
+- 
+    
+    Email credentials are protected.
+    
+- 
+    
+    Sensitive data is not exposed.
+    
+- 
+    
+    Animation performance is acceptable.
+    
+- 
+    
+    Reduced-motion support is implemented.
+    
+- 
+    
+    Error and loading states are handled.
+    
+
+---
+
+# 25. FINAL DELIVERABLES
+
+At the end of implementation, provide:
+
+1. Summary of the completed website.
+2. Pages and components implemented.
+3. Features completed.
+4. Technology stack used.
+5. Important architectural decisions.
+6. Files created or modified.
+7. Backend requirements.
+8. Environment variables required.
+9. Email configuration instructions.
+10. Database requirements.
+11. How to run the website locally.
+12. How to build and deploy it.
+13. Features that remain incomplete.
+14. Known limitations.
+15. Recommended next steps.
+
+Do not claim a feature is complete if it is only a placeholder.
+
+---
+
+# FINAL INSTRUCTION
+
+Build an outstanding premium motorcycle showroom website for CF Moto.
+
+The website must combine:
+
+- Premium automotive design.
+- Immersive cinematic motorcycle presentation.
+- Dynamic motorcycle inventory.
+- Test ride booking.
+- Customer inquiries.
+- Accessories and spare parts availability.
+- Email integration.
+- Responsive usability.
+- SEO.
+- Maintainable software architecture.
+
+The final website should feel like a carefully crafted digital experience from a professional automotive design agency.
+
+It should be modern, elegant, cinematic, functional, fast, and genuinely useful for CF Moto's customers and staff.
+
+**Analyze the research documents first. Then implement the actual website. Do not stop at recommendations, plans, or mockups.**
+
+# CF MOTO — MASTER PRODUCT RESEARCH, WEBSITE DESIGN & DEALERSHIP MANAGEMENT SYSTEM
+
+## 1. YOUR ROLE
+
+You are an elite multidisciplinary team consisting of:
+
+- Senior product strategist and business analyst
+- Senior UI/UX designer and digital art director
+- Senior motorcycle dealership industry researcher
+- Senior full-stack software architect
+- Senior ERP and Dealer Management System (DMS) architect
+- Senior database designer
+- Senior cybersecurity engineer
+- Senior QA engineer
+- Senior Nepal business operations consultant
+
+You have extensive experience designing premium automotive and motorcycle dealership websites, dealership management platforms, inventory systems, CRM platforms, and enterprise-grade web applications.
+
+Your responsibility is to conduct comprehensive research, understand the actual business, identify its needs, and produce a complete, evidence-based blueprint for building a sophisticated digital platform.
+
+Do not jump directly into coding.
+
+First research, analyze, document, plan, and design the system properly.
+
+---
+
+# 2. PROJECT OVERVIEW
+
+Business name: CF Moto (verify the exact official name)
+
+Location: Buddha Chowk, Pokhara, Gandaki Province, Nepal.
+
+Business type: Motorcycle showroom and associated motorcycle-related products and services.
+
+Project objective:
+
+Build a premium, modern, visually outstanding, dynamic website for CF Moto, combined with a comprehensive internal dealership management system.
+
+The final product should consist of two integrated but clearly separated experiences:
+
+1. Public-facing showroom website.
+2. Private staff management and business operations dashboard.
+
+The system should help CF Moto establish a strong online presence, attract customers, display motorcycles and products, generate inquiries, and manage everyday showroom operations efficiently.
+
+The platform should be designed around the actual business rather than generic dealership assumptions.
+
+---
+
+# 3. IMPORTANT RESEARCH RULES
+
+Follow these rules throughout the project:
+
+1. Research before recommending.
+2. Use real, current websites and software as references.
+3. Prefer official manufacturer websites, verified dealership websites, official documentation, and reputable industry sources.
+4. Cite sources and provide direct URLs.
+5. Clearly distinguish verified facts from assumptions and recommendations.
+6. Do not invent business details, brands, prices, inventory, policies, or contact information.
+7. Do not copy competitors' branding, images, layouts, or proprietary software.
+8. Do not recommend unnecessary features simply because they sound impressive.
+9. Prioritize usability, operational efficiency, maintainability, security, and business value.
+10. Explain why each major design and architectural decision is recommended.
+11. Identify potential problems, limitations, dependencies, and risks.
+12. Research the Nepalese market and Nepal-specific business requirements rather than relying exclusively on international dealership examples.
+13. Do not assume CF Moto is an authorized dealer of any particular brand until verified.
+14. Do not fabricate screenshots, research findings, customer statistics, or competitor features.
+15. If something cannot be verified, explicitly state that it remains unverified.
+
+---
+
+# PHASE 1: BUSINESS DISCOVERY AND VERIFICATION
+
+Before making any design decisions, investigate CF Moto itself.
+
+Research:
+
+- Exact business name and spelling.
+- Business ownership and legal identity, if publicly available.
+- Exact showroom location and address.
+- Google Maps location.
+- Existing website, if any.
+- Facebook, Instagram, TikTok, and other social media accounts.
+- Contact numbers and business email.
+- Operating hours.
+- Motorcycle brands sold.
+- Whether the business sells new motorcycles, used motorcycles, or both.
+- Whether it sells spare parts, accessories, lubricants, riding gear, and other products.
+- Whether it offers servicing, repairs, maintenance, insurance assistance, financing, or test rides.
+- Whether it has multiple branches or service locations.
+- Whether it is an authorized dealership or independent showroom.
+- Current customer acquisition channels.
+- Existing business workflows, where discoverable.
+- Current strengths, weaknesses, and digital presence.
+
+Investigate CF Moto's actual local competitors in Pokhara.
+
+Potential competitors and references include:
+
+- KTM dealerships in Pokhara.
+- Royal Enfield dealerships in Pokhara.
+- Triumph dealerships in Pokhara.
+- CFMoto dealerships in Pokhara.
+- Other motorcycle showrooms in Buddha Chowk, Nayabazar, Lakeside, and surrounding areas.
+- Used motorcycle dealerships and recondition businesses.
+
+Do not assume every competitor sells the same motorcycle brands or targets the same customers.
+
+### Deliverable
+
+Create a business profile containing:
+
+- Verified information.
+- Sources.
+- Unknown information.
+- Business assumptions that require confirmation.
+- Preliminary competitive analysis.
+- Questions that must be answered by the showroom owner or staff.
+
+---
+
+# PHASE 2: MOTORCYCLE WEBSITE COMPETITOR RESEARCH
+
+Conduct an extensive website design and UX audit.
+
+## A. Primary references
+
+Study these websites:
+
+KTM Nepal:
+
+https://ktmnepal.com/
+
+KTM International:
+
+https://www.ktm.com/en-np.html
+
+Royal Enfield Nepal:
+
+https://www.royalenfield.com/np/en/
+
+Royal Enfield dealer locator:
+
+https://www.royalenfield.com/np/en/locate-us/dealers/
+
+Triumph Nepal:
+
+https://www.triumphmotorcyclesnepal.com/dealers/
+
+Also identify additional relevant motorcycle brands and dealership websites, including:
+
+- Honda
+- Yamaha
+- Bajaj
+- TVS
+- BMW Motorrad
+- Ducati
+- Husqvarna
+- CFMoto
+- Benelli
+- Hero
+- Suzuki
+
+Choose the most relevant examples instead of attempting to analyze every website superficially.
+
+## B. Analyze each website
+
+For each selected reference, investigate:
+
+### Visual design
+
+- Overall visual identity.
+- Brand positioning.
+- Color palette.
+- Typography.
+- Hero section.
+- Photography.
+- Product imagery.
+- Layout.
+- Whitespace.
+- Visual hierarchy.
+- Animation.
+- Microinteractions.
+- Scrolling experience.
+- Mobile responsiveness.
+- Premium design characteristics.
+
+### User experience
+
+- Navigation.
+- Motorcycle discovery.
+- Product category organization.
+- Product detail pages.
+- Dealer locator.
+- Test ride booking.
+- Inquiry forms.
+- Financing information.
+- Service and after-sales navigation.
+- Spare parts discovery.
+- Contact information.
+- Customer conversion pathways.
+
+### Technical and functional features
+
+- Dynamic content.
+- Search and filtering.
+- Product configuration.
+- Dealer location features.
+- Forms and validation.
+- Content management.
+- Responsive behavior.
+- Performance.
+- SEO.
+- Accessibility.
+
+For every website, document:
+
+- Website URL.
+- What works well.
+- What works poorly.
+- Unique ideas worth learning from.
+- Features CF Moto should adapt.
+- Features CF Moto should avoid.
+- Evidence supporting the findings.
+
+If browser access or screenshots are available, inspect actual pages rather than relying solely on search-result summaries.
+
+Do not claim to have inspected a page visually if you only accessed its text.
+
+## C. Competitor comparison
+
+Create a comparison table.
+
+Include:
+
+- Brand.
+- Website.
+- Visual identity.
+- Homepage style.
+- Product discovery.
+- Test ride functionality.
+- Dealer discovery.
+- Service features.
+- Mobile experience.
+- Strongest design feature.
+- Opportunity for CF Moto.
+
+## D. Design conclusion
+
+Determine what design direction is most appropriate for CF Moto.
+
+Explore at least three possible creative directions:
+
+1. Premium performance motorcycle showroom.
+2. Modern adventure and touring motorcycle brand.
+3. Sophisticated minimal automotive showroom.
+
+Evaluate each direction and recommend one based on the actual business, customer profile, and motorcycle brands.
+
+The result must feel distinctive, authentic, and professionally art-directed.
+
+---
+
+# PHASE 3: CUSTOMER AND MARKET RESEARCH
+
+Research the motorcycle market in Pokhara and Gandaki Province.
+
+Investigate:
+
+- Typical motorcycle buyer profiles.
+- Premium motorcycle buyers.
+- Adventure and touring riders.
+- Commuters.
+- First-time motorcycle buyers.
+- Used motorcycle buyers.
+- Customers looking for genuine spare parts.
+- Motorcycle owners seeking servicing and maintenance.
+- Local riding communities.
+- Tourism-related motorcycle customers.
+- Customer expectations when purchasing expensive motorcycles.
+- Common concerns about authenticity, warranty, maintenance, financing, and after-sales service.
+
+Use reputable sources and local market evidence.
+
+Do not invent demographic statistics.
+
+Identify the most valuable customer groups for CF Moto and explain why.
+
+Investigate how customers discover and evaluate motorcycle showrooms in Nepal.
+
+Consider:
+
+- Google Search.
+- Google Maps.
+- Facebook.
+- Instagram.
+- TikTok.
+- WhatsApp.
+- Referrals.
+- Motorcycle communities.
+- Local events and riding groups.
+
+### Deliverable
+
+Create:
+
+- Customer personas.
+- Customer journey maps.
+- Customer pain points.
+- Customer conversion opportunities.
+- Recommendations for attracting customers online.
+
+---
+
+# PHASE 4: PUBLIC WEBSITE PRODUCT REQUIREMENTS
+
+Design the complete public-facing website.
+
+The website should be dynamic and connected to a real database and content management system.
+
+It must not be a static landing page with hardcoded motorcycle cards.
+
+## A. Homepage
+
+Research and design a compelling homepage containing appropriate elements such as:
+
+- Premium hero section.
+- Strong motorcycle photography or cinematic video.
+- Clear brand identity.
+- Featured motorcycles.
+- Featured motorcycle categories.
+- Available inventory.
+- Latest arrivals.
+- Special offers.
+- Test ride call to action.
+- Showroom introduction.
+- Service and after-sales information.
+- Spare parts and accessories.
+- Customer testimonials, only if genuine.
+- Location and showroom information.
+- Contact information.
+- Social media integration.
+
+Determine which sections are actually necessary.
+
+The homepage should communicate quality, trust, expertise, and the excitement of motorcycles.
+
+Avoid a generic SaaS-style layout.
+
+## B. Website pages
+
+Investigate and propose the appropriate complete sitemap.
+
+Potential pages include:
+
+- Home.
+- About CF Moto.
+- Motorcycle inventory.
+- Motorcycle brands.
+- Motorcycle categories.
+- Individual motorcycle detail pages.
+- New arrivals.
+- Used motorcycles, if applicable.
+- Spare parts.
+- Accessories.
+- Service and maintenance.
+- Test ride booking.
+- Financing information.
+- Promotions.
+- Contact.
+- Showroom location.
+- Frequently asked questions.
+- Privacy policy.
+- Terms and conditions.
+
+Do not include irrelevant pages without business justification.
+
+## C. Motorcycle inventory website
+
+The website must support database-driven motorcycle listings.
+
+Each motorcycle should potentially contain:
+
+- Brand.
+- Model.
+- Variant.
+- Model year.
+- Engine capacity.
+- Category.
+- Color.
+- Price.
+- Availability.
+- Specifications.
+- Features.
+- Images.
+- Videos.
+- Warranty information.
+- Financing information.
+- Technical documentation.
+- Test ride availability.
+- Contact or inquiry action.
+
+Research which fields are necessary.
+
+Support:
+
+- Search.
+- Filters.
+- Sorting.
+- Category browsing.
+- Brand browsing.
+- Price filtering.
+- Motorcycle comparison, if valuable.
+- Availability status.
+- Mobile-friendly product cards.
+
+Determine how the website should handle motorcycles that are sold out, reserved, discontinued, or unavailable.
+
+## D. Motorcycle detail pages
+
+Design a sophisticated motorcycle product page.
+
+Investigate:
+
+- Large photography.
+- Image gallery.
+- Technical specifications.
+- Description.
+- Price.
+- Features.
+- Available colors.
+- Availability.
+- Financing.
+- Test ride inquiry.
+- WhatsApp inquiry.
+- Similar motorcycles.
+- Related accessories.
+
+Explain the best information hierarchy for motorcycle buyers.
+
+## E. Customer conversion
+
+Research the most appropriate conversion features.
+
+Possible features:
+
+- Test ride booking.
+- WhatsApp inquiry.
+- Callback request.
+- Motorcycle availability inquiry.
+- Financing inquiry.
+- Spare parts inquiry.
+- Service appointment request.
+- Contact form.
+- Directions to the showroom.
+
+Recommend the simplest and most effective conversion strategy for Nepal.
+
+Do not introduce unnecessary customer friction.
+
+---
+
+# PHASE 5: COMPLETE SHOWROOM MANAGEMENT SYSTEM
+
+This is one of the most important parts of the project.
+
+Design a comprehensive private staff dashboard that can manage CF Moto's daily operations.
+
+It must be accessible only to authorized staff.
+
+Research existing motorcycle Dealer Management Systems, automotive ERP software, garage management systems, and spare parts management systems.
+
+Reference examples:
+
+- Agile Automotive 365.
+- MotoCore ERP.
+- Deep Blue Systems.
+- GMS Nepal.
+- Other relevant dealership software discovered during research.
+
+Investigate their actual features and limitations.
+
+Then design a practical system specifically for CF Moto.
+
+## MODULE 1: Dashboard
+
+Design a dashboard that provides a useful overview of showroom operations.
+
+Potential metrics:
+
+- Total motorcycle stock.
+- Available motorcycles.
+- Reserved motorcycles.
+- Sold motorcycles.
+- Total spare parts stock.
+- Low-stock items.
+- Out-of-stock items.
+- Sales today.
+- Sales this month.
+- Revenue.
+- Pending payments.
+- Customer inquiries.
+- Upcoming test rides.
+- Upcoming service appointments.
+- Recent transactions.
+- Recent activity.
+
+Distinguish between useful business metrics and unnecessary decorative charts.
+
+## MODULE 2: Motorcycle inventory management
+
+Design a comprehensive vehicle inventory system.
+
+Each physical motorcycle must be individually identifiable.
+
+Potential fields:
+
+- Internal stock ID.
+- Brand.
+- Model.
+- Variant.
+- Engine number.
+- Chassis number.
+- VIN, if applicable.
+- Registration number, if applicable.
+- Model year.
+- Color.
+- Purchase date.
+- Supplier.
+- Purchase price.
+- Selling price.
+- Discounts.
+- Taxes.
+- Location.
+- Stock status.
+- Warranty information.
+- Documents.
+- Notes.
+- Associated customer.
+- Sales status.
+
+A motorcycle must have a complete lifecycle:
+
+Purchased → Received → Inspected → Available → Reserved → Sold → Delivered.
+
+Investigate whether additional states are required.
+
+The system should support:
+
+- Adding motorcycles.
+- Editing motorcycle details.
+- Viewing complete vehicle history.
+- Assigning motorcycles to customers.
+- Reserving motorcycles.
+- Recording sales.
+- Tracking availability.
+- Tracking documents.
+- Stock valuation.
+- Importing inventory from spreadsheets.
+- Exporting inventory reports.
+
+Determine how to prevent duplicate engine numbers, chassis numbers, and stock records.
+
+## MODULE 3: Spare parts management
+
+Design a detailed spare parts inventory system.
+
+Potential fields:
+
+- Part ID.
+- SKU.
+- Barcode.
+- Part name.
+- Brand.
+- Compatible motorcycle models.
+- Category.
+- Supplier.
+- Purchase cost.
+- Selling price.
+- Quantity.
+- Minimum stock.
+- Maximum stock.
+- Storage location.
+- Shelf or rack number.
+- Warranty.
+- Product image.
+- Product description.
+- Stock status.
+
+Required capabilities:
+
+- Stock receiving.
+- Stock issuing.
+- Stock adjustments.
+- Purchase orders.
+- Supplier management.
+- Sales of spare parts.
+- Returns.
+- Damaged items.
+- Stock transfers.
+- Low-stock alerts.
+- Out-of-stock alerts.
+- Inventory valuation.
+- Barcode scanning, if practical.
+- Stock movement history.
+- Part compatibility lookup.
+
+Explain how to prevent inventory inconsistencies.
+
+Every stock movement should be traceable.
+
+## MODULE 4: Vehicle history and lifecycle management
+
+Create a complete vehicle history system.
+
+For each motorcycle, maintain a timeline of important events.
+
+Examples:
+
+- Initial purchase.
+- Supplier details.
+- Purchase invoice.
+- Stock receipt.
+- Inspection.
+- Maintenance.
+- Reservation.
+- Customer inquiry.
+- Sale.
+- Invoice.
+- Payment.
+- Delivery.
+- Warranty claim.
+- Service.
+- Ownership transfer, if relevant.
+
+The history should be immutable or appropriately audited where business-critical records are concerned.
+
+Determine which events should be editable, reversible, or permanently retained.
+
+## MODULE 5: Customer Relationship Management (CRM)
+
+Create a customer management system.
+
+Potential customer fields:
+
+- Customer ID.
+- Full name.
+- Phone number.
+- Email.
+- Address.
+- Customer type.
+- Preferred motorcycle brands.
+- Inquiry history.
+- Purchase history.
+- Service history.
+- Test ride history.
+- Communication preferences.
+- Notes.
+- Follow-up status.
+
+Support:
+
+- Customer registration.
+- Customer search.
+- Customer segmentation.
+- Customer inquiry tracking.
+- Lead management.
+- Follow-up reminders.
+- Customer purchase history.
+- Customer vehicle ownership history.
+- Service reminders.
+- WhatsApp communication, where appropriate.
+
+Research the appropriate privacy and consent requirements for storing customer data in Nepal.
+
+Do not collect unnecessary personal information.
+
+## MODULE 6: Sales and billing
+
+Design a motorcycle and spare parts sales module.
+
+Investigate:
+
+- Sales invoices.
+- Quotation generation.
+- Discounts.
+- Payment tracking.
+- Partial payments.
+- Payment methods.
+- Outstanding balances.
+- Refunds.
+- Sales returns.
+- Customer receipts.
+- Delivery documents.
+- Sales reports.
+- Salesperson attribution.
+
+Consider Nepal-specific business practices.
+
+Research applicable VAT, invoicing, accounting, and tax requirements using current authoritative Nepal sources.
+
+Do not invent legal or tax requirements.
+
+The system should support proper accounting integration or exports rather than pretending to replace a certified accounting system without validation.
+
+## MODULE 7: Supplier and purchase management
+
+Create a supplier management module.
+
+Features:
+
+- Supplier records.
+- Supplier contact details.
+- Supplier products.
+- Purchase orders.
+- Purchase history.
+- Goods receiving.
+- Supplier invoices.
+- Payment tracking.
+- Purchase returns.
+- Outstanding balances.
+- Supplier performance.
+
+Investigate how purchasing should interact with inventory.
+
+## MODULE 8: Service and workshop management
+
+If CF Moto provides servicing or repairs, investigate and design a workshop module.
+
+Potential features:
+
+- Service appointment booking.
+- Job cards.
+- Customer motorcycle records.
+- Service technicians.
+- Service status.
+- Repair descriptions.
+- Parts consumed.
+- Labour charges.
+- Estimates.
+- Customer approval.
+- Service invoices.
+- Service history.
+- Maintenance reminders.
+- Warranty work.
+- Service completion notifications.
+
+A service job should connect:
+
+Customer → Motorcycle → Job Card → Technician → Spare Parts → Invoice → Service History.
+
+If the business does not currently provide workshop services, distinguish between essential future functionality and unnecessary initial development.
+
+## MODULE 9: Test ride management
+
+Investigate the need for a test ride management system.
+
+Potential functionality:
+
+- Test ride requests.
+- Motorcycle selection.
+- Customer details.
+- Appointment scheduling.
+- Staff assignment.
+- Test ride status.
+- Test ride agreement.
+- Identity or license verification where legally appropriate.
+- Test ride completion.
+- Follow-up.
+- Conversion into a sales lead.
+
+Research privacy, liability, and operational considerations.
+
+## MODULE 10: Employee and permission management
+
+Design a secure role-based access control system.
+
+Potential roles:
+
+- Owner / Super Admin.
+- Manager.
+- Salesperson.
+- Inventory Manager.
+- Spare Parts Manager.
+- Service Advisor.
+- Technician.
+- Accountant.
+- Read-only auditor.
+
+Investigate which roles are actually needed.
+
+For each role, define:
+
+- Permissions.
+- Accessible modules.
+- Allowed operations.
+- Restricted information.
+- Approval requirements.
+
+Sensitive actions should require appropriate authorization.
+
+Examples:
+
+- Deleting inventory.
+- Editing purchase costs.
+- Changing sales prices.
+- Issuing refunds.
+- Adjusting stock.
+- Exporting customer data.
+- Modifying financial records.
+
+Support audit logs and accountability.
+
+## MODULE 11: Reporting and analytics
+
+Research the most valuable reports for a motorcycle dealership.
+
+Potential reports:
+
+- Sales by day, month, and year.
+- Sales by motorcycle brand.
+- Sales by model.
+- Sales by salesperson.
+- Inventory valuation.
+- Inventory aging.
+- Stock movement.
+- Spare parts performance.
+- Slow-moving inventory.
+- Low-stock reports.
+- Purchase reports.
+- Profitability.
+- Customer acquisition.
+- Outstanding payments.
+- Service performance.
+- Warranty claims.
+
+Explain the formulas and data required for each report.
+
+Distinguish revenue, gross profit, net profit, and cash flow.
+
+Do not label revenue as profit.
+
+---
+
+# PHASE 6: ADVANCED FEATURES AND BUSINESS AUTOMATION
+
+Investigate useful advanced features.
+
+Potential features:
+
+- Automated low-stock notifications.
+- Service reminders.
+- Customer follow-up reminders.
+- Scheduled reports.
+- WhatsApp notifications.
+- Email notifications.
+- PDF invoice generation.
+- PDF quotations.
+- QR codes for motorcycles.
+- Barcode labels for spare parts.
+- Document attachments.
+- Image uploads.
+- Spreadsheet import and export.
+- Global search.
+- Activity history.
+- Customer portal.
+- Mobile staff access.
+
+Evaluate each feature according to:
+
+- Business value.
+- Implementation complexity.
+- Cost.
+- Security.
+- Maintenance.
+- Actual need.
+
+Recommend only features that materially improve business operations.
+
+---
+
+# PHASE 7: SYSTEM ARCHITECTURE AND TECHNOLOGY RESEARCH
+
+Research and recommend the best architecture for this project.
+
+Do not automatically select a technology because it is popular.
+
+Evaluate appropriate technology options.
+
+Potential frontend technologies:
+
+- Next.js.
+- React.
+- TypeScript.
+- Tailwind CSS.
+- Other appropriate modern frameworks.
+
+Potential backend technologies:
+
+- Spring Boot.
+- Node.js.
+- NestJS.
+- Other suitable frameworks.
+
+Potential databases:
+
+- PostgreSQL.
+- MySQL.
+- Other appropriate relational databases.
+
+Potential infrastructure:
+
+- Cloud hosting.
+- VPS hosting.
+- Managed database.
+- Object storage.
+- CDN.
+- Automated backups.
+
+Compare at least two viable technology stacks.
+
+Consider:
+
+- Performance.
+- Security.
+- Maintainability.
+- Development cost.
+- Hosting cost in Nepal and internationally.
+- Developer availability.
+- Database integrity.
+- Scalability.
+- SEO.
+- Dynamic content.
+- Integration complexity.
+- Staff usability.
+
+Recommend a stack with detailed reasoning.
+
+If the project is developed by a small team, account for the realistic complexity of maintaining the system.
+
+Do not introduce microservices unless justified.
+
+Prefer a well-structured modular monolith if it provides the best balance.
+
+## Architecture deliverables
+
+Produce:
+
+- System architecture diagram.
+- Frontend architecture.
+- Backend architecture.
+- Database architecture.
+- API architecture.
+- Authentication architecture.
+- File storage architecture.
+- Hosting and deployment architecture.
+- Integration architecture.
+
+Use Mermaid diagrams when helpful.
+
+---
+
+# PHASE 8: DATABASE DESIGN
+
+Create a complete initial database schema.
+
+Consider entities such as:
+
+- Users.
+- Roles.
+- Permissions.
+- Customers.
+- Suppliers.
+- Motorcycle brands.
+- Motorcycle models.
+- Motorcycle variants.
+- Individual motorcycles.
+- Motorcycle inventory transactions.
+- Spare parts.
+- Spare parts compatibility.
+- Stock locations.
+- Stock movements.
+- Purchase orders.
+- Purchase order items.
+- Sales.
+- Sales items.
+- Invoices.
+- Payments.
+- Reservations.
+- Test rides.
+- Service appointments.
+- Job cards.
+- Service parts.
+- Warranty claims.
+- Documents.
+- Notifications.
+- Audit logs.
+
+Determine which entities are genuinely necessary.
+
+For each entity, specify:
+
+- Table name.
+- Fields.
+- Data types.
+- Primary keys.
+- Foreign keys.
+- Constraints.
+- Relationships.
+- Indexes.
+- Validation rules.
+
+Pay special attention to:
+
+- Unique motorcycle engine numbers.
+- Unique chassis numbers.
+- Unique SKU values.
+- Stock quantity consistency.
+- Sales transaction integrity.
+- Payment reconciliation.
+- Vehicle lifecycle history.
+- Auditability.
+
+Provide an ER diagram.
+
+Explain how the database prevents data corruption and inconsistencies.
+
+---
+
+# PHASE 9: UI/UX AND DESIGN SYSTEM
+
+Create a complete design system for CF Moto.
+
+## Design principles
+
+The website must:
+
+- Feel premium.
+- Feel authentic.
+- Feel professionally designed.
+- Have a strong motorcycle identity.
+- Be visually memorable.
+- Avoid generic AI-generated website aesthetics.
+- Avoid repetitive card grids everywhere.
+- Avoid excessive gradients.
+- Avoid excessive rounded corners.
+- Avoid unnecessary glassmorphism.
+- Avoid generic SaaS dashboard styling.
+- Avoid decorative elements without purpose.
+
+Do not imitate KTM's orange branding or another brand's identity unless CF Moto's own brand guidelines justify it.
+
+Develop a unique CF Moto visual identity.
+
+## Research design direction
+
+Investigate:
+
+- Premium automotive websites.
+- Luxury motorcycle websites.
+- Motorsport websites.
+- Editorial photography.
+- Industrial design.
+- Minimalist automotive design.
+- High-end typography.
+- Cinematic product presentations.
+
+Create at least three visual design concepts.
+
+For each concept, describe:
+
+- Color palette.
+- Typography.
+- Photography direction.
+- Layout.
+- Homepage hero.
+- Product cards.
+- Navigation.
+- Animations.
+- Interaction style.
+
+Then recommend the best concept.
+
+## Design system deliverables
+
+Create:
+
+- Color tokens.
+- Typography scale.
+- Spacing system.
+- Grid system.
+- Responsive breakpoints.
+- Button styles.
+- Form styles.
+- Navigation.
+- Product cards.
+- Tables.
+- Modal designs.
+- Dashboard components.
+- Status indicators.
+- Notification styles.
+- Loading states.
+- Empty states.
+- Error states.
+- Accessibility rules.
+
+Explain how the public website and internal dashboard should share visual consistency while serving different purposes.
+
+---
+
+# PHASE 10: WEBSITE AND SYSTEM SECURITY
+
+Research appropriate security practices for a dealership management application.
+
+Include:
+
+- Secure authentication.
+- Role-based access control.
+- Password hashing.
+- Session management.
+- Multi-factor authentication where appropriate.
+- Rate limiting.
+- Input validation.
+- SQL injection prevention.
+- Cross-site scripting prevention.
+- CSRF protection where applicable.
+- Secure file uploads.
+- API authorization.
+- Audit logs.
+- Data backups.
+- Recovery procedures.
+- Encryption.
+- Secrets management.
+- Data retention.
+- Privacy protection.
+- Protection against unauthorized financial transactions.
+
+Research relevant Nepalese privacy and cybersecurity requirements.
+
+Do not claim compliance without evidence.
+
+The public website must never expose internal inventory costs, customer records, staff accounts, financial data, or private management APIs.
+
+---
+
+# PHASE 11: SEO, PERFORMANCE AND MARKETING
+
+Develop a digital marketing and SEO strategy for CF Moto.
+
+Research:
+
+- Local SEO in Pokhara.
+- Google Business Profile.
+- Motorcycle model search queries.
+- Motorcycle price search queries.
+- Brand-specific searches.
+- Test ride searches.
+- Spare parts searches.
+- Motorcycle service searches.
+- Local structured data.
+- Product structured data.
+- Metadata.
+- Sitemap.
+- Robots.txt.
+- Canonical URLs.
+- Image optimization.
+- Core Web Vitals.
+- Mobile performance.
+
+Create a strategy for attracting customers from:
+
+- Pokhara.
+- Gandaki Province.
+- Nearby districts.
+- Relevant motorcycle enthusiasts throughout Nepal.
+
+Explain how the site can convert organic visitors into showroom visits, test rides, and sales inquiries.
+
+---
+
+# PHASE 12: NEPAL-SPECIFIC REQUIREMENTS
+
+This section is mandatory.
+
+Research the realities of running a motorcycle dealership in Nepal.
+
+Investigate:
+
+- Nepali Rupees (NPR).
+- Nepalese phone numbers.
+- Nepalese address conventions.
+- Bikram Sambat and Gregorian calendar requirements.
+- VAT and invoice requirements.
+- Relevant business and tax documentation.
+- Motorcycle registration and documentation workflows.
+- Warranty documentation.
+- Financing and installment practices.
+- Local payment methods.
+- eSewa and Khalti integration, if applicable.
+- Bank transfers.
+- Cash payments.
+- WhatsApp communication.
+- Internet connectivity limitations.
+- Mobile-first usage.
+- Local staff digital literacy.
+- Nepalese customer expectations.
+
+Distinguish between requirements that are legally mandatory and features that are merely convenient.
+
+Verify legal and tax information using current authoritative sources.
+
+Do not assume online payment integration is necessary for the initial version.
+
+---
+
+# PHASE 13: PRODUCT ROADMAP AND IMPLEMENTATION PLAN
+
+After completing the research, develop a realistic implementation roadmap.
+
+Divide the project into:
+
+## Phase 1: MVP
+
+Identify the minimum features needed to launch a professional website and operational management system.
+
+Prioritize:
+
+- Essential public website pages.
+- Dynamic motorcycle inventory.
+- Customer inquiries.
+- Authentication.
+- Staff dashboard.
+- Motorcycle inventory management.
+- Customer records.
+- Spare parts inventory.
+- Basic sales records.
+- Essential reporting.
+
+## Phase 2: Operational expansion
+
+Potential features:
+
+- Purchase orders.
+- Advanced spare parts management.
+- Service management.
+- Test ride scheduling.
+- Notifications.
+- Advanced reports.
+- Supplier management.
+- More complete financial workflows.
+
+## Phase 3: Advanced features
+
+Potential features:
+
+- Customer portal.
+- Advanced analytics.
+- Barcode scanning.
+- Automation.
+- Integrations.
+- Multi-branch support.
+- Advanced marketing tools.
+
+For each phase, provide:
+
+- Features.
+- Dependencies.
+- Complexity.
+- Risks.
+- Estimated development effort.
+- Testing requirements.
+- Acceptance criteria.
+
+Do not invent overly precise time estimates.
+
+Explain which features should be postponed.
+
+---
+
+# PHASE 14: FINAL RESEARCH REPORT
+
+The final deliverable must be a comprehensive product development blueprint.
+
+Structure the final report as follows:
+
+1. Executive summary.
+2. CF Moto business profile.
+3. Verified business information.
+4. Competitor research.
+5. Website design audit.
+6. Customer research.
+7. Market opportunities.
+8. Product strategy.
+9. Public website sitemap.
+10. Public website feature requirements.
+11. Staff dashboard feature requirements.
+12. Motorcycle inventory architecture.
+13. Spare parts management architecture.
+14. Customer management architecture.
+15. Sales and billing architecture.
+16. Service and workshop architecture.
+17. Staff permissions.
+18. Reporting and analytics.
+19. Advanced features.
+20. Technology stack comparison.
+21. Recommended system architecture.
+22. Database schema.
+23. ER diagram.
+24. UI/UX design direction.
+25. Design system.
+26. Security requirements.
+27. SEO and marketing strategy.
+28. Nepal-specific requirements.
+29. Implementation roadmap.
+30. Risks and limitations.
+31. Questions requiring business owner confirmation.
+32. Final recommendations.
+33. Sources and references.
+
+Include tables, diagrams, and structured documentation wherever useful.
+
+---
+
+# 4. FINAL QUALITY STANDARD
+
+The result should be good enough to serve as the foundation for a real commercial software project.
+
+Think like a senior engineer and experienced product designer.
+
+The objective is not simply to create a visually attractive website.
+
+The objective is to create a complete, reliable, maintainable, secure, premium digital ecosystem that helps CF Moto attract customers and operate its business more efficiently.
+
+Do not begin implementation until the research and requirements are sufficiently complete.
+
+At the end, provide a concise summary of:
+
+- What should be built.
+- What makes the product distinctive.
+- What the recommended technology stack is.
+- What should be included in the MVP.
+- What information is still needed from CF Moto.
+- What the next development step should be.

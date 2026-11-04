@@ -1,0 +1,155 @@
+// CF Moto Pokhara — Unified Dealership Platform
+// Single source of truth for the public website + staff dashboard.
+// The public website NEVER holds its own inventory: it reads published,
+// approved data from these tables through /api/public/* endpoints.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Identity & Access ────────────────────────────────────────────────
+
+model Staff {
+  id           String         @id @default(cuid())
+  email        String         @unique
+  name         String
+  passwordHash String
+  role         String         @default("SALESPERSON") // OWNER | MANAGER | SALESPERSON | INVENTORY_MGR | PARTS_MGR
+  active       Boolean        @default(true)
+  createdAt    DateTime       @default(now())
+  sessions     StaffSession[]
+}
+
+model StaffSession {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  staffId   String
+  staff     Staff    @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+
+// ─── Motorcycle catalog & inventory ──────────────────────────────────
+
+model Motorcycle {
+  id             String   @id @default(cuid())
+  slug           String   @unique
+  brand          String   @default("CFMoto")
+  name           String
+  category       String // Naked | Adventure Touring | Supersport | Dual-sport | ATV | Electric
+  year           Int      @default(2026)
+  priceNpr       Float // public asking price (ex-showroom Pokhara, incl. VAT)
+  description    String   @default("")
+  images         String   @default("[]") // JSON string[]
+  colors         String   @default("[]") // JSON {name, hex, image?}[]
+  keySpecs       String   @default("{}") // JSON Record<string,string> engine/power/torque/weight/fuelCapacity/seatHeight
+  fullSpecs      String   @default("{}") // JSON Record<section, Record<key,value>>
+  unitsInStock   Int      @default(0) // physical units at Buddha Chowk showroom
+  stockStatus    String   @default("AVAILABLE") // AVAILABLE | RESERVED | SOLD | IN_TRANSIT | UNDER_INSPECTION | UNAVAILABLE
+  publishStatus  String   @default("DRAFT") // DRAFT | PUBLISHED | UNPUBLISHED | ARCHIVED
+  featured       Boolean  @default(false)
+  seoTitle       String?
+  seoDescription String?
+  internalNotes  String? // staff-only; never exposed publicly
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+// ─── Accessories & spare parts (quantity inventory) ───────────────────
+
+model Product {
+  id             String          @id @default(cuid())
+  kind           String // ACCESSORY | PART
+  sku            String          @unique
+  barcode        String?
+  name           String
+  slug           String          @unique
+  category       String // e.g. Helmets, Riding Gear, Electronics / Brakes, Engine, Electrical…
+  description    String          @default("")
+  image          String          @default("")
+  priceNpr       Float // retail price (public when published)
+  costNpr        Float           @default(0) // INTERNAL — never exposed on public API
+  supplier       String? // INTERNAL — never exposed on public API
+  qtyOnHand      Int             @default(0)
+  minStock       Int             @default(0)
+  compatibleWith String          @default("[]") // JSON string[] of motorcycle slugs
+  featured       Boolean         @default(false)
+  publishStatus  String          @default("DRAFT") // DRAFT | PUBLISHED | UNPUBLISHED | ARCHIVED
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  movements      StockMovement[]
+}
+
+// Every qty change is an immutable movement row; qtyOnHand is a derived
+// cache updated in the same transaction. (Stock movement integrity)
+model StockMovement {
+  id        String   @id @default(cuid())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  type      String // RECEIVE | ISSUE | ADJUST | DAMAGE | RETURN
+  qtyDelta  Int
+  refDoc    String?
+  note      String?
+  staffName String?
+  createdAt DateTime @default(now())
+}
+
+// ─── Customer inquiries & test rides (website → dashboard pipeline) ──
+
+model Inquiry {
+  id            String   @id @default(cuid())
+  type          String // TEST_RIDE | MOTORCYCLE | ACCESSORY | PART | GENERAL | CALLBACK
+  name          String
+  phone         String
+  email         String?
+  message       String   @default("")
+  refType       String? // MOTORCYCLE | PRODUCT
+  refSlug       String?
+  refLabel      String? // denormalized label for quick display
+  preferredDate String? // test rides: ISO date
+  status        String   @default("NEW") // NEW | CONTACTED | ASSIGNED | IN_PROGRESS | CONVERTED | CLOSED
+  assignedTo    String?
+  internalNotes String   @default("")
+  history       String   @default("[]") // JSON {at, action, by}[]
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+// ─── Website content management (G) ──────────────────────────────────
+
+model SiteContent {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String   @default("")
+  updatedAt DateTime @updatedAt
+}
+
+// ─── Audit trail (append-only) ───────────────────────────────────────
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  staffName   String
+  staffRole   String
+  action      String // CREATE | UPDATE | DELETE | PUBLISH | UNPUBLISH | ARCHIVE | STOCK_ADJUST | LOGIN | INQUIRY_UPDATE | CONTENT_UPDATE | STAFF_CREATE
+  entityType  String
+  entityId    String
+  entityLabel String
+  details     String   @default("")
+  createdAt   DateTime @default(now())
+}
+
+// ─── Email outbox (backend-generated notifications) ──────────────────
+
+model EmailNotification {
+  id        String   @id @default(cuid())
+  toEmail   String
+  subject   String
+  body      String
+  status    String   @default("SENT") // SENT (simulated send)
+  createdAt DateTime @default(now())
+}
