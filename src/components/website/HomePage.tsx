@@ -16,7 +16,9 @@
 //     events): one slide per category — a single photo, the category's
 //     items as description, and an Explore button that opens the listing
 //     pre-filtered to that category.
-//   • "Locate us" dark band for the Buddha Chowk showroom.
+//   • "Locate us" — full-bleed showroom photo with the same overlay caption
+//     language (mono kicker, serif title, accent CTAs) and a section bar
+//     below, so it reads as one continuous page.
 // Everything is driven by the central database / dashboard content — no
 // hardcoded inventory or copy.
 
@@ -531,29 +533,38 @@ export function HomePage({ content }: { content: SiteContentMap }) {
         </>
       ) : null}
 
-      {/* ── Locate us ────────────────────────────────────────────────── */}
-      <section className="bg-ink text-white">
-        <div className="mx-auto grid w-full max-w-7xl items-center gap-8 px-4 py-14 md:grid-cols-2 md:px-6 md:py-20">
+      {/* ── Locate us — full-bleed photo + overlay caption, bar below ── */}
+      <section
+        aria-label="Locate us"
+        className="group relative h-[500px] w-full overflow-hidden bg-ink md:h-[64vh] md:min-h-[500px]"
+      >
+        <div className="absolute inset-0 transition-transform duration-[1600ms] ease-out group-hover:scale-[1.045]">
           <SafeImage
             src="/images/showroom.png"
-            alt="CFMoto Pokhara showroom at Buddha Chowk"
-            className="aspect-[4/3] w-full rounded-lg border border-white/10 object-cover"
+            alt={`${content.showroom_name} — the showroom at ${content.showroom_address}`}
+            className="kenburns-loop h-full w-full object-cover"
           />
-          <div>
-            <p className="font-mono text-xs uppercase tracking-[0.25em] text-accent-brand">Locate us</p>
-            <h2 className="mt-2 font-serif text-2xl font-bold md:text-3xl">{content.showroom_name}</h2>
-            <div className="mt-3 h-0.5 w-12 rounded-full bg-accent-brand" aria-hidden />
-            <ul className="mt-6 space-y-3 text-sm text-white/80">
-              <li className="flex gap-3">
-                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-accent-brand" aria-hidden />
+        </div>
+        <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/45 to-ink/10" aria-hidden />
+        <div className="absolute inset-x-0 bottom-0">
+          <div className="mx-auto w-full max-w-7xl px-4 pb-14 md:px-6 md:pb-16">
+            <p className="border-l-2 border-accent-brand pl-3 font-mono text-[11px] uppercase tracking-[0.3em] text-white/85 md:text-xs">
+              Locate us
+            </p>
+            <h2 className="mt-3 max-w-2xl font-serif text-3xl font-bold text-white md:text-5xl">
+              {content.showroom_name}
+            </h2>
+            <ul className="mt-4 flex max-w-3xl flex-wrap items-center gap-x-6 gap-y-2 text-xs text-white/85 md:text-sm">
+              <li className="flex items-center gap-2">
+                <MapPin className="h-4 w-4 shrink-0 text-accent-brand" aria-hidden />
                 <span>{content.showroom_address}</span>
               </li>
-              <li className="flex gap-3">
-                <Clock className="mt-0.5 h-4 w-4 shrink-0 text-accent-brand" aria-hidden />
+              <li className="flex items-center gap-2">
+                <Clock className="h-4 w-4 shrink-0 text-accent-brand" aria-hidden />
                 <span>{content.showroom_hours}</span>
               </li>
-              <li className="flex gap-3">
-                <Phone className="mt-0.5 h-4 w-4 shrink-0 text-accent-brand" aria-hidden />
+              <li className="flex items-center gap-2">
+                <Phone className="h-4 w-4 shrink-0 text-accent-brand" aria-hidden />
                 <a
                   href={`tel:${(content.showroom_phone ?? '').replace(/\s+/g, '')}`}
                   className="transition-colors hover:text-white hover:underline"
@@ -562,8 +573,11 @@ export function HomePage({ content }: { content: SiteContentMap }) {
                 </a>
               </li>
             </ul>
-            <div className="mt-6 flex flex-wrap gap-3">
-              <Button asChild className="min-h-11 bg-[#46875c] text-white hover:bg-[#38704c]">
+            <div className="mt-5 flex flex-wrap gap-3">
+              <Button
+                asChild
+                className="min-h-11 bg-accent-brand px-6 text-white hover:bg-accent-deep"
+              >
                 <a href={`https://wa.me/${waNumber}`} target="_blank" rel="noreferrer">
                   <MessageCircle className="h-4 w-4" aria-hidden /> WhatsApp us
                 </a>
@@ -571,7 +585,7 @@ export function HomePage({ content }: { content: SiteContentMap }) {
               <Button
                 asChild
                 variant="outline"
-                className="min-h-11 border-white/40 bg-transparent text-white hover:bg-white/10 hover:text-white"
+                className="min-h-11 border-white/40 bg-transparent px-6 text-white hover:bg-white/10 hover:text-white"
               >
                 <a href={content.showroom_map_url} target="_blank" rel="noreferrer">
                   Get directions
@@ -581,6 +595,18 @@ export function HomePage({ content }: { content: SiteContentMap }) {
           </div>
         </div>
       </section>
+      <SectionBar
+        ariaLabel="Locate us"
+        title="Locate us"
+        items={[
+          {
+            key: 'locate-showroom',
+            label: content.showroom_name,
+            accent: true,
+            onSelect: () => window.open(content.showroom_map_url, '_blank', 'noopener,noreferrer'),
+          },
+        ]}
+      />
 
       {/* ── Test ride band ───────────────────────────────────────────── */}
       <section className="bg-accent-brand">
