@@ -271,7 +271,7 @@ function SectionBar({
   ariaLabel: string;
 }) {
   return (
-    <nav aria-label={ariaLabel} className="border-y border-white/10 bg-ink text-white">
+    <nav aria-label={ariaLabel} className="bg-ink text-white">
       <div className="mx-auto flex w-full max-w-7xl items-center gap-x-5 px-4 py-4 md:gap-x-7 md:px-6 md:py-5">
         <h2 className="shrink-0 font-serif text-xl font-bold md:text-2xl">{title}</h2>
         {items.length > 0 ? (
