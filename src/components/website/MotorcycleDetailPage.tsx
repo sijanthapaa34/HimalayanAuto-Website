@@ -394,6 +394,56 @@ export function MotorcycleDetailPage({ slug, content }: { slug: string; content:
         </div>
       </section>
 
+      {/* ── Photo gallery — photos entered/uploaded by staff via the
+          dashboard, displayed serially in the order they were added ──── */}
+      {mc.images.length > 1 ? (
+        <section aria-label="Photo gallery" className="border-t border-white/10 bg-ink">
+          <div className="mx-auto w-full max-w-7xl px-4 py-14 md:px-6 md:py-20">
+            <Reveal className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <p className="font-mono text-xs tracking-[0.35em] text-white/45 uppercase">
+                  Photo gallery
+                </p>
+                <h2 className="mt-3 font-serif text-2xl font-bold md:text-3xl">
+                  Every angle, covered
+                </h2>
+              </div>
+              <p className="font-mono text-xs tracking-[0.25em] text-white/40 uppercase">
+                {String(mc.images.length).padStart(2, '0')} photos · shown in order
+              </p>
+            </Reveal>
+
+            <div className="mt-8 grid gap-6 sm:grid-cols-2">
+              {mc.images.map((url, i) => (
+                <Reveal
+                  key={`${url}-${i}`}
+                  delay={(i % 2) * 90}
+                  className={cn(i === 0 && 'sm:col-span-2')}
+                >
+                  <figure className="group relative overflow-hidden rounded-lg border border-white/10 bg-white/[0.03] transition-colors duration-300 hover:border-accent-brand/60">
+                    <SafeImage
+                      src={url}
+                      alt={`${name} — photo ${i + 1}`}
+                      className={cn(
+                        'w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]',
+                        i === 0 ? 'aspect-[16/9]' : 'aspect-[16/10]',
+                      )}
+                    />
+                    <figcaption className="absolute left-4 top-4 flex h-8 min-w-8 items-center justify-center bg-ink/75 px-2 font-mono text-xs font-bold tracking-[0.2em] text-white/90 backdrop-blur-sm transition-colors duration-300 group-hover:bg-accent-brand group-hover:text-white">
+                      {String(i + 1).padStart(2, '0')}
+                    </figcaption>
+                    <span
+                      aria-hidden
+                      className="absolute bottom-0 left-0 h-[2px] w-0 bg-accent-brand transition-[width] duration-500 ease-out group-hover:w-full"
+                    />
+                  </figure>
+                </Reveal>
+              ))}
+            </div>
+          </div>
+        </section>
+      ) : null}
+
       {/* ── Technical data — topographic band + accordion + highlights ── */}
       {Object.keys(mc.fullSpecs).length > 0 ? (
         <section className="topo-band text-ink" aria-label="Full specifications">
