@@ -194,6 +194,24 @@
   }
 }
 
+/* ── Scroll reveal — content fades/slides in on first viewport entry ─── */
+/* Toggled by <Reveal /> via the .is-shown class (imperative, no rerender).
+   Reduced-motion users see everything instantly with no transition.      */
+@media (prefers-reduced-motion: no-preference) {
+  .reveal {
+    opacity: 0;
+    transform: translateY(28px);
+    transition:
+      opacity 0.7s ease-out,
+      transform 0.7s ease-out;
+    will-change: opacity, transform;
+  }
+  .reveal.is-shown {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 /* token-refresh marker */
 
 /* kenburns marker */

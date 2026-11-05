@@ -28,6 +28,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { cn } from '@/lib/utils';
 import { InquiryForm } from '@/components/website/InquiryForm';
+import { Reveal } from '@/components/website/Reveal';
 
 const KEY_SPEC_LABELS: { key: string; label: string }[] = [
   { key: 'engine', label: 'Engine' },
@@ -163,7 +164,7 @@ export function MotorcycleDetailPage({ slug, content }: { slug: string; content:
           <SafeImage
             src={heroImage}
             alt={`${name} — hero`}
-            className="h-full w-full object-cover object-center"
+            className="kenburns-loop h-full w-full object-cover object-center"
             loading="eager"
           />
         ) : (
@@ -189,7 +190,7 @@ export function MotorcycleDetailPage({ slug, content }: { slug: string; content:
       <div className="relative z-10 bg-ink">
         {/* Title block */}
         <section aria-label={`${name} title`} className="border-t border-white/10 bg-ink">
-          <div className="mx-auto w-full max-w-7xl px-4 pt-14 pb-10 md:px-6 md:pt-20 md:pb-12">
+          <Reveal className="mx-auto w-full max-w-7xl px-4 pt-14 pb-10 md:px-6 md:pt-20 md:pb-12">
             <p className="flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.3em] text-white/80 md:text-xs">
               <span className="h-px w-8 bg-accent-brand" aria-hidden />
               {CATEGORY_LABELS[mc.category] ?? mc.category}
@@ -202,29 +203,30 @@ export function MotorcycleDetailPage({ slug, content }: { slug: string; content:
                 MY{mc.year}
               </span>
             </div>
-          </div>
+          </Reveal>
         </section>
 
         {/* Spec bar */}
         {specEntries.length > 0 ? (
           <div className="border-t border-white/10 bg-ink">
             <div className="mx-auto grid w-full max-w-7xl grid-cols-2 gap-px bg-white/10 sm:grid-cols-3 lg:grid-cols-6">
-              {specEntries.map((s) => (
-                <div
-                  key={s.key}
-                  className="group relative overflow-hidden bg-ink px-4 py-5 transition-colors duration-300 hover:bg-white/[0.06]"
-                >
-                  <p className="font-mono text-sm leading-tight font-bold text-white transition-colors duration-300 group-hover:text-accent-brand md:text-base">
-                    {mc.keySpecs[s.key]}
-                  </p>
-                  <p className="mt-1.5 font-mono text-[10px] tracking-[0.25em] text-white/45 uppercase transition-colors duration-300 group-hover:text-white/80">
-                    {s.label}
-                  </p>
-                  <span
-                    aria-hidden
-                    className="absolute bottom-0 left-0 h-[2px] w-0 bg-accent-brand transition-[width] duration-500 ease-out group-hover:w-full"
-                  />
-                </div>
+              {specEntries.map((s, i) => (
+                <Reveal key={s.key} delay={i * 60} className="bg-ink">
+                  <div
+                    className="group relative h-full overflow-hidden bg-ink px-4 py-5 transition-colors duration-300 hover:bg-white/[0.06]"
+                  >
+                    <p className="font-mono text-sm leading-tight font-bold text-white transition-colors duration-300 group-hover:text-accent-brand md:text-base">
+                      {mc.keySpecs[s.key]}
+                    </p>
+                    <p className="mt-1.5 font-mono text-[10px] tracking-[0.25em] text-white/45 uppercase transition-colors duration-300 group-hover:text-white/80">
+                      {s.label}
+                    </p>
+                    <span
+                      aria-hidden
+                      className="absolute bottom-0 left-0 h-[2px] w-0 bg-accent-brand transition-[width] duration-500 ease-out group-hover:w-full"
+                    />
+                  </div>
+                </Reveal>
               ))}
             </div>
           </div>
@@ -232,7 +234,7 @@ export function MotorcycleDetailPage({ slug, content }: { slug: string; content:
 
       {/* ── Price + availability + CTAs strip ─────────────────────────── */}
       <div className="border-b border-white/10 bg-ink">
-        <div className="mx-auto flex w-full max-w-7xl flex-col gap-5 px-4 py-6 md:flex-row md:items-center md:justify-between md:px-6">
+        <Reveal className="mx-auto flex w-full max-w-7xl flex-col gap-5 px-4 py-6 md:flex-row md:items-center md:justify-between md:px-6">
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
             <p className="font-mono text-2xl font-semibold text-white md:text-3xl">
               {formatNpr(mc.priceNpr)}
@@ -270,7 +272,7 @@ export function MotorcycleDetailPage({ slug, content }: { slug: string; content:
               </a>
             </Button>
           </div>
-        </div>
+        </Reveal>
       </div>
 
       {/* ── Overview — light editorial section with watermark + swatches ─ */}
@@ -291,7 +293,7 @@ export function MotorcycleDetailPage({ slug, content }: { slug: string; content:
         <div className="mx-auto w-full max-w-7xl px-4 py-16 md:px-6 md:py-24">
           <div className="grid items-center gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-20">
             {/* Copy */}
-            <div>
+            <Reveal>
               <p className="font-mono text-xs tracking-[0.35em] text-ink/45 uppercase">
                 {mc.brand} · {mc.year} · {CATEGORY_LABELS[mc.category] ?? mc.category}
               </p>
@@ -344,10 +346,10 @@ export function MotorcycleDetailPage({ slug, content }: { slug: string; content:
                 <span className="font-semibold text-bad">*</span> Specifications may vary to comply
                 with local regulations. Confirm final specs, pricing and availability with our team.
               </p>
-            </div>
+            </Reveal>
 
             {/* Visual — watermark digits behind the studio shot */}
-            <div className="relative">
+            <Reveal delay={120} className="relative">
               <span
                 aria-hidden
                 className="pointer-events-none absolute -top-10 right-0 z-0 font-mono text-[8rem] leading-none font-bold text-ink/[0.07] select-none md:-top-16 md:text-[13rem]"
@@ -387,7 +389,7 @@ export function MotorcycleDetailPage({ slug, content }: { slug: string; content:
                   </div>
                 </div>
               ) : null}
-            </div>
+            </Reveal>
           </div>
         </div>
       </section>
@@ -396,7 +398,7 @@ export function MotorcycleDetailPage({ slug, content }: { slug: string; content:
       {Object.keys(mc.fullSpecs).length > 0 ? (
         <section className="topo-band text-ink" aria-label="Full specifications">
           <div className="mx-auto w-full max-w-7xl px-4 py-16 md:px-6 md:py-24">
-            <div className="mx-auto max-w-3xl text-center">
+            <Reveal className="mx-auto max-w-3xl text-center">
               <p className="font-mono text-xs tracking-[0.35em] text-ink/50 uppercase">
                 Technical data
               </p>
@@ -407,13 +409,13 @@ export function MotorcycleDetailPage({ slug, content }: { slug: string; content:
                 Manufacturer data for the {mc.year} {name}. Open a section for the full sheet — and
                 ask us anything; we know these machines inside out.
               </p>
-            </div>
+            </Reveal>
 
-            <div className="mx-auto mt-10 max-w-4xl rounded-xl border border-ink/10 bg-white/70 p-4 shadow-sm backdrop-blur-sm md:p-6">
+            <Reveal delay={100} className="mx-auto mt-10 max-w-4xl rounded-xl border border-ink/10 bg-white/70 p-4 shadow-sm backdrop-blur-sm md:p-6">
               <Accordion type="multiple" defaultValue={[Object.keys(mc.fullSpecs)[0]]} className="w-full">
                 {Object.entries(mc.fullSpecs).map(([section, rows]) => (
                   <AccordionItem key={section} value={section} className="border-ink/10">
-                    <AccordionTrigger className="rounded-md px-2 py-4 font-mono text-sm font-semibold tracking-[0.2em] uppercase hover:no-underline [&>svg]:text-accent-deep">
+                    <AccordionTrigger className="rounded-md px-2 py-4 font-mono text-sm font-semibold tracking-[0.2em] uppercase transition-colors duration-200 hover:bg-ink/5 hover:text-accent-deep hover:no-underline [&>svg]:text-accent-deep">
                       {section}
                     </AccordionTrigger>
                     <AccordionContent className="pb-6">
@@ -432,11 +434,11 @@ export function MotorcycleDetailPage({ slug, content }: { slug: string; content:
                   </AccordionItem>
                 ))}
               </Accordion>
-            </div>
+            </Reveal>
 
             {/* Highlight strip */}
             {specEntries.length > 0 ? (
-              <div className="mx-auto mt-12 grid max-w-4xl gap-px overflow-hidden rounded-lg border border-ink/10 bg-ink/10 sm:grid-cols-3">
+              <Reveal delay={150} className="mx-auto mt-12 grid max-w-4xl gap-px overflow-hidden rounded-lg border border-ink/10 bg-ink/10 sm:grid-cols-3">
                 {specEntries.slice(0, 3).map((s) => (
                   <div
                     key={s.key}
@@ -454,7 +456,7 @@ export function MotorcycleDetailPage({ slug, content }: { slug: string; content:
                     />
                   </div>
                 ))}
-              </div>
+              </Reveal>
             ) : null}
           </div>
         </section>
@@ -478,12 +480,13 @@ export function MotorcycleDetailPage({ slug, content }: { slug: string; content:
               </Button>
             </div>
             <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {related.map((r) => (
-                <DarkModelCard
-                  key={r.id}
-                  mc={r}
-                  onOpen={(s) => navigate({ page: 'motorcycle-detail', slug: s })}
-                />
+              {related.map((r, i) => (
+                <Reveal key={r.id} delay={i * 90} className="h-full">
+                  <DarkModelCard
+                    mc={r}
+                    onOpen={(s) => navigate({ page: 'motorcycle-detail', slug: s })}
+                  />
+                </Reveal>
               ))}
             </div>
           </div>
@@ -493,13 +496,13 @@ export function MotorcycleDetailPage({ slug, content }: { slug: string; content:
       {/* ── Inquiry ───────────────────────────────────────────────────── */}
       <section className="border-t border-white/10">
         <div className="mx-auto w-full max-w-7xl px-4 py-14 md:px-6 md:py-20">
-          <div className="max-w-2xl rounded-lg bg-mist p-6 text-ink md:p-8">
+          <Reveal className="max-w-2xl rounded-lg bg-mist p-6 text-ink md:p-8">
             <h2 className="font-serif text-xl font-semibold">Interested in this bike?</h2>
             <p className="mt-1 text-sm text-[#6f7578]">
               Leave your number — our team calls back within working hours.
             </p>
             <InquiryForm type="MOTORCYCLE" refSlug={mc.slug} refLabel={name} className="mt-5" />
-          </div>
+          </Reveal>
         </div>
       </section>
       </div>
@@ -523,7 +526,7 @@ function DarkModelCard({ mc, onOpen }: { mc: PublicMotorcycle; onOpen: (slug: st
           onOpen(mc.slug);
         }
       }}
-      className="group flex cursor-pointer flex-col overflow-hidden rounded-lg border border-white/10 bg-white/[0.03] transition duration-200 hover:-translate-y-0.5 hover:border-accent-brand/60 hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-brand focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+      className="group flex h-full cursor-pointer flex-col overflow-hidden rounded-lg border border-white/10 bg-white/[0.03] transition duration-200 hover:-translate-y-0.5 hover:border-accent-brand/60 hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-brand focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
     >
       <div className="overflow-hidden">
         <SafeImage
