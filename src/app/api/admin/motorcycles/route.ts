@@ -21,6 +21,18 @@ const colorSchema = z.object({
   image: z.string().optional(),
 });
 
+const featureSchema = z.object({
+  title: z.string().trim().min(1),
+  description: z.string(),
+  image: z.string().optional(),
+});
+
+const heroCalloutSchema = z.object({
+  label: z.string().trim().min(1),
+  x: z.number().min(0).max(100),
+  y: z.number().min(0).max(100),
+});
+
 const motorcycleBodySchema = z.object({
   name: z.string().trim().min(2, 'Name must be at least 2 characters'),
   category: z.string().trim().min(1, 'Category is required'),
@@ -31,6 +43,12 @@ const motorcycleBodySchema = z.object({
   colors: z.array(colorSchema).default([]),
   keySpecs: z.record(z.string(), z.string()).default({}),
   fullSpecs: z.record(z.string(), z.record(z.string(), z.string())).default({}),
+  tagline: z.string().max(200).default(''),
+  engineImage: z.string().max(500).default(''),
+  designImages: z.array(z.string()).default([]),
+  lifestyleImages: z.array(z.string()).default([]),
+  features: z.array(featureSchema).default([]),
+  heroCallouts: z.array(heroCalloutSchema).default([]),
   unitsInStock: z.number().int().min(0).default(0),
   stockStatus: z.enum(STOCK_STATUSES).default('AVAILABLE'),
   featured: z.boolean().default(false),
@@ -112,6 +130,12 @@ export async function POST(req: NextRequest) {
         colors: JSON.stringify(data.colors),
         keySpecs: JSON.stringify(data.keySpecs),
         fullSpecs: JSON.stringify(data.fullSpecs),
+        tagline: data.tagline,
+        engineImage: data.engineImage,
+        designImages: JSON.stringify(data.designImages),
+        lifestyleImages: JSON.stringify(data.lifestyleImages),
+        features: JSON.stringify(data.features),
+        heroCallouts: JSON.stringify(data.heroCallouts),
         unitsInStock: data.unitsInStock,
         stockStatus: data.stockStatus,
         featured: data.featured,

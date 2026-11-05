@@ -40,6 +40,20 @@ export interface PublicStaff {
 
 // ─── Public website payloads (approved-for-display fields only) ───────
 
+/** A "Features & technology" chapter on the detail page. */
+export interface MotoFeature {
+  title: string;
+  description: string;
+  image?: string;
+}
+
+/** A callout pin positioned over the hero photo (x/y in % of the image). */
+export interface HeroCallout {
+  label: string;
+  x: number;
+  y: number;
+}
+
 export interface PublicMotorcycle {
   id: string;
   slug: string;
@@ -53,6 +67,12 @@ export interface PublicMotorcycle {
   colors: { name: string; hex: string; image?: string }[];
   keySpecs: Record<string, string>;
   fullSpecs: Record<string, Record<string, string>>;
+  tagline: string;
+  engineImage: string;
+  designImages: string[];
+  lifestyleImages: string[];
+  features: MotoFeature[];
+  heroCallouts: HeroCallout[];
   availability: AvailabilityKey;
   availabilityLabel: string;
   featured: boolean;

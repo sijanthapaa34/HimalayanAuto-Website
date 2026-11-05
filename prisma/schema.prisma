@@ -49,6 +49,12 @@ model Motorcycle {
   colors         String   @default("[]") // JSON {name, hex, image?}[]
   keySpecs       String   @default("{}") // JSON Record<string,string> engine/power/torque/weight/fuelCapacity/seatHeight
   fullSpecs      String   @default("{}") // JSON Record<section, Record<key,value>>
+  tagline        String   @default("") // one-line statement under the model name
+  engineImage    String   @default("") // visual for the "Engine & performance" section
+  designImages   String   @default("[]") // JSON string[] — "Design & styling" gallery
+  lifestyleImages String  @default("[]") // JSON string[] — "Lifestyle" photography
+  features       String   @default("[]") // JSON {title, description, image}[] — "Features & technology" chapters
+  heroCallouts   String   @default("[]") // JSON {label, x, y}[] — callout pins over the hero photo (x/y in %)
   unitsInStock   Int      @default(0) // physical units at Buddha Chowk showroom
   stockStatus    String   @default("AVAILABLE") // AVAILABLE | RESERVED | SOLD | IN_TRANSIT | UNDER_INSPECTION | UNAVAILABLE
   publishStatus  String   @default("DRAFT") // DRAFT | PUBLISHED | UNPUBLISHED | ARCHIVED

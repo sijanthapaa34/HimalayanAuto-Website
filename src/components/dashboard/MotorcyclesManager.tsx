@@ -135,6 +135,12 @@ interface MotoForm {
   colors: { name: string; hex: string }[];
   keySpecs: Record<KeySpecKey, string>;
   fullSpecs: SpecSection[];
+  tagline: string;
+  engineImage: string;
+  designImages: string[];
+  lifestyleImages: string[];
+  features: { title: string; description: string; image: string }[];
+  heroCallouts: { label: string; x: string; y: string }[];
   unitsInStock: string;
   stockStatus: string;
   featured: boolean;
@@ -157,6 +163,12 @@ function emptyForm(): MotoForm {
     colors: [],
     keySpecs: { engine: '', power: '', torque: '', weight: '', fuelCapacity: '', seatHeight: '' },
     fullSpecs: blankSpecSections(),
+    tagline: '',
+    engineImage: '',
+    designImages: [],
+    lifestyleImages: [],
+    features: [],
+    heroCallouts: [],
     unitsInStock: '1',
     stockStatus: 'AVAILABLE',
     featured: false,
@@ -193,6 +205,20 @@ function formFromRow(m: AdminMotorcycle): MotoForm {
     colors: (m.colors ?? []).map((c) => ({ name: c.name, hex: c.hex })),
     keySpecs,
     fullSpecs: sections.length > 0 ? sections : blankSpecSections(),
+    tagline: m.tagline ?? '',
+    engineImage: m.engineImage ?? '',
+    designImages: [...(m.designImages ?? [])],
+    lifestyleImages: [...(m.lifestyleImages ?? [])],
+    features: (m.features ?? []).map((f) => ({
+      title: f.title,
+      description: f.description,
+      image: f.image ?? '',
+    })),
+    heroCallouts: (m.heroCallouts ?? []).map((c) => ({
+      label: c.label,
+      x: String(c.x),
+      y: String(c.y),
+    })),
     unitsInStock: String(m.unitsInStock ?? 0),
     stockStatus: m.stockStatus || 'AVAILABLE',
     featured: Boolean(m.featured),
@@ -211,6 +237,99 @@ function EditorSection({ title, children }: { title: string; children: ReactNode
       </h3>
       {children}
     </section>
+  );
+}
+
+/** Add-image row: file upload (routed by the dialog's uploadTarget) + URL paste. */
+function AddImageUrlRow({
+  onAdd,
+  onPickFile,
+  uploading,
+}: {
+  onAdd: (url: string) => void;
+  onPickFile: () => void;
+  uploading: boolean;
+}) {
+  const [url, setUrl] = useState('');
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="min-h-9"
+        onClick={onPickFile}
+        disabled={uploading}
+      >
+        {uploading ? <InlineSpinner /> : <Upload className="h-4 w-4" />} Upload image
+      </Button>
+      <div className="flex min-w-56 flex-1 items-center gap-2">
+        <Input
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
+          placeholder="…or paste an image URL"
+          aria-label="Image URL"
+        />
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="min-h-9"
+          disabled={!url.trim()}
+          onClick={() => {
+            onAdd(url.trim());
+            setUrl('');
+          }}
+        >
+          Add
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** Ordered image list editor: rows with thumbs, plus the add/upload row. */
+function GalleryEditor({
+  items,
+  onChange,
+  onPickFile,
+  uploading,
+  emptyHint,
+}: {
+  items: string[];
+  onChange: (next: string[]) => void;
+  onPickFile: () => void;
+  uploading: boolean;
+  emptyHint?: string;
+}) {
+  return (
+    <div className="space-y-2">
+      {items.map((url, i) => (
+        <div key={`${url}-${i}`} className="flex items-center gap-2 rounded-md border border-line bg-white p-1.5">
+          <SafeImage src={url} alt={`Image ${i + 1}`} className="h-11 w-16 rounded object-cover" />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-xs text-[#6f7578]">{url}</p>
+            <p className="text-[11px] font-medium text-ok">Frame {i + 1}</p>
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8 shrink-0 text-bad"
+            aria-label={`Remove image ${i + 1}`}
+            onClick={() => onChange(items.filter((_, j) => j !== i))}
+          >
+            <X className="h-4 w-4" />
+          </Button>
+        </div>
+      ))}
+      <AddImageUrlRow
+        onAdd={(url) => onChange([...items, url])}
+        onPickFile={onPickFile}
+        uploading={uploading}
+      />
+      {emptyHint ? <p className="text-xs text-[#6f7578]">{emptyHint}</p> : null}
+    </div>
   );
 }
 
@@ -237,6 +356,7 @@ export function MotorcyclesManager() {
   const [newSectionName, setNewSectionName] = useState('');
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [uploadTarget, setUploadTarget] = useState('images');
   const fileRef = useRef<HTMLInputElement>(null);
 
   const [pendingDelete, setPendingDelete] = useState<AdminMotorcycle | null>(null);
@@ -339,12 +459,41 @@ export function MotorcyclesManager() {
     setUploading(true);
     try {
       const res = await apiUpload<{ url: string }>('/api/admin/upload', file);
-      setForm((f) => ({ ...f, images: [...f.images, res.url] }));
+      const url = res.url;
+      setForm((f) => {
+        switch (uploadTarget) {
+          case 'images':
+            return { ...f, images: [...f.images, url] };
+          case 'designImages':
+            return { ...f, designImages: [...f.designImages, url] };
+          case 'lifestyleImages':
+            return { ...f, lifestyleImages: [...f.lifestyleImages, url] };
+          case 'engineImage':
+            return { ...f, engineImage: url };
+          default: {
+            const m = /^feature-(\d+)$/.exec(uploadTarget);
+            if (m) {
+              const idx = Number(m[1]);
+              return {
+                ...f,
+                features: f.features.map((ft, i) => (i === idx ? { ...ft, image: url } : ft)),
+              };
+            }
+            return f;
+          }
+        }
+      });
     } catch (err) {
       toast.error(errMsg(err));
     } finally {
       setUploading(false);
     }
+  }
+
+  /** Point the shared hidden file input at a specific list, then open it. */
+  function pickFile(target: string) {
+    setUploadTarget(target);
+    fileRef.current?.click();
   }
 
   async function handleSave() {
@@ -395,6 +544,24 @@ export function MotorcyclesManager() {
         .map((c) => ({ name: c.name.trim(), hex: c.hex })),
       keySpecs,
       fullSpecs,
+      tagline: form.tagline.trim(),
+      engineImage: form.engineImage.trim(),
+      designImages: form.designImages.filter((u) => u.trim() !== ''),
+      lifestyleImages: form.lifestyleImages.filter((u) => u.trim() !== ''),
+      features: form.features
+        .filter((f) => f.title.trim() !== '')
+        .map((f) => ({
+          title: f.title.trim(),
+          description: f.description,
+          ...(f.image.trim() ? { image: f.image.trim() } : {}),
+        })),
+      heroCallouts: form.heroCallouts
+        .filter((c) => c.label.trim() !== '')
+        .map((c) => ({
+          label: c.label.trim(),
+          x: Math.min(100, Math.max(0, Number(c.x) || 0)),
+          y: Math.min(100, Math.max(0, Number(c.y) || 0)),
+        })),
       unitsInStock: units,
       stockStatus: form.stockStatus,
       featured: form.featured,
@@ -724,9 +891,20 @@ export function MotorcyclesManager() {
                   </div>
                 </Field>
                 <Field
+                  label="Tagline"
+                  className="sm:col-span-2"
+                  hint="One bold line shown under the model name on the detail page."
+                >
+                  <Input
+                    value={form.tagline}
+                    onChange={(e) => setForm((f) => ({ ...f, tagline: e.target.value }))}
+                    placeholder="e.g. Race-bred, road-ready."
+                  />
+                </Field>
+                <Field
                   label="Description"
                   className="sm:col-span-2"
-                  hint="2–3 paragraphs. Blank lines split paragraphs."
+                  hint="2–3 paragraphs. Blank lines split paragraphs — the 3rd paragraph onwards feed the Engine & performance chapter."
                 >
                   <Textarea
                     rows={5}
@@ -819,7 +997,7 @@ export function MotorcyclesManager() {
                     variant="outline"
                     size="sm"
                     className="min-h-9"
-                    onClick={() => fileRef.current?.click()}
+                    onClick={() => pickFile('images')}
                     disabled={uploading}
                   >
                     {uploading ? <InlineSpinner /> : <Upload className="h-4 w-4" />} Upload image
@@ -848,6 +1026,274 @@ export function MotorcyclesManager() {
                 </div>
                 <p className="text-xs text-[#6f7578]">First image is the primary photo.</p>
               </div>
+            </EditorSection>
+
+            {/* Hero photo callouts */}
+            <EditorSection title="Hero photo callouts">
+              <p className="text-xs text-[#6f7578]">
+                Floating labels pinned over the hero photo (desktop). Position in percent — x: 0
+                (left) → 100 (right), y: 0 (top) → 100 (bottom). Leave empty to hide.
+              </p>
+              {form.heroCallouts.map((c, i) => (
+                <div key={i} className="flex items-center gap-2">
+                  <Input
+                    value={c.label}
+                    onChange={(e) =>
+                      setForm((f) => ({
+                        ...f,
+                        heroCallouts: f.heroCallouts.map((x, j) =>
+                          j === i ? { ...x, label: e.target.value } : x,
+                        ),
+                      }))
+                    }
+                    placeholder="Label (e.g. Brembo caliper)"
+                    className="flex-1"
+                    aria-label={`Callout ${i + 1} label`}
+                  />
+                  <Input
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={c.x}
+                    onChange={(e) =>
+                      setForm((f) => ({
+                        ...f,
+                        heroCallouts: f.heroCallouts.map((x, j) =>
+                          j === i ? { ...x, x: e.target.value } : x,
+                        ),
+                      }))
+                    }
+                    placeholder="x %"
+                    className="w-20 shrink-0 font-mono"
+                    aria-label={`Callout ${i + 1} x percent`}
+                  />
+                  <Input
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={c.y}
+                    onChange={(e) =>
+                      setForm((f) => ({
+                        ...f,
+                        heroCallouts: f.heroCallouts.map((x, j) =>
+                          j === i ? { ...x, y: e.target.value } : x,
+                        ),
+                      }))
+                    }
+                    placeholder="y %"
+                    className="w-20 shrink-0 font-mono"
+                    aria-label={`Callout ${i + 1} y percent`}
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="h-9 w-9 shrink-0 text-bad"
+                    aria-label={`Remove callout ${c.label || i + 1}`}
+                    onClick={() =>
+                      setForm((f) => ({ ...f, heroCallouts: f.heroCallouts.filter((_, j) => j !== i) }))
+                    }
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                </div>
+              ))}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="min-h-9"
+                onClick={() =>
+                  setForm((f) => ({
+                    ...f,
+                    heroCallouts: [...f.heroCallouts, { label: '', x: '50', y: '50' }],
+                  }))
+                }
+              >
+                <Plus /> Add callout
+              </Button>
+            </EditorSection>
+
+            {/* Design & styling gallery */}
+            <EditorSection title="Design & styling gallery">
+              <GalleryEditor
+                items={form.designImages}
+                onChange={(designImages) => setForm((f) => ({ ...f, designImages }))}
+                onPickFile={() => pickFile('designImages')}
+                uploading={uploading}
+                emptyHint="Studio frames for the “Sculpted by the wind” chapter. When empty, the website falls back to photos 2+ of the Media list."
+              />
+            </EditorSection>
+
+            {/* Engine & performance */}
+            <EditorSection title="Engine & performance">
+              <div className="space-y-2">
+                {form.engineImage ? (
+                  <div className="flex items-center gap-2 rounded-md border border-line bg-white p-1.5">
+                    <SafeImage
+                      src={form.engineImage}
+                      alt="Engine image"
+                      className="h-11 w-16 rounded object-cover"
+                    />
+                    <p className="min-w-0 flex-1 truncate text-xs text-[#6f7578]">{form.engineImage}</p>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 text-bad"
+                      aria-label="Remove engine image"
+                      onClick={() => setForm((f) => ({ ...f, engineImage: '' }))}
+                    >
+                      <X className="h-4 w-4" />
+                    </Button>
+                  </div>
+                ) : null}
+                <AddImageUrlRow
+                  onAdd={(url) => setForm((f) => ({ ...f, engineImage: url }))}
+                  onPickFile={() => pickFile('engineImage')}
+                  uploading={uploading}
+                />
+                <p className="text-xs text-[#6f7578]">
+                  Engine close-up shown beside the performance chapter. The big numbers below it come
+                  from the Key specs section.
+                </p>
+              </div>
+            </EditorSection>
+
+            {/* Features & technology */}
+            <EditorSection title="Features & technology chapters">
+              <p className="text-xs text-[#6f7578]">
+                Big storytelling chapters (like CFMOTO’s “SMART” block) — each with a title, a short
+                description and an optional photo. They appear in this order.
+              </p>
+              {form.features.map((f, i) => (
+                <div key={i} className="space-y-2 rounded-md border border-line p-3">
+                  <div className="flex items-center gap-2">
+                    <p className="text-xs font-semibold text-[#6f7578]">Chapter {i + 1}</p>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="ml-auto h-8 w-8 text-bad"
+                      aria-label={`Remove chapter ${i + 1}`}
+                      onClick={() =>
+                        setForm((fst) => ({ ...fst, features: fst.features.filter((_, j) => j !== i) }))
+                      }
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                  <Input
+                    value={f.title}
+                    onChange={(e) =>
+                      setForm((fst) => ({
+                        ...fst,
+                        features: fst.features.map((x, j) =>
+                          j === i ? { ...x, title: e.target.value } : x,
+                        ),
+                      }))
+                    }
+                    placeholder="Chapter title (e.g. 5-inch TFT display)"
+                    aria-label={`Chapter ${i + 1} title`}
+                  />
+                  <Textarea
+                    rows={3}
+                    value={f.description}
+                    onChange={(e) =>
+                      setForm((fst) => ({
+                        ...fst,
+                        features: fst.features.map((x, j) =>
+                          j === i ? { ...x, description: e.target.value } : x,
+                        ),
+                      }))
+                    }
+                    placeholder="What should riders know about it?"
+                    aria-label={`Chapter ${i + 1} description`}
+                  />
+                  <div className="flex items-center gap-2">
+                    {f.image ? (
+                      <>
+                        <SafeImage
+                          src={f.image}
+                          alt={`Chapter ${i + 1} image`}
+                          className="h-11 w-16 rounded object-cover"
+                        />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 text-bad"
+                          aria-label={`Remove chapter ${i + 1} image`}
+                          onClick={() =>
+                            setForm((fst) => ({
+                              ...fst,
+                              features: fst.features.map((x, j) =>
+                                j === i ? { ...x, image: '' } : x,
+                              ),
+                            }))
+                          }
+                        >
+                          <X className="h-4 w-4" />
+                        </Button>
+                      </>
+                    ) : null}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="min-h-9"
+                      onClick={() => pickFile(`feature-${i}`)}
+                      disabled={uploading}
+                    >
+                      {uploading && uploadTarget === `feature-${i}` ? (
+                        <InlineSpinner />
+                      ) : (
+                        <Upload className="h-4 w-4" />
+                      )}{' '}
+                      Upload image
+                    </Button>
+                    <Input
+                      value={f.image}
+                      onChange={(e) =>
+                        setForm((fst) => ({
+                          ...fst,
+                          features: fst.features.map((x, j) =>
+                            j === i ? { ...x, image: e.target.value } : x,
+                          ),
+                        }))
+                      }
+                      placeholder="…or paste an image URL"
+                      className="flex-1"
+                      aria-label={`Chapter ${i + 1} image URL`}
+                    />
+                  </div>
+                </div>
+              ))}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="min-h-9"
+                onClick={() =>
+                  setForm((f) => ({
+                    ...f,
+                    features: [...f.features, { title: '', description: '', image: '' }],
+                  }))
+                }
+              >
+                <Plus /> Add chapter
+              </Button>
+            </EditorSection>
+
+            {/* Lifestyle photography */}
+            <EditorSection title="Lifestyle photography">
+              <GalleryEditor
+                items={form.lifestyleImages}
+                onChange={(lifestyleImages) => setForm((f) => ({ ...f, lifestyleImages }))}
+                onPickFile={() => pickFile('lifestyleImages')}
+                uploading={uploading}
+                emptyHint="Atmospheric riding shots for the “Made for the long way home” mosaic."
+              />
             </EditorSection>
 
             {/* Colors */}

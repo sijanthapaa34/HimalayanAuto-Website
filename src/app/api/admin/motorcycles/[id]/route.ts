@@ -19,6 +19,18 @@ const colorSchema = z.object({
   image: z.string().optional(),
 });
 
+const featureSchema = z.object({
+  title: z.string().trim().min(1),
+  description: z.string(),
+  image: z.string().optional(),
+});
+
+const heroCalloutSchema = z.object({
+  label: z.string().trim().min(1),
+  x: z.number().min(0).max(100),
+  y: z.number().min(0).max(100),
+});
+
 // Same fields as create, all optional. seo/internalNotes accept null to clear.
 const motorcycleUpdateSchema = z
   .object({
@@ -31,6 +43,12 @@ const motorcycleUpdateSchema = z
     colors: z.array(colorSchema),
     keySpecs: z.record(z.string(), z.string()),
     fullSpecs: z.record(z.string(), z.record(z.string(), z.string())),
+    tagline: z.string().max(200),
+    engineImage: z.string().max(500),
+    designImages: z.array(z.string()),
+    lifestyleImages: z.array(z.string()),
+    features: z.array(featureSchema),
+    heroCallouts: z.array(heroCalloutSchema),
     unitsInStock: z.number().int().min(0),
     stockStatus: z.enum(STOCK_STATUSES),
     featured: z.boolean(),
@@ -53,6 +71,12 @@ interface MotorcycleUpdates {
   colors?: string;
   keySpecs?: string;
   fullSpecs?: string;
+  tagline?: string;
+  engineImage?: string;
+  designImages?: string;
+  lifestyleImages?: string;
+  features?: string;
+  heroCallouts?: string;
   unitsInStock?: number;
   stockStatus?: string;
   featured?: boolean;
@@ -138,6 +162,24 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     if (d.fullSpecs !== undefined && JSON.stringify(d.fullSpecs) !== row.fullSpecs) {
       updates.fullSpecs = JSON.stringify(d.fullSpecs);
       changed.push('fullSpecs');
+    }
+    track('tagline', d.tagline, row.tagline);
+    track('engineImage', d.engineImage, row.engineImage);
+    if (d.designImages !== undefined && JSON.stringify(d.designImages) !== row.designImages) {
+      updates.designImages = JSON.stringify(d.designImages);
+      changed.push('designImages');
+    }
+    if (d.lifestyleImages !== undefined && JSON.stringify(d.lifestyleImages) !== row.lifestyleImages) {
+      updates.lifestyleImages = JSON.stringify(d.lifestyleImages);
+      changed.push('lifestyleImages');
+    }
+    if (d.features !== undefined && JSON.stringify(d.features) !== row.features) {
+      updates.features = JSON.stringify(d.features);
+      changed.push('features');
+    }
+    if (d.heroCallouts !== undefined && JSON.stringify(d.heroCallouts) !== row.heroCallouts) {
+      updates.heroCallouts = JSON.stringify(d.heroCallouts);
+      changed.push('heroCallouts');
     }
     track('unitsInStock', d.unitsInStock, row.unitsInStock);
     track('stockStatus', d.stockStatus, row.stockStatus);

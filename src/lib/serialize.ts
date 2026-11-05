@@ -9,7 +9,9 @@ import type {
   AdminMotorcycle,
   AdminProduct,
   AdminStaffInfo,
+  HeroCallout,
   InquiryHistoryEntry,
+  MotoFeature,
   PublicMotorcycle,
   PublicProduct,
   StockMovementView,
@@ -50,6 +52,29 @@ export function parseColors(raw: string): ColorOption[] {
   return parseJsonArray<ColorOption>(raw, []).filter(
     (v): v is ColorOption =>
       v !== null && typeof v === 'object' && typeof v.name === 'string' && typeof v.hex === 'string',
+  );
+}
+
+export function parseFeatures(raw: string): MotoFeature[] {
+  return parseJsonArray<MotoFeature>(raw, []).filter(
+    (v): v is MotoFeature =>
+      v !== null &&
+      typeof v === 'object' &&
+      typeof v.title === 'string' &&
+      typeof v.description === 'string',
+  );
+}
+
+export function parseHeroCallouts(raw: string): HeroCallout[] {
+  return parseJsonArray<HeroCallout>(raw, []).filter(
+    (v): v is HeroCallout =>
+      v !== null &&
+      typeof v === 'object' &&
+      typeof v.label === 'string' &&
+      typeof v.x === 'number' &&
+      Number.isFinite(v.x) &&
+      typeof v.y === 'number' &&
+      Number.isFinite(v.y),
   );
 }
 
@@ -106,6 +131,12 @@ export function toPublicMotorcycle(row: Motorcycle): PublicMotorcycle {
     colors: parseColors(row.colors),
     keySpecs: parseKeySpecs(row.keySpecs),
     fullSpecs: parseFullSpecs(row.fullSpecs),
+    tagline: row.tagline,
+    engineImage: row.engineImage,
+    designImages: parseImages(row.designImages),
+    lifestyleImages: parseImages(row.lifestyleImages),
+    features: parseFeatures(row.features),
+    heroCallouts: parseHeroCallouts(row.heroCallouts),
     availability: availability.key,
     availabilityLabel: availability.label,
     featured: row.featured,
@@ -131,6 +162,12 @@ export function toAdminMotorcycle(row: Motorcycle): AdminMotorcycle {
     colors: parseColors(row.colors),
     keySpecs: parseKeySpecs(row.keySpecs),
     fullSpecs: parseFullSpecs(row.fullSpecs),
+    tagline: row.tagline,
+    engineImage: row.engineImage,
+    designImages: parseImages(row.designImages),
+    lifestyleImages: parseImages(row.lifestyleImages),
+    features: parseFeatures(row.features),
+    heroCallouts: parseHeroCallouts(row.heroCallouts),
     featured: row.featured,
     manualUrl: row.manualUrl,
     seoTitle: row.seoTitle ?? undefined,

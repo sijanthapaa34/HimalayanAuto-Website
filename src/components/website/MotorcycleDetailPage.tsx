@@ -3,10 +3,13 @@
 // Motorcycle detail page — CFMOTO global-site style presentation:
 // a full-viewport hero photo that stays pinned while the content below
 // slides up and slowly covers it (no gradient — the photo stays clear),
-// then the title block, spec bar and price strip on ink, a light
-// overview section (watermark digits, studio shot, colour swatches,
-// pill CTAs) and a topographic "technical data" band with the accordion
-// spec sheet. Closes with the dark related-models rail and inquiry form.
+// with dashboard-managed feature callout pins floating on the photo.
+// The page then reads as numbered story chapters — overview + tagline,
+// design & styling gallery, engine & performance, SMART-style feature
+// chapters, lifestyle photography, colours and the topographic technical
+// data band — tracked by a numbered progress rail on the left edge
+// (like cfmoto.com). Chapters hide themselves when staff haven't filled
+// them: every piece of content comes from the dashboard database.
 
 import { useEffect, useState } from 'react';
 import {
@@ -39,6 +42,41 @@ const KEY_SPEC_LABELS: { key: string; label: string }[] = [
   { key: 'seatHeight', label: 'Seat height' },
 ];
 
+/** Stats repeated as the big numbers of the "Engine & performance" chapter. */
+const ENGINE_STATS: { key: string; label: string }[] = [
+  { key: 'power', label: 'Max power' },
+  { key: 'torque', label: 'Max torque' },
+  { key: 'weight', label: 'Kerb weight' },
+  { key: 'fuelCapacity', label: 'Fuel capacity' },
+];
+
+/** Progress-rail labels, keyed by chapter id. */
+const CHAPTER_LABELS: Record<string, string> = {
+  hero: 'The machine',
+  overview: 'Overview',
+  design: 'Design & styling',
+  engine: 'Engine & performance',
+  features: 'Features & technology',
+  lifestyle: 'Lifestyle',
+  colors: 'Colours',
+  specs: 'Technical data',
+};
+
+/** Which chapters actually render for a motorcycle (rail order = page order). */
+function chapterIdsFor(m: PublicMotorcycle): string[] {
+  const ids: string[] = ['hero', 'overview'];
+  const designShots = m.designImages.length > 0 ? m.designImages : m.images.slice(1);
+  if (designShots.length > 0) ids.push('design');
+  if (Boolean(m.engineImage) || Boolean(m.keySpecs.power) || Boolean(m.keySpecs.torque)) {
+    ids.push('engine');
+  }
+  if (m.features.length > 0) ids.push('features');
+  if (m.lifestyleImages.length > 0) ids.push('lifestyle');
+  if (m.colors.length > 0) ids.push('colors');
+  if (Object.keys(m.fullSpecs).length > 0) ids.push('specs');
+  return ids;
+}
+
 /** Availability badge with bright-on-dark tones (local to this page). */
 function DarkAvailabilityBadge({ availability, label }: { availability: AvailabilityKey; label: string }) {
   const tone: Record<AvailabilityKey, string> = {
@@ -68,6 +106,7 @@ export function MotorcycleDetailPage({ slug, content }: { slug: string; content:
   const [error, setError] = useState<string | null>(null);
   const [retry, setRetry] = useState(0);
   const [colorIdx, setColorIdx] = useState(0);
+  const [activeChapter, setActiveChapter] = useState('hero');
 
   useEffect(() => {
     let alive = true;
@@ -75,6 +114,7 @@ export function MotorcycleDetailPage({ slug, content }: { slug: string; content:
     setError(null);
     setDetail(null);
     setColorIdx(0);
+    setActiveChapter('hero');
     window.scrollTo({ top: 0 });
     (async () => {
       try {
@@ -94,6 +134,33 @@ export function MotorcycleDetailPage({ slug, content }: { slug: string; content:
       alive = false;
     };
   }, [slug, retry]);
+
+  // Progress-rail scroll-spy: the active chapter is the last one whose top
+  // has risen above the spy line (~42% of the viewport height).
+  useEffect(() => {
+    if (loading || !detail) return;
+    const ids = chapterIdsFor(detail.motorcycle);
+    let frame = 0;
+    const check = () => {
+      frame = 0;
+      const line = window.innerHeight * 0.42;
+      let current = ids[0] ?? 'hero';
+      for (const id of ids) {
+        const el = document.getElementById(`mc-${id}`);
+        if (el && el.getBoundingClientRect().top <= line) current = id;
+      }
+      setActiveChapter((prev) => (prev === current ? prev : current));
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(check);
+    };
+    check();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [detail, loading]);
 
   if (loading) return <DetailSkeleton />;
 
@@ -142,11 +209,63 @@ export function MotorcycleDetailPage({ slug, content }: { slug: string; content:
   );
   const paragraphs = mc.description.split('\n\n').filter((p) => p.trim());
   const overviewParagraphs = paragraphs.slice(0, 2);
+  const engineParagraphs = paragraphs.slice(2);
   const watermark = mc.name.replace(/[^0-9]/g, '') || mc.name;
   const manualHref = mc.manualUrl?.trim() ?? '';
+  const designShots = mc.designImages.length > 0 ? mc.designImages : mc.images.slice(1);
+  const engineStats = ENGINE_STATS.filter((s) => mc.keySpecs[s.key]);
+  const chapterIds = chapterIdsFor(mc);
 
   return (
     <article className="bg-ink text-white">
+      {/* ── Progress rail — numbered chapters on the left edge (cfmoto.com) ── */}
+      <div className="fixed top-1/2 left-5 z-30 hidden -translate-y-1/2 flex-col items-center gap-3 lg:flex">
+        <span className="font-mono text-[10px] font-bold tracking-[0.5em] text-white/60 [writing-mode:vertical-rl]">
+          {mc.brand.toUpperCase()}
+        </span>
+        <nav
+          aria-label="Page chapters"
+          className="relative flex flex-col items-center rounded-full border border-white/15 bg-ink/70 px-1.5 py-3 shadow-[0_8px_30px_rgba(0,0,0,0.35)] backdrop-blur-sm"
+        >
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-y-4 left-1/2 w-px -translate-x-1/2 bg-white/20"
+          />
+          {chapterIds.map((id, i) => {
+            const active = activeChapter === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() =>
+                  document.getElementById(`mc-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                }
+                aria-label={`Go to ${CHAPTER_LABELS[id] ?? id}`}
+                aria-current={active ? 'true' : undefined}
+                className="group relative z-10 flex h-8 w-8 items-center justify-center"
+              >
+                <span
+                  className={cn(
+                    'flex h-6 w-6 items-center justify-center rounded-full border font-mono text-[10px] font-bold transition-all duration-300',
+                    active
+                      ? 'scale-110 border-accent-brand bg-accent-brand text-white'
+                      : 'border-white/30 bg-ink/80 text-white/60 group-hover:border-white/70 group-hover:text-white',
+                  )}
+                >
+                  {i + 1}
+                </span>
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute left-full ml-3 rounded border border-white/15 bg-ink/90 px-2 py-1 font-mono text-[10px] tracking-[0.2em] whitespace-nowrap text-white uppercase opacity-0 shadow-lg backdrop-blur-sm transition-all duration-300 group-hover:translate-x-1 group-hover:opacity-100"
+                >
+                  {CHAPTER_LABELS[id] ?? id}
+                </span>
+              </button>
+            );
+          })}
+        </nav>
+      </div>
+
       {detail.preview ? (
         <p
           role="note"
@@ -156,10 +275,10 @@ export function MotorcycleDetailPage({ slug, content }: { slug: string; content:
         </p>
       ) : null}
 
-      {/* ── Hero — pinned photo: stays stationary on scroll while the
-          content below slides up and slowly covers it. No gradient —
-          the photo stays clear. ───────────────────────────────────────── */}
-      <header className="sticky top-0 z-0 h-svh w-full overflow-hidden">
+      {/* ── Chapter 1 · Hero — pinned photo with callout pins: stays
+          stationary on scroll while the content below slides up and slowly
+          covers it. No gradient — the photo stays clear. ─────────────────── */}
+      <header id="mc-hero" className="sticky top-0 z-0 h-svh w-full scroll-mt-0 overflow-hidden">
         {heroImage ? (
           <SafeImage
             src={heroImage}
@@ -170,6 +289,32 @@ export function MotorcycleDetailPage({ slug, content }: { slug: string; content:
         ) : (
           <div className="h-full w-full bg-steel" />
         )}
+
+        {/* Feature callout pins — dashboard-managed (label + x/y position) */}
+        {mc.heroCallouts.length > 0 ? (
+          <ul aria-label="Highlighted features" className="pointer-events-none absolute inset-0 z-10 hidden lg:block">
+            {mc.heroCallouts.map((c, i) => (
+              <li
+                key={`${c.label}-${i}`}
+                className="absolute -translate-x-1/2 -translate-y-1/2"
+                style={{ left: `${c.x}%`, top: `${c.y}%` }}
+              >
+                <div className="callout-pin flex flex-col items-center gap-2" style={{ animationDelay: `${500 + i * 250}ms` }}>
+                  <span className="relative flex h-2.5 w-2.5">
+                    <span aria-hidden className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white/50" />
+                    <span
+                      aria-hidden
+                      className="relative inline-flex h-2.5 w-2.5 rounded-full bg-white shadow-[0_0_0_3px_rgba(255,255,255,0.28)]"
+                    />
+                  </span>
+                  <span className="font-mono text-[11px] font-semibold tracking-[0.16em] whitespace-nowrap text-white uppercase drop-shadow-[0_1px_8px_rgba(0,0,0,0.85)]">
+                    {c.label}
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : null}
 
         {/* Scroll cue — floats on the clear photo and invites the reveal */}
         <div
@@ -191,7 +336,7 @@ export function MotorcycleDetailPage({ slug, content }: { slug: string; content:
         {/* Title block */}
         <section aria-label={`${name} title`} className="border-t border-white/10 bg-ink">
           <Reveal className="mx-auto w-full max-w-7xl px-4 pt-14 pb-10 md:px-6 md:pt-20 md:pb-12">
-            <p className="flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.3em] text-white/80 md:text-xs">
+            <p className="flex items-center gap-3 font-mono text-[11px] tracking-[0.3em] text-white/80 uppercase md:text-xs">
               <span className="h-px w-8 bg-accent-brand" aria-hidden />
               {CATEGORY_LABELS[mc.category] ?? mc.category}
             </p>
@@ -203,6 +348,11 @@ export function MotorcycleDetailPage({ slug, content }: { slug: string; content:
                 MY{mc.year}
               </span>
             </div>
+            {mc.tagline ? (
+              <p className="mt-5 max-w-2xl border-l-2 border-accent-brand pl-4 font-mono text-[13px] leading-relaxed tracking-[0.18em] text-white/75 uppercase md:text-sm">
+                {mc.tagline}
+              </p>
+            ) : null}
           </Reveal>
         </section>
 
@@ -275,8 +425,8 @@ export function MotorcycleDetailPage({ slug, content }: { slug: string; content:
         </Reveal>
       </div>
 
-      {/* ── Overview — light editorial section with watermark + swatches ─ */}
-      <section className="relative overflow-hidden bg-white text-ink" aria-label={`About the ${name}`}>
+      {/* ── Chapter 2 · Overview — light editorial section with watermark ─ */}
+      <section id="mc-overview" className="relative scroll-mt-20 overflow-hidden bg-white text-ink" aria-label={`About the ${name}`}>
         {/* Vertical brand edge (decorative) */}
         <div
           aria-hidden
@@ -295,7 +445,7 @@ export function MotorcycleDetailPage({ slug, content }: { slug: string; content:
             {/* Copy */}
             <Reveal>
               <p className="font-mono text-xs tracking-[0.35em] text-ink/45 uppercase">
-                {mc.brand} · {mc.year} · {CATEGORY_LABELS[mc.category] ?? mc.category}
+                Overview · {mc.brand} · {mc.year}
               </p>
               <h2 className="mt-3 font-mono text-5xl font-bold tracking-tight uppercase md:text-6xl">
                 {mc.name}
@@ -363,75 +513,258 @@ export function MotorcycleDetailPage({ slug, content }: { slug: string; content:
                   className="aspect-[4/3] w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
                   loading="eager"
                 />
+                <span
+                  aria-hidden
+                  className="absolute bottom-0 left-0 h-[2px] w-0 bg-accent-brand transition-[width] duration-500 ease-out group-hover:w-full"
+                />
               </figure>
-
-              {/* Colours */}
-              {mc.colors.length > 0 ? (
-                <div className="relative z-10 mt-6 flex flex-wrap items-center justify-between gap-4">
-                  <p className="font-mono text-sm font-semibold tracking-[0.2em] uppercase">
-                    {activeColor ? activeColor.name : 'Colour'}
-                  </p>
-                  <div className="flex items-center gap-3">
-                    {mc.colors.map((c, i) => (
-                      <button
-                        key={`${c.name}-${i}`}
-                        type="button"
-                        onClick={() => setColorIdx(i)}
-                        aria-label={`Colour ${c.name}`}
-                        aria-pressed={i === colorIdx}
-                        style={{ backgroundColor: c.hex }}
-                        className={cn(
-                          'h-9 w-9 rounded-full border border-ink/25 transition duration-300 outline-none hover:scale-110 focus-visible:scale-110 focus-visible:ring-2 focus-visible:ring-accent-brand focus-visible:ring-offset-2 focus-visible:ring-offset-white',
-                          i === colorIdx && 'ring-2 ring-accent-brand ring-offset-2 ring-offset-white',
-                        )}
-                      />
-                    ))}
-                  </div>
-                </div>
-              ) : null}
             </Reveal>
           </div>
         </div>
       </section>
 
-      {/* ── Photo gallery — photos entered/uploaded by staff via the
-          dashboard, displayed serially in the order they were added ──── */}
-      {mc.images.length > 1 ? (
-        <section aria-label="Photo gallery" className="border-t border-white/10 bg-ink">
+      {/* ── Chapter 3 · Design & styling — studio frames in staff order ── */}
+      {designShots.length > 0 ? (
+        <section id="mc-design" aria-label="Design and styling" className="scroll-mt-20 border-t border-white/10 bg-ink">
           <div className="mx-auto w-full max-w-7xl px-4 py-14 md:px-6 md:py-20">
             <Reveal className="flex flex-wrap items-end justify-between gap-4">
-              <div>
-                <p className="font-mono text-xs tracking-[0.35em] text-white/45 uppercase">
-                  Photo gallery
+              <div className="max-w-xl">
+                <p className="flex items-center gap-3 font-mono text-xs tracking-[0.35em] text-white/45 uppercase">
+                  <span className="h-px w-8 bg-accent-brand" aria-hidden />
+                  Design &amp; styling
                 </p>
-                <h2 className="mt-3 font-serif text-2xl font-bold md:text-3xl">
-                  Every angle, covered
+                <h2 className="mt-3 font-mono text-3xl font-bold tracking-tight uppercase md:text-5xl">
+                  Sculpted by the wind
                 </h2>
               </div>
               <p className="font-mono text-xs tracking-[0.25em] text-white/40 uppercase">
-                {String(mc.images.length).padStart(2, '0')} photos · shown in order
+                {String(designShots.length).padStart(2, '0')} studio frames · in order
               </p>
             </Reveal>
+          </div>
 
-            <div className="mt-8 grid gap-6 sm:grid-cols-2">
-              {mc.images.map((url, i) => (
+          {/* Full-bleed lead frame */}
+          <Reveal>
+            <figure className="group relative w-full overflow-hidden">
+              <SafeImage
+                src={designShots[0]}
+                alt={`${name} — design study 1`}
+                className="aspect-[16/9] w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03] md:aspect-[21/9]"
+              />
+              <figcaption className="absolute top-4 left-4 flex h-8 min-w-8 items-center justify-center bg-ink/75 px-2 font-mono text-xs font-bold tracking-[0.2em] text-white/90 backdrop-blur-sm transition-colors duration-300 group-hover:bg-accent-brand group-hover:text-white">
+                01
+              </figcaption>
+              <span
+                aria-hidden
+                className="absolute bottom-0 left-0 h-[2px] w-0 bg-accent-brand transition-[width] duration-500 ease-out group-hover:w-full"
+              />
+            </figure>
+          </Reveal>
+
+          {designShots.length > 1 ? (
+            <div className="mx-auto mt-6 grid w-full max-w-7xl gap-6 px-4 pb-14 sm:grid-cols-2 md:px-6 md:pb-20">
+              {designShots.slice(1).map((url, i) => (
                 <Reveal
                   key={`${url}-${i}`}
                   delay={(i % 2) * 90}
-                  className={cn(i === 0 && 'sm:col-span-2')}
                 >
                   <figure className="group relative overflow-hidden rounded-lg border border-white/10 bg-white/[0.03] transition-colors duration-300 hover:border-accent-brand/60">
                     <SafeImage
                       src={url}
-                      alt={`${name} — photo ${i + 1}`}
+                      alt={`${name} — design study ${i + 2}`}
+                      className="aspect-[16/10] w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
+                    />
+                    <figcaption className="absolute top-4 left-4 flex h-8 min-w-8 items-center justify-center bg-ink/75 px-2 font-mono text-xs font-bold tracking-[0.2em] text-white/90 backdrop-blur-sm transition-colors duration-300 group-hover:bg-accent-brand group-hover:text-white">
+                      {String(i + 2).padStart(2, '0')}
+                    </figcaption>
+                    <span
+                      aria-hidden
+                      className="absolute bottom-0 left-0 h-[2px] w-0 bg-accent-brand transition-[width] duration-500 ease-out group-hover:w-full"
+                    />
+                  </figure>
+                </Reveal>
+              ))}
+            </div>
+          ) : (
+            <div className="pb-14 md:pb-20" />
+          )}
+        </section>
+      ) : null}
+
+      {/* ── Chapter 4 · Engine & performance — big numbers + engine visual ── */}
+      {mc.engineImage || engineStats.length > 0 || engineParagraphs.length > 0 ? (
+        <section id="mc-engine" aria-label="Engine and performance" className="scroll-mt-20 border-t border-white/10 bg-ink">
+          <div className="mx-auto w-full max-w-7xl px-4 py-16 md:px-6 md:py-24">
+            <div
+              className={cn(
+                'grid items-center gap-10 lg:gap-16',
+                mc.engineImage ? 'lg:grid-cols-2' : '',
+              )}
+            >
+              <Reveal>
+                <p className="flex items-center gap-3 font-mono text-xs tracking-[0.35em] text-white/45 uppercase">
+                  <span className="h-px w-8 bg-accent-brand" aria-hidden />
+                  Engine &amp; performance
+                </p>
+                <h2 className="mt-3 font-mono text-3xl font-bold tracking-tight uppercase md:text-5xl">
+                  Sharp, agile power
+                </h2>
+                {mc.keySpecs.engine ? (
+                  <p className="mt-5 font-mono text-sm font-semibold tracking-wide text-accent-brand">
+                    {mc.keySpecs.engine}
+                  </p>
+                ) : null}
+                {engineParagraphs.length > 0 ? (
+                  <div className="mt-5 max-w-xl space-y-4">
+                    {engineParagraphs.map((p, i) => (
+                      <p key={i} className="text-[15px] leading-relaxed text-white/70">
+                        {p}
+                      </p>
+                    ))}
+                  </div>
+                ) : null}
+              </Reveal>
+              {mc.engineImage ? (
+                <Reveal delay={120}>
+                  <figure className="group relative overflow-hidden rounded-xl border border-white/10 bg-white/[0.03]">
+                    <SafeImage
+                      src={mc.engineImage}
+                      alt={`${name} — engine`}
+                      className="aspect-[4/3] w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
+                    />
+                    <span
+                      aria-hidden
+                      className="absolute bottom-0 left-0 h-[2px] w-0 bg-accent-brand transition-[width] duration-500 ease-out group-hover:w-full"
+                    />
+                  </figure>
+                </Reveal>
+              ) : null}
+            </div>
+
+            {engineStats.length > 0 ? (
+              <Reveal delay={100} className="mt-12">
+                <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-white/10 bg-white/10 lg:grid-cols-4">
+                  {engineStats.map((s) => (
+                    <div
+                      key={s.key}
+                      className="group relative overflow-hidden bg-ink px-5 py-7 text-center transition-colors duration-300 hover:bg-white/[0.06]"
+                    >
+                      <p className="font-mono text-xl leading-tight font-bold break-words text-white transition-colors duration-300 group-hover:text-accent-brand md:text-2xl">
+                        {mc.keySpecs[s.key]}
+                      </p>
+                      <p className="mt-2 font-mono text-[10px] tracking-[0.25em] text-white/45 uppercase">
+                        {s.label}
+                      </p>
+                      <span
+                        aria-hidden
+                        className="absolute bottom-0 left-0 h-[2px] w-0 bg-accent-brand transition-[width] duration-500 ease-out group-hover:w-full"
+                      />
+                    </div>
+                  ))}
+                </div>
+              </Reveal>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
+
+      {/* ── Chapter 5 · Features & technology — SMART-style chapters ────── */}
+      {mc.features.length > 0 ? (
+        <section id="mc-features" aria-label="Features and technology" className="scroll-mt-20 border-t border-white/10 bg-ink">
+          <div className="border-b border-white/10">
+            <div className="mx-auto w-full max-w-7xl px-4 py-14 md:px-6 md:py-20">
+              <Reveal className="max-w-xl">
+                <p className="flex items-center gap-3 font-mono text-xs tracking-[0.35em] text-white/45 uppercase">
+                  <span className="h-px w-8 bg-accent-brand" aria-hidden />
+                  Features &amp; technology
+                </p>
+                <h2 className="mt-3 font-mono text-3xl font-bold tracking-tight uppercase md:text-5xl">
+                  Engineered around the rider
+                </h2>
+                <p className="mt-4 text-sm leading-relaxed text-white/55">
+                  The technology chapters of the {name} — in the order our workshop presents them.
+                </p>
+              </Reveal>
+            </div>
+          </div>
+
+          {mc.features.map((f, i) => (
+            <div
+              key={`${f.title}-${i}`}
+              className={cn('border-b border-white/10 last:border-b-0', i % 2 === 1 && 'bg-white/[0.02]')}
+            >
+              <div className="mx-auto grid w-full max-w-7xl items-center gap-8 px-4 py-12 md:px-6 md:py-16 lg:grid-cols-2 lg:gap-14">
+                <Reveal className={cn(i % 2 === 1 && 'lg:order-2')}>
+                  <p className="font-mono text-[11px] tracking-[0.3em] text-white/40 uppercase">
+                    Chapter {String(i + 1).padStart(2, '0')}
+                  </p>
+                  <h3 className="mt-4 font-mono text-3xl leading-[0.95] font-bold tracking-tight uppercase md:text-4xl xl:text-5xl">
+                    {f.title}
+                  </h3>
+                  <span aria-hidden className="mt-5 block h-[3px] w-14 bg-accent-brand" />
+                  <p className="mt-5 max-w-md text-[15px] leading-relaxed text-white/70">
+                    {f.description}
+                  </p>
+                </Reveal>
+                {f.image ? (
+                  <Reveal delay={120} className={cn(i % 2 === 1 && 'lg:order-1')}>
+                    <figure className="group relative overflow-hidden rounded-xl border border-white/10 bg-white/[0.03]">
+                      <SafeImage
+                        src={f.image}
+                        alt={`${name} — ${f.title}`}
+                        className="aspect-[16/10] w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
+                      />
+                      <figcaption className="absolute top-4 left-4 flex h-8 min-w-8 items-center justify-center bg-ink/75 px-2 font-mono text-xs font-bold tracking-[0.2em] text-white/90 backdrop-blur-sm transition-colors duration-300 group-hover:bg-accent-brand group-hover:text-white">
+                        {String(i + 1).padStart(2, '0')}
+                      </figcaption>
+                      <span
+                        aria-hidden
+                        className="absolute bottom-0 left-0 h-[2px] w-0 bg-accent-brand transition-[width] duration-500 ease-out group-hover:w-full"
+                      />
+                    </figure>
+                  </Reveal>
+                ) : null}
+              </div>
+            </div>
+          ))}
+        </section>
+      ) : null}
+
+      {/* ── Chapter 6 · Lifestyle — atmospheric shots from the road ─────── */}
+      {mc.lifestyleImages.length > 0 ? (
+        <section id="mc-lifestyle" aria-label="Lifestyle photography" className="scroll-mt-20 border-t border-white/10 bg-ink">
+          <div className="mx-auto w-full max-w-7xl px-4 py-14 md:px-6 md:py-20">
+            <Reveal className="flex flex-wrap items-end justify-between gap-4">
+              <div className="max-w-xl">
+                <p className="flex items-center gap-3 font-mono text-xs tracking-[0.35em] text-white/45 uppercase">
+                  <span className="h-px w-8 bg-accent-brand" aria-hidden />
+                  Lifestyle
+                </p>
+                <h2 className="mt-3 font-mono text-3xl font-bold tracking-tight uppercase md:text-5xl">
+                  Made for the long way home
+                </h2>
+              </div>
+              <p className="font-mono text-xs tracking-[0.25em] text-white/40 uppercase">
+                {name} · Pokhara &amp; beyond
+              </p>
+            </Reveal>
+
+            <div className="mt-8 grid gap-4 md:grid-cols-3 md:gap-6">
+              {mc.lifestyleImages.map((url, i) => (
+                <Reveal
+                  key={`${url}-${i}`}
+                  delay={(i % 3) * 90}
+                  className={cn(i === 0 && 'md:col-span-2 md:row-span-2')}
+                >
+                  <figure className="group relative h-full overflow-hidden rounded-lg border border-white/10 bg-white/[0.03] transition-colors duration-300 hover:border-accent-brand/60">
+                    <SafeImage
+                      src={url}
+                      alt={`${name} — lifestyle ${i + 1}`}
                       className={cn(
                         'w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]',
-                        i === 0 ? 'aspect-[16/9]' : 'aspect-[16/10]',
+                        i === 0 ? 'aspect-[16/9] md:aspect-auto md:h-full' : 'aspect-[4/3]',
                       )}
                     />
-                    <figcaption className="absolute left-4 top-4 flex h-8 min-w-8 items-center justify-center bg-ink/75 px-2 font-mono text-xs font-bold tracking-[0.2em] text-white/90 backdrop-blur-sm transition-colors duration-300 group-hover:bg-accent-brand group-hover:text-white">
-                      {String(i + 1).padStart(2, '0')}
-                    </figcaption>
                     <span
                       aria-hidden
                       className="absolute bottom-0 left-0 h-[2px] w-0 bg-accent-brand transition-[width] duration-500 ease-out group-hover:w-full"
@@ -444,9 +777,75 @@ export function MotorcycleDetailPage({ slug, content }: { slug: string; content:
         </section>
       ) : null}
 
-      {/* ── Technical data — topographic band + accordion + highlights ── */}
+      {/* ── Chapter 7 · Colours — swatch selector with live preview ─────── */}
+      {mc.colors.length > 0 ? (
+        <section id="mc-colors" aria-label="Available colours" className="scroll-mt-20 bg-white text-ink">
+          <div className="mx-auto w-full max-w-7xl px-4 py-16 md:px-6 md:py-24">
+            <Reveal className="mx-auto max-w-2xl text-center">
+              <p className="font-mono text-xs tracking-[0.35em] text-ink/45 uppercase">Colours</p>
+              <h2 className="mt-3 font-mono text-3xl font-bold tracking-tight uppercase md:text-5xl">
+                Choose your shade
+              </h2>
+              <p className="mt-4 text-sm leading-relaxed text-ink/60">
+                Colourways offered on the {mc.year} {name}. Swatches are indicative — see the real
+                thing under our showroom lights.
+              </p>
+            </Reveal>
+
+            <Reveal delay={100} className="mx-auto mt-10 max-w-4xl">
+              <figure className="group relative overflow-hidden rounded-xl border border-line bg-cloud shadow-[0_30px_70px_-38px_rgba(26,27,28,0.55)]">
+                <SafeImage
+                  src={activeColor?.image || heroImage}
+                  alt={`${name} in ${activeColor?.name ?? 'selected colour'}`}
+                  className="aspect-[16/9] w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.02]"
+                />
+                <span
+                  aria-hidden
+                  className="absolute bottom-0 left-0 h-[2px] w-0 bg-accent-brand transition-[width] duration-500 ease-out group-hover:w-full"
+                />
+              </figure>
+              {activeColor ? (
+                <p className="mt-5 text-center font-mono text-sm font-semibold tracking-[0.25em] text-ink uppercase">
+                  {activeColor.name}
+                </p>
+              ) : null}
+            </Reveal>
+
+            <Reveal delay={150} className="mt-8 flex flex-wrap items-start justify-center gap-x-6 gap-y-4">
+              {mc.colors.map((c, i) => (
+                <button
+                  key={`${c.name}-${i}`}
+                  type="button"
+                  onClick={() => setColorIdx(i)}
+                  aria-label={`Colour ${c.name}`}
+                  aria-pressed={i === colorIdx}
+                  className="group flex flex-col items-center gap-2"
+                >
+                  <span
+                    style={{ backgroundColor: c.hex }}
+                    className={cn(
+                      'h-11 w-11 rounded-full border border-ink/25 transition duration-300 outline-none group-hover:scale-110 focus-visible:scale-110 focus-visible:ring-2 focus-visible:ring-accent-brand focus-visible:ring-offset-2 focus-visible:ring-offset-white',
+                      i === colorIdx && 'ring-2 ring-accent-brand ring-offset-2 ring-offset-white',
+                    )}
+                  />
+                  <span
+                    className={cn(
+                      'font-mono text-[11px] tracking-[0.18em] uppercase transition-colors duration-300',
+                      i === colorIdx ? 'text-ink' : 'text-ink/50 group-hover:text-ink',
+                    )}
+                  >
+                    {c.name}
+                  </span>
+                </button>
+              ))}
+            </Reveal>
+          </div>
+        </section>
+      ) : null}
+
+      {/* ── Chapter 8 · Technical data — topographic band + accordion ──── */}
       {Object.keys(mc.fullSpecs).length > 0 ? (
-        <section className="topo-band text-ink" aria-label="Full specifications">
+        <section id="mc-specs" className="topo-band scroll-mt-20 text-ink" aria-label="Full specifications">
           <div className="mx-auto w-full max-w-7xl px-4 py-16 md:px-6 md:py-24">
             <Reveal className="mx-auto max-w-3xl text-center">
               <p className="font-mono text-xs tracking-[0.35em] text-ink/50 uppercase">
