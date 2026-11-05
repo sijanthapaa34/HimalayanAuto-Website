@@ -1,17 +1,17 @@
 'use client';
 
 // Motorcycle detail page — CFMOTO global-site style presentation:
-// full-bleed hero with a giant model name and an overlaid spec bar,
-// a light overview section (watermark digits, studio shot, colour
-// swatches, pill CTAs) and a topographic "technical data" band with
-// the accordion spec sheet plus a highlight strip. Closes with the
-// dark related-models rail and inquiry form.
+// a full-viewport hero photo that stays pinned while the content below
+// slides up and slowly covers it (no gradient — the photo stays clear),
+// then the title block, spec bar and price strip on ink, a light
+// overview section (watermark digits, studio shot, colour swatches,
+// pill CTAs) and a topographic "technical data" band with the accordion
+// spec sheet. Closes with the dark related-models rail and inquiry form.
 
 import { useEffect, useState } from 'react';
 import {
   ArrowRight,
   BookOpen,
-  ChevronRight,
   MessageCircle,
   Phone,
   TriangleAlert,
@@ -146,34 +146,6 @@ export function MotorcycleDetailPage({ slug, content }: { slug: string; content:
 
   return (
     <article className="bg-ink text-white">
-      {/* Breadcrumb */}
-      <div className="border-b border-white/10">
-        <nav
-          aria-label="Breadcrumb"
-          className="mx-auto flex w-full max-w-7xl flex-wrap items-center gap-1 px-4 py-4 text-sm text-white/55 md:px-6"
-        >
-          <button
-            type="button"
-            onClick={() => navigate({ page: 'home' })}
-            className="rounded px-1 py-0.5 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-brand"
-          >
-            Home
-          </button>
-          <ChevronRight className="h-3.5 w-3.5" aria-hidden />
-          <button
-            type="button"
-            onClick={() => navigate({ page: 'motorcycles' })}
-            className="rounded px-1 py-0.5 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-brand"
-          >
-            Models
-          </button>
-          <ChevronRight className="h-3.5 w-3.5" aria-hidden />
-          <span className="px-1 text-white" aria-current="page">
-            {name}
-          </span>
-        </nav>
-      </div>
-
       {detail.preview ? (
         <p
           role="note"
@@ -183,60 +155,64 @@ export function MotorcycleDetailPage({ slug, content }: { slug: string; content:
         </p>
       ) : null}
 
-      {/* ── Hero — full-bleed visual, giant name, overlaid spec bar ───── */}
-      <header className="relative overflow-hidden">
-        <div className="absolute inset-0" aria-hidden>
-          {heroImage ? (
-            <SafeImage
-              src={heroImage}
-              alt=""
-              className="h-full w-full object-cover object-center"
-              loading="eager"
-            />
-          ) : (
-            <div className="h-full w-full bg-steel" />
-          )}
-          <div className="absolute inset-0 bg-gradient-to-r from-ink via-ink/60 to-ink/15" />
-          <div className="absolute inset-0 bg-gradient-to-t from-ink via-transparent to-ink/40" />
-        </div>
+      {/* ── Hero — pinned photo: stays stationary on scroll while the
+          content below slides up and slowly covers it. No gradient —
+          the photo stays clear. ───────────────────────────────────────── */}
+      <header className="sticky top-0 z-0 h-svh w-full overflow-hidden">
+        {heroImage ? (
+          <SafeImage
+            src={heroImage}
+            alt={`${name} — hero`}
+            className="h-full w-full object-cover object-center"
+            loading="eager"
+          />
+        ) : (
+          <div className="h-full w-full bg-steel" />
+        )}
 
+        {/* Scroll cue — floats on the clear photo and invites the reveal */}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute bottom-24 left-1/2 hidden -translate-x-1/2 flex-col items-center gap-2 drop-shadow-[0_1px_10px_rgba(0,0,0,0.65)] lg:flex"
+        >
+          <span className="font-mono text-[10px] tracking-[0.35em] text-white uppercase">
+            Scroll
+          </span>
+          <span className="flex h-9 w-5 items-start justify-center rounded-full border border-white/60 p-1.5">
+            <span className="scroll-dot h-2 w-1 rounded-full bg-white" />
+          </span>
+        </div>
+      </header>
+
+      {/* ── Cover layer — slides up over the pinned photo. The name block
+          scrolls away with it; only the photo stays stationary. ───────── */}
+      <div className="relative z-10 bg-ink">
         {/* Title block */}
-        <div className="relative mx-auto flex w-full max-w-7xl flex-col justify-end px-4 pt-16 pb-10 md:min-h-[430px] md:px-6 md:pt-24 md:pb-14">
-          <p className="flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.3em] text-white/80 md:text-xs">
-            <span className="h-px w-8 bg-accent-brand" aria-hidden />
-            {CATEGORY_LABELS[mc.category] ?? mc.category}
-          </p>
-          <div className="mt-4 flex flex-wrap items-end gap-x-5 gap-y-3">
-            <h1 className="font-mono text-5xl leading-[0.9] font-bold tracking-tight break-words uppercase sm:text-6xl md:text-7xl xl:text-8xl">
-              {mc.name}
-            </h1>
-            <span className="mb-1.5 -skew-x-12 bg-accent-brand px-2.5 py-1 font-mono text-[11px] font-bold tracking-[0.25em] text-white md:text-xs">
-              MY{mc.year}
-            </span>
+        <section aria-label={`${name} title`} className="border-t border-white/10 bg-ink">
+          <div className="mx-auto w-full max-w-7xl px-4 pt-14 pb-10 md:px-6 md:pt-20 md:pb-12">
+            <p className="flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.3em] text-white/80 md:text-xs">
+              <span className="h-px w-8 bg-accent-brand" aria-hidden />
+              {CATEGORY_LABELS[mc.category] ?? mc.category}
+            </p>
+            <div className="mt-4 flex flex-wrap items-end gap-x-5 gap-y-3">
+              <h1 className="font-mono text-5xl leading-[0.9] font-bold tracking-tight break-words uppercase sm:text-6xl md:text-7xl xl:text-8xl">
+                {mc.name}
+              </h1>
+              <span className="mb-1.5 -skew-x-12 bg-accent-brand px-2.5 py-1 font-mono text-[11px] font-bold tracking-[0.25em] text-white md:text-xs">
+                MY{mc.year}
+              </span>
+            </div>
           </div>
-
-          {/* Scroll cue */}
-          <div
-            aria-hidden
-            className="pointer-events-none absolute bottom-10 left-1/2 hidden -translate-x-1/2 flex-col items-center gap-2 lg:flex"
-          >
-            <span className="font-mono text-[10px] tracking-[0.35em] text-white/60 uppercase">
-              Scroll
-            </span>
-            <span className="flex h-9 w-5 items-start justify-center rounded-full border border-white/35 p-1.5">
-              <span className="scroll-dot h-2 w-1 rounded-full bg-white/80" />
-            </span>
-          </div>
-        </div>
+        </section>
 
         {/* Spec bar */}
         {specEntries.length > 0 ? (
-          <div className="relative border-t border-white/10 bg-ink/75 backdrop-blur-sm">
+          <div className="border-t border-white/10 bg-ink">
             <div className="mx-auto grid w-full max-w-7xl grid-cols-2 gap-px bg-white/10 sm:grid-cols-3 lg:grid-cols-6">
               {specEntries.map((s) => (
                 <div
                   key={s.key}
-                  className="group relative overflow-hidden bg-ink/60 px-4 py-5 transition-colors duration-300 hover:bg-ink/20"
+                  className="group relative overflow-hidden bg-ink px-4 py-5 transition-colors duration-300 hover:bg-white/[0.06]"
                 >
                   <p className="font-mono text-sm leading-tight font-bold text-white transition-colors duration-300 group-hover:text-accent-brand md:text-base">
                     {mc.keySpecs[s.key]}
@@ -253,7 +229,6 @@ export function MotorcycleDetailPage({ slug, content }: { slug: string; content:
             </div>
           </div>
         ) : null}
-      </header>
 
       {/* ── Price + availability + CTAs strip ─────────────────────────── */}
       <div className="border-b border-white/10 bg-ink">
@@ -527,6 +502,7 @@ export function MotorcycleDetailPage({ slug, content }: { slug: string; content:
           </div>
         </div>
       </section>
+      </div>
     </article>
   );
 }
@@ -578,11 +554,12 @@ function DarkModelCard({ mc, onOpen }: { mc: PublicMotorcycle; onOpen: (slug: st
 function DetailSkeleton() {
   return (
     <div aria-hidden className="bg-ink text-white">
-      <div className="mx-auto w-full max-w-7xl px-4 py-4 md:px-6">
-        <Skeleton className="h-5 w-56 bg-white/10" />
+      <div className="h-svh w-full bg-white/5" />
+      <div className="mx-auto w-full max-w-7xl px-4 pt-14 md:px-6">
+        <Skeleton className="h-4 w-40 bg-white/10" />
+        <Skeleton className="mt-5 h-14 w-72 max-w-full bg-white/10 md:h-20" />
       </div>
-      <div className="h-[54vh] min-h-[420px] w-full bg-white/10" />
-      <div className="mx-auto grid w-full max-w-7xl grid-cols-2 gap-px bg-white/10 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="mx-auto mt-10 grid w-full max-w-7xl grid-cols-2 gap-px bg-white/10 sm:grid-cols-3 lg:grid-cols-6">
         {[0, 1, 2, 3, 4, 5].map((i) => (
           <Skeleton key={i} className="h-24 rounded-none bg-white/10" />
         ))}
