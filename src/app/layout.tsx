@@ -24,10 +24,10 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "CFMoto Pokhara — Authorized Showroom · Buddha Chowk",
+  title: "Himalayan Auto Nexus — Authorized CFMoto Showroom · Buddha Chowk",
   description:
-    "The authorized CFMoto showroom at Buddha Chowk-10, Pokhara. Explore new motorcycles, genuine accessories and spare parts, book a test ride, or contact our team.",
-  keywords: ["CFMoto", "Pokhara", "motorcycle", "Nepal", "450MT", "showroom", "Buddha Chowk"],
+    "Himalayan Auto Nexus is the authorized CFMoto showroom at Buddha Chowk-10, Pokhara. Explore new motorcycles, genuine accessories and spare parts, book a test ride, or contact our team.",
+  keywords: ["Himalayan Auto Nexus", "CFMoto", "Pokhara", "motorcycle", "Nepal", "450MT", "showroom", "Buddha Chowk"],
 };
 
 export default function RootLayout({

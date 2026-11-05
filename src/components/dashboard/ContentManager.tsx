@@ -269,7 +269,7 @@ export function ContentManager() {
               value={draft.hero_kicker ?? ''}
               onChange={(e) => set('hero_kicker', e.target.value)}
               disabled={!canEdit}
-              placeholder="e.g. CFMOTO Pokhara"
+              placeholder="e.g. HIMALAYAN AUTO NEXUS"
             />
           </Field>
           <Field label="Title">

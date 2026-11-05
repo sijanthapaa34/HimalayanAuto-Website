@@ -453,7 +453,7 @@ export function HomePage({ content }: { content: SiteContentMap }) {
             <div className="absolute inset-0 transition-transform duration-[1600ms] ease-out group-hover:scale-[1.045]">
               <SafeImage
                 src={showpiece.images[0]}
-                alt={`${showpieceLabel} — the current showpiece at CFMoto Pokhara`}
+                alt={`${showpieceLabel} — the current showpiece at Himalayan Auto Nexus`}
                 className="kenburns-loop h-full w-full object-cover"
               />
             </div>

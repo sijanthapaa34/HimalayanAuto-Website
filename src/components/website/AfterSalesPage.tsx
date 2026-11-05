@@ -214,7 +214,7 @@ export function AfterSalesPage({ content }: { content: SiteContentMap }) {
   const visibleFaqs = faqs.filter((f) => f.category === currentFaqCat);
 
   const waText = encodeURIComponent(
-    'Hello CFMoto Pokhara, I would like to book a service for my CFMoto.',
+    'Hello Himalayan Auto Nexus, I would like to book a service for my CFMoto.',
   );
   const waHref = `https://wa.me/${whatsapp.replace(/[^\d]/g, '')}?text=${waText}`;
   const telHref = `tel:${phone.replace(/\s+/g, '')}`;

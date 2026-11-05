@@ -39,7 +39,7 @@ function ManualCard({ mc, whatsapp }: { mc: PublicMotorcycle; whatsapp: string }
     `Official ${mc.brand} ${mc.name} owner's manual — controls, break-in rules, maintenance schedule and specifications.`;
 
   const waText = encodeURIComponent(
-    `Hello CFMoto Pokhara, please send me the owner's manual for the ${mc.name}.`,
+    `Hello Himalayan Auto Nexus, please send me the owner's manual for the ${mc.name}.`,
   );
   const waHref = `https://wa.me/${whatsapp.replace(/[^\d]/g, '')}?text=${waText}`;
 

@@ -7,6 +7,7 @@ import { useState, type FormEvent } from 'react';
 import { Check, Globe } from 'lucide-react';
 import { toast } from 'sonner';
 import { useApp } from '@/components/providers/AppProvider';
+import { BrandMark } from '@/components/brand/BrandMark';
 import { apiSend } from '@/lib/client-api';
 import type { PublicStaff } from '@/lib/types';
 import { Button } from '@/components/ui/button';
@@ -65,9 +66,7 @@ export function LoginScreen() {
       <div className="grid w-full max-w-3xl overflow-hidden rounded-lg bg-white shadow-2xl md:grid-cols-2">
         {/* Brand panel (desktop only) */}
         <div className="relative hidden bg-steel p-8 text-white md:block">
-          <p className="font-mono text-sm tracking-widest">
-            CFMOTO <span className="text-accent-brand">POKHARA</span>
-          </p>
+          <BrandMark />
           <h1 className="mt-10 font-serif text-2xl font-semibold leading-snug">
             One platform. Every motorcycle, part and inquiry.
           </h1>

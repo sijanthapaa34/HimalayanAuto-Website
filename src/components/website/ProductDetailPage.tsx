@@ -64,7 +64,7 @@ export function ProductDetailPage({ slug, content }: { slug: string; content: Si
         if (!alive) return;
         setData(d);
         setBikes(m.motorcycles ?? []);
-        document.title = `${d.product.name} — CFMoto Pokhara`;
+        document.title = `${d.product.name} — Himalayan Auto Nexus`;
       } catch (err) {
         if (!alive) return;
         setError(err instanceof Error ? err.message : 'Failed to load this product.');
@@ -127,7 +127,7 @@ export function ProductDetailPage({ slug, content }: { slug: string; content: Si
   const related = data.related.filter((r) => r.slug !== product.slug).slice(0, 4);
   const paragraphs = product.description.split('\n\n').filter((p) => p.trim());
   const waText = encodeURIComponent(
-    `Hello CFMoto Pokhara, is the ${product.name} (${formatNpr(product.priceNpr)}) in stock?`,
+    `Hello Himalayan Auto Nexus, is the ${product.name} (${formatNpr(product.priceNpr)}) in stock?`,
   );
 
   const facts: { label: string; value: string }[] = [

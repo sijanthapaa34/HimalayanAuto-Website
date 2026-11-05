@@ -73,7 +73,7 @@ export function MotorcycleDetailPage({ slug, content }: { slug: string; content:
         if (!alive) return;
         setDetail(d);
         const m = d.motorcycle;
-        document.title = m.seoTitle || `${m.brand} ${m.name} — CFMoto Pokhara`;
+        document.title = m.seoTitle || `${m.brand} ${m.name} — Himalayan Auto Nexus`;
       } catch (err) {
         if (!alive) return;
         setError(err instanceof Error ? err.message : 'Failed to load this motorcycle.');
@@ -131,7 +131,7 @@ export function MotorcycleDetailPage({ slug, content }: { slug: string; content:
   const related = detail.related.filter((r) => r.slug !== mc.slug).slice(0, 3);
   const activeColor = mc.colors[Math.min(colorIdx, mc.colors.length - 1)];
   const waText = encodeURIComponent(
-    `Hello CFMoto Pokhara, I'm interested in the ${name} (${formatNpr(mc.priceNpr)}). Is it available?`,
+    `Hello Himalayan Auto Nexus, I'm interested in the ${name} (${formatNpr(mc.priceNpr)}). Is it available?`,
   );
   const paragraphs = mc.description.split('\n\n').filter((p) => p.trim());
 

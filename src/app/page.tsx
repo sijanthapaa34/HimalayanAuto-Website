@@ -1,6 +1,6 @@
 'use client';
 
-// CF Moto Pokhara — Unified Dealership Platform.
+// Himalayan Auto Nexus — Unified Dealership Platform.
 // One Next.js application, two integrated surfaces sharing a single central
 // database through secure backend APIs:
 //   • Website  — customer-facing presentation layer (public APIs only)

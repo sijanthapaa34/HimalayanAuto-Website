@@ -34,6 +34,7 @@ import {
 import { can, ROLE_LABELS, type Permission } from '@/lib/rbac';
 import type { PublicStaff } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import { BrandMark } from '@/components/brand/BrandMark';
 import { AuditLogView } from './AuditLogView';
 import { ContentManager } from './ContentManager';
 import { EmailOutbox } from './EmailOutbox';
@@ -84,11 +85,7 @@ function initials(name: string): string {
 }
 
 function Brand({ mini = false }: { mini?: boolean }) {
-  return (
-    <p className={cn('font-mono tracking-widest text-white', mini ? 'text-xs' : 'text-sm')}>
-      CFMOTO <span className="text-accent-brand">POKHARA</span>
-    </p>
-  );
+  return <BrandMark size={mini ? 'sm' : 'md'} />;
 }
 
 function DashboardNav({

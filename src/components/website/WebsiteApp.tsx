@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { apiGet } from '@/lib/client-api';
 import type { SiteContentMap, WebsiteRoute } from '@/lib/types';
+import { BrandMark } from '@/components/brand/BrandMark';
 import { useApp } from '@/components/providers/AppProvider';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -60,17 +61,17 @@ const menuVariantFor = (page: WebsiteRoute['page']): MenuVariant | null =>
   page === 'motorcycles' ? 'models' : page === 'accessories' ? 'accessories' : page === 'parts' ? 'parts' : null;
 
 const DEFAULT_TITLES: Record<string, string> = {
-  home: 'CFMoto Pokhara — Authorized CFMoto Showroom in Pokhara',
-  motorcycles: 'Models — CFMoto Pokhara',
-  'motorcycle-detail': 'Models — CFMoto Pokhara',
-  accessories: 'Accessories — CFMoto Pokhara',
-  parts: 'Spare Parts — CFMoto Pokhara',
-  'after-sales': 'After Sales — CFMoto Pokhara',
-  'owners-manual': "Owner's Manual — CFMoto Pokhara",
-  'product-detail': 'CFMoto Pokhara',
-  about: 'About us — CFMoto Pokhara',
-  'test-ride': 'Book a test ride — CFMoto Pokhara',
-  contact: 'Contact — CFMoto Pokhara',
+  home: 'Himalayan Auto Nexus — Authorized CFMoto Showroom in Pokhara',
+  motorcycles: 'Models — Himalayan Auto Nexus',
+  'motorcycle-detail': 'Models — Himalayan Auto Nexus',
+  accessories: 'Accessories — Himalayan Auto Nexus',
+  parts: 'Spare Parts — Himalayan Auto Nexus',
+  'after-sales': 'After Sales — Himalayan Auto Nexus',
+  'owners-manual': "Owner's Manual — Himalayan Auto Nexus",
+  'product-detail': 'Himalayan Auto Nexus',
+  about: 'About us — Himalayan Auto Nexus',
+  'test-ride': 'Book a test ride — Himalayan Auto Nexus',
+  contact: 'Contact — Himalayan Auto Nexus',
 };
 
 function LogoMark({ onHome }: { onHome: () => void }) {
@@ -78,13 +79,10 @@ function LogoMark({ onHome }: { onHome: () => void }) {
     <button
       type="button"
       onClick={onHome}
-      aria-label="CFMoto Pokhara — go to homepage"
-      className="flex items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-accent-brand"
+      aria-label="Himalayan Auto Nexus — go to homepage"
+      className="flex items-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-accent-brand"
     >
-      <span className="font-mono text-base font-bold tracking-widest text-white">CFMOTO</span>
-      <span className="rounded border border-accent-brand/50 px-1.5 py-0.5 font-mono text-[10px] tracking-[0.3em] text-accent-brand">
-        POKHARA
-      </span>
+      <BrandMark />
     </button>
   );
 }
@@ -137,7 +135,7 @@ function SiteFooter({
           <div>
             <LogoMark onHome={() => onNavigate({ page: 'home' })} />
             <p className="mt-4 max-w-xs text-sm leading-relaxed">
-              The authorized CFMoto showroom at Buddha Chowk-10, Pokhara.
+              Himalayan Auto Nexus — the authorized CFMoto showroom at Buddha Chowk-10, Pokhara.
             </p>
             <div className="mt-4 flex gap-2">
               {content.social_facebook ? (
@@ -145,7 +143,7 @@ function SiteFooter({
                   href={content.social_facebook}
                   target="_blank"
                   rel="noreferrer"
-                  aria-label="CFMoto Pokhara on Facebook"
+                  aria-label="Himalayan Auto Nexus on Facebook"
                   className="flex h-9 w-9 items-center justify-center rounded-md border border-white/15 text-white/70 transition-colors hover:border-accent-brand hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-brand"
                 >
                   <Facebook className="h-4 w-4" aria-hidden />
@@ -156,7 +154,7 @@ function SiteFooter({
                   href={content.social_instagram}
                   target="_blank"
                   rel="noreferrer"
-                  aria-label="CFMoto Pokhara on Instagram"
+                  aria-label="Himalayan Auto Nexus on Instagram"
                   className="flex h-9 w-9 items-center justify-center rounded-md border border-white/15 text-white/70 transition-colors hover:border-accent-brand hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-brand"
                 >
                   <Instagram className="h-4 w-4" aria-hidden />
@@ -225,7 +223,7 @@ function SiteFooter({
 
       <div className="border-t border-white/10">
         <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-4 text-xs text-white/50 md:px-6">
-          <p>© {year} CFMoto Pokhara. All rights reserved.</p>
+          <p>© {year} Himalayan Auto Nexus. All rights reserved.</p>
           <button
             type="button"
             onClick={onStaff}
@@ -296,7 +294,7 @@ export function WebsiteApp() {
   // Default titles + scroll restoration per page (detail pages override the
   // title themselves once their own data has loaded).
   useEffect(() => {
-    document.title = DEFAULT_TITLES[route.page] ?? 'CFMoto Pokhara';
+    document.title = DEFAULT_TITLES[route.page] ?? 'Himalayan Auto Nexus';
     window.scrollTo({ top: 0 });
   }, [route.page]);
 

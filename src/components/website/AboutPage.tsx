@@ -64,7 +64,7 @@ export function AboutPage({ content }: { content: SiteContentMap }) {
           <div>
             <SafeImage
               src="/images/showroom.png"
-              alt="Inside the CFMoto Pokhara showroom"
+              alt="Inside the Himalayan Auto Nexus showroom"
               className="aspect-[4/3] w-full rounded-lg border border-line object-cover"
             />
             <div className="mt-4 grid grid-cols-3 gap-3">
