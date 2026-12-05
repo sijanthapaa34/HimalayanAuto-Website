@@ -37,7 +37,7 @@ export function BrandMark({
       <span className="flex min-w-0 flex-col leading-none">
         <span
           className={cn(
-            'font-mono font-bold tracking-[0.18em] text-white',
+            'whitespace-nowrap font-mono font-bold tracking-[0.18em] text-white',
             small ? 'text-xs' : 'text-sm',
           )}
         >
@@ -45,7 +45,7 @@ export function BrandMark({
         </span>
         <span
           className={cn(
-            'font-mono tracking-[0.4em] text-accent-brand',
+            'whitespace-nowrap font-mono tracking-[0.4em] text-accent-brand',
             small ? 'mt-0.5 text-[9px]' : 'mt-1 text-[10px]',
           )}
         >

@@ -63,8 +63,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    const saved = window.sessionStorage.getItem('cfm_surface');
-    if (saved === 'dashboard' || saved === 'website') setSurfaceState(saved);
+    // The public site no longer shows any sign-in entry points; staff reach
+    // their portal via the direct /?staff URL (or a saved surface choice).
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('staff')) {
+      setSurfaceState('dashboard');
+      window.sessionStorage.setItem('cfm_surface', 'dashboard');
+    } else {
+      const saved = window.sessionStorage.getItem('cfm_surface');
+      if (saved === 'dashboard' || saved === 'website') setSurfaceState(saved);
+    }
     void refreshAuth();
   }, [refreshAuth]);
 

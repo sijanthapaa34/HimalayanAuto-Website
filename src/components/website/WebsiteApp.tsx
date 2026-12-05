@@ -14,7 +14,6 @@ import {
   Menu,
   Phone,
   TriangleAlert,
-  UserCog,
   X,
 } from 'lucide-react';
 import { apiGet } from '@/lib/client-api';
@@ -121,11 +120,9 @@ function LoadErrorPanel({ message, onRetry }: { message: string; onRetry: () => 
 function SiteFooter({
   content,
   onNavigate,
-  onStaff,
 }: {
   content: SiteContentMap;
   onNavigate: (route: WebsiteRoute) => void;
-  onStaff: () => void;
 }) {
   const year = new Date().getFullYear();
   return (
@@ -222,15 +219,8 @@ function SiteFooter({
       </div>
 
       <div className="border-t border-white/10">
-        <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-4 text-xs text-white/50 md:px-6">
+        <div className="mx-auto w-full max-w-7xl px-4 py-4 text-xs text-white/50 md:px-6">
           <p>© {year} Himalayan Auto Nexus. All rights reserved.</p>
-          <button
-            type="button"
-            onClick={onStaff}
-            className="rounded font-medium text-accent-brand transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-brand"
-          >
-            Staff Portal
-          </button>
         </div>
       </div>
     </footer>
@@ -267,7 +257,7 @@ function renderPage(route: WebsiteRoute, content: SiteContentMap) {
 }
 
 export function WebsiteApp() {
-  const { route, navigate, switchToDashboard } = useApp();
+  const { route, navigate } = useApp();
   const [content, setContent] = useState<SiteContentMap | null>(null);
   const [contentError, setContentError] = useState<string | null>(null);
   const [contentLoading, setContentLoading] = useState(true);
@@ -344,7 +334,7 @@ export function WebsiteApp() {
         <div className="relative mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-3 px-4 md:px-6">
           <LogoMark onHome={() => go({ page: 'home' })} />
 
-          <nav className="hidden items-center gap-1 md:flex" aria-label="Primary">
+          <nav className="hidden items-center gap-1 lg:flex" aria-label="Primary">
             {NAV_ITEMS.map((item) => {
               const variant = menuVariantFor(item.page);
               const active = isNavActive(item.page) || (variant !== null && menuOpen === variant);
@@ -357,7 +347,7 @@ export function WebsiteApp() {
                   aria-expanded={variant ? menuOpen === variant : undefined}
                   aria-haspopup={variant ? 'dialog' : undefined}
                   className={cn(
-                    'rounded-md px-3 py-2 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent-brand',
+                    'whitespace-nowrap rounded-md px-2.5 py-2 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent-brand xl:px-3',
                     active
                       ? 'bg-white/10 text-white'
                       : 'text-white/80 hover:bg-white/5 hover:text-white',
@@ -372,19 +362,9 @@ export function WebsiteApp() {
           <div className="flex items-center gap-1.5">
             <Button
               onClick={() => go({ page: 'test-ride' })}
-              className="hidden min-h-11 rounded-md bg-accent-brand px-4 text-white hover:bg-accent-deep md:inline-flex"
+              className="hidden min-h-11 rounded-md bg-accent-brand px-4 text-white hover:bg-accent-deep sm:inline-flex"
             >
               Book Test Ride
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={switchToDashboard}
-              title="Staff dashboard"
-              aria-label="Staff dashboard"
-              className="text-white/80 hover:bg-white/10 hover:text-white"
-            >
-              <UserCog className="h-5 w-5" aria-hidden />
             </Button>
             <Button
               variant="ghost"
@@ -392,21 +372,21 @@ export function WebsiteApp() {
               onClick={() => setMobileOpen((open) => !open)}
               aria-expanded={mobileOpen}
               aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
-              className="text-white hover:bg-white/10 hover:text-white md:hidden"
+              className="text-white hover:bg-white/10 hover:text-white lg:hidden"
             >
               {mobileOpen ? <X className="h-5 w-5" aria-hidden /> : <Menu className="h-5 w-5" aria-hidden />}
             </Button>
           </div>
 
           {mobileOpen ? (
-            <div className="absolute inset-x-0 top-full rounded-b-lg border border-t-0 border-white/10 bg-ink p-4 shadow-2xl md:hidden">
+            <div className="absolute inset-x-0 top-full rounded-b-lg border border-t-0 border-white/10 bg-ink p-4 shadow-2xl lg:hidden">
               <nav className="space-y-1" aria-label="Mobile navigation">
                 {NAV_ITEMS.map((item) => (
                   <button
                     key={item.page}
                     type="button"
                     onClick={() => handleNavClick(item.page)}
-                    aria-current={isNavActive(item.page) && item.page !== 'motorcycles' ? 'page' : undefined}
+                    aria-current={isNavActive(item.page) && !menuVariantFor(item.page) ? 'page' : undefined}
                     className={cn(
                       'block w-full rounded-md px-3 py-2.5 text-left text-sm transition-colors',
                       isNavActive(item.page)
@@ -425,16 +405,6 @@ export function WebsiteApp() {
                     Book Test Ride
                   </Button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileOpen(false);
-                    switchToDashboard();
-                  }}
-                  className="mt-1 flex w-full items-center gap-2 rounded-md px-3 py-2.5 text-left text-sm text-white/70 transition-colors hover:bg-white/5 hover:text-white"
-                >
-                  <UserCog className="h-4 w-4" aria-hidden /> Staff Portal
-                </button>
               </nav>
             </div>
           ) : null}
@@ -458,7 +428,7 @@ export function WebsiteApp() {
       </main>
 
       {content && !contentError ? (
-        <SiteFooter content={content} onNavigate={go} onStaff={switchToDashboard} />
+        <SiteFooter content={content} onNavigate={go} />
       ) : null}
     </div>
   );
