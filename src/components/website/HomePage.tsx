@@ -4,21 +4,21 @@
 // managed website content (Spring backend, GET /api/public/website/home):
 //   • Hero SLIDESHOW — staff hero banners first; falls back to the featured
 //     motorcycle listings, then to a static ink panel when nothing is live.
-//   • "Featured motorcycles" — staff-starred listings (homepage grid).
-//   • "Featured gear & parts" — staff-starred products strip.
+//   • "Featured motorcycles" — full-bleed photo SLIDESHOW of the staff-
+//     starred listings (same cinematic style as the hero).
+//   • "Featured gear & parts" — photo SLIDESHOW of staff-starred products.
+//   • "Accessories" / "Spare parts" — photo SLIDESHOWS of live inventory.
 //   • Promotional sections — HOME page content sections from Pages & Settings.
-//   • Accessories & Spare parts showcases — category rows (live inventory).
 //   • "Locate us" — full-bleed showroom photo with address/hours/phone CTAs.
 //   • Accent test-ride band.
 // No hardcoded inventory or copy; empty sections are hidden, not faked.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
   Clock,
   MapPin,
-  Package,
   Phone,
   TriangleAlert,
 } from 'lucide-react';
@@ -38,7 +38,8 @@ import type { WebsiteRoute } from '@/lib/types';
 import { BrandMark } from '@/components/brand/BrandMark';
 import { SafeImage } from '@/components/SafeImage';
 import { Reveal } from '@/components/website/Reveal';
-import { MotorcycleListingCard } from '@/components/website/MotorcycleCard';
+import { formatPublicPrice } from '@/components/website/MotorcycleCard';
+import { formatNpr } from '@/lib/format';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 
@@ -96,18 +97,6 @@ function ctaRoute(view: string | null): WebsiteRoute {
   }
 }
 
-/** Distinct categories (slug → name + item count) in encounter order. */
-function categoryRows(items: PublicInventoryItem[]): { slug: string; name: string; count: number }[] {
-  const seen = new Map<string, { slug: string; name: string; count: number }>();
-  for (const item of items) {
-    if (!item.categorySlug) continue;
-    const entry = seen.get(item.categorySlug);
-    if (entry) entry.count += 1;
-    else seen.set(item.categorySlug, { slug: item.categorySlug, name: item.categoryName ?? item.categorySlug, count: 1 });
-  }
-  return Array.from(seen.values());
-}
-
 // ─── Photo slideshow (hero) ────────────────────────────────────────────
 
 interface SlideAction {
@@ -125,15 +114,30 @@ interface Slide {
   actions?: SlideAction[];
 }
 
-function PhotoSlideshow({ slides, heightClass, label }: {
+const PANEL_VARIANT = {
+  pad: 'pb-12 md:pb-14',
+  title: 'mt-3 max-w-2xl font-serif text-3xl font-bold text-white md:text-5xl',
+  blurb: 'mt-3 max-w-xl text-sm leading-relaxed text-white/85 line-clamp-2',
+} as const;
+
+const HERO_VARIANT = {
+  pad: 'pb-16 md:pb-20',
+  title: 'mt-3 max-w-2xl font-serif text-4xl font-bold text-white md:text-6xl',
+  blurb: 'mt-3 max-w-xl text-sm leading-relaxed text-white/85 line-clamp-3 md:text-base',
+} as const;
+
+function PhotoSlideshow({ slides, heightClass, label, variant = 'hero' }: {
   slides: Slide[];
   heightClass: string;
   label: string;
+  /** hero = homepage header scale · panel = in-page featured section scale. */
+  variant?: 'hero' | 'panel';
 }) {
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
   const touchStartX = useRef<number | null>(null);
   const count = slides.length;
+  const type = variant === 'panel' ? PANEL_VARIANT : HERO_VARIANT;
 
   const go = useCallback(
     (dir: 1 | -1) => setActive((a) => (a + dir + count) % count),
@@ -195,14 +199,14 @@ function PhotoSlideshow({ slides, heightClass, label }: {
           </div>
           <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/45 to-ink/10" aria-hidden />
           <div className="absolute inset-x-0 bottom-0">
-            <div className="mx-auto w-full max-w-7xl px-4 pb-16 md:px-6 md:pb-20">
+            <div className={`mx-auto w-full max-w-7xl px-4 md:px-6 ${type.pad}`}>
               <p className="border-l-2 border-accent-brand pl-3 font-mono text-[11px] uppercase tracking-[0.3em] text-white/85 md:text-xs">
                 {slide.kicker}
               </p>
-              <h2 className="mt-3 max-w-2xl font-serif text-4xl font-bold text-white md:text-6xl">
+              <h2 className={type.title}>
                 {slide.title}
               </h2>
-              <p className="mt-3 max-w-xl text-sm leading-relaxed text-white/85 line-clamp-3 md:text-base">
+              <p className={type.blurb}>
                 {slide.blurb}
               </p>
               {slide.actions && slide.actions.length > 0 ? (
@@ -338,7 +342,7 @@ function bannerSlides(banners: PublicBanner[], navigate: (r: WebsiteRoute) => vo
       : undefined;
     return {
       key: b.id,
-      image: b.imageUrl,
+      image: assetUrl(b.imageUrl),
       kicker: SHOWROOM.tagline,
       title: b.title,
       blurb: b.subtitle ?? 'Visit us at Buddha Chowk, Pokhara.',
@@ -350,7 +354,7 @@ function bannerSlides(banners: PublicBanner[], navigate: (r: WebsiteRoute) => vo
 function listingSlides(listings: PublicMotorcycleCard[], navigate: (r: WebsiteRoute) => void): Slide[] {
   return listings.slice(0, 5).map((l) => ({
     key: l.id,
-    image: l.images[0] ?? null,
+    image: assetUrl(l.images[0] ?? null),
     kicker: `${l.brand ?? 'CFMoto'} · ${l.year ?? ''}`.trim(),
     title: l.model ?? 'CFMoto',
     blurb: l.tagline ?? 'Book a test ride at Buddha Chowk, Pokhara.',
@@ -361,51 +365,91 @@ function listingSlides(listings: PublicMotorcycleCard[], navigate: (r: WebsiteRo
   }));
 }
 
-// ─── Featured products strip ───────────────────────────────────────────
+// ─── Featured-section slide builders ───────────────────────────────────
 
-function FeaturedProductCard({ product, onOpen }: { product: PublicProductCard; onOpen: () => void }) {
-  return (
-    <article
-      role="button"
-      tabIndex={0}
-      aria-label={`View ${product.name}`}
-      onClick={onOpen}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          onOpen();
-        }
-      }}
-      className="group flex cursor-pointer flex-col overflow-hidden rounded-lg border border-line bg-white transition duration-200 hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-brand focus-visible:ring-offset-2"
-    >
-      <div className="overflow-hidden">
-        <SafeImage
-          src={assetUrl(product.images[0] ?? null)}
-          alt={product.name}
-          className="aspect-[4/3] w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
-        />
-      </div>
-      <div className="flex flex-1 flex-col gap-1.5 p-4">
-        <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#6f7578]">
-          {product.itemType === 'SPARE_PART' ? 'Spare part' : 'Accessory'}
-          {product.brand ? ` · ${product.brand}` : ''}
-        </span>
-        <h3 className="line-clamp-2 font-serif text-base font-semibold text-ink">{product.name}</h3>
-        <p className="font-mono text-sm font-semibold text-ink">
-          {product.price !== null ? formatNprSafe(product.price) : 'Price on request'}
-        </p>
-        <span
-          className={`mt-auto text-xs ${product.inStock ? 'text-emerald-700' : 'text-warn'}`}
-        >
-          {product.inStock ? 'In stock' : 'Out of stock'}
-        </span>
-      </div>
-    </article>
-  );
+/** One slide per staff-starred motorcycle listing. */
+function motorcycleSlides(listings: PublicMotorcycleCard[], navigate: (r: WebsiteRoute) => void): Slide[] {
+  return listings.map((l) => {
+    const price = formatPublicPrice(l.price, l.basePrice, l.discountPercent);
+    const priceText = price.final
+      ? price.base
+        ? `${price.final} (was ${price.base})`
+        : price.final
+      : 'Price on request';
+    return {
+      key: l.id,
+      image: assetUrl(l.images[0] ?? null),
+      kicker: [
+        l.brand ?? 'CFMOTO',
+        l.year,
+        l.variant,
+        l.availability === 'AVAILABLE' ? 'Available now' : 'Reserved',
+      ].filter(Boolean).join(' · '),
+      title: l.model ?? 'CFMoto',
+      blurb: [priceText, l.tagline].filter(Boolean).join(' — '),
+      actions: [
+        { label: 'View details', onSelect: () => navigate({ page: 'motorcycle-detail', slug: l.id }) },
+        { label: 'Book test ride', onSelect: () => navigate({ page: 'test-ride', prefillUnitId: l.id }), variant: 'outline' as const },
+      ],
+    };
+  });
 }
 
-function formatNprSafe(amount: number): string {
-  return 'Rs. ' + amount.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+/** One slide per staff-starred product (gear & parts). */
+function productSlides(products: PublicProductCard[], navigate: (r: WebsiteRoute) => void): Slide[] {
+  return products.slice(0, 8).map((p) => ({
+    key: p.id,
+    image: assetUrl(p.images[0] ?? null),
+    kicker: [
+      p.itemType === 'SPARE_PART' ? 'Spare part' : 'Accessory',
+      p.brand,
+      p.categoryName,
+    ].filter(Boolean).join(' · '),
+    title: p.name,
+    blurb: [
+      p.price !== null ? formatNpr(p.price) : 'Price on request',
+      p.inStock ? 'In stock' : 'Out of stock',
+    ].join(' · '),
+    actions: [
+      { label: 'Enquire now', onSelect: () => navigate({ page: 'contact', productId: p.id }) },
+      {
+        label: p.itemType === 'SPARE_PART' ? 'Shop spare parts' : 'Shop accessories',
+        onSelect: () => navigate(p.itemType === 'SPARE_PART' ? { page: 'parts' } : { page: 'accessories' }),
+        variant: 'outline' as const,
+      },
+    ],
+  }));
+}
+
+/** Showcase slides for the live accessory / spare-part inventory (photo-first). */
+function itemSlides(items: PublicInventoryItem[], page: 'accessories' | 'parts', navigate: (r: WebsiteRoute) => void): Slide[] {
+  const ordered = [...items]
+    .sort((a, b) =>
+      Number(Boolean(b.imageUrl)) - Number(Boolean(a.imageUrl)) ||
+      Number(b.inStock) - Number(a.inStock),
+    )
+    .slice(0, 8);
+  return ordered.map((it) => ({
+    key: it.id,
+    image: assetUrl(it.imageUrl),
+    kicker: [it.categoryName ?? (page === 'parts' ? 'Spare part' : 'Accessory'), it.brandName]
+      .filter(Boolean).join(' · '),
+    title: it.name,
+    blurb: [
+      it.sellingPrice !== null ? formatNpr(it.sellingPrice) : 'Price on request',
+      it.inStock ? (it.qtyOnHand > 0 ? `In stock · ${it.qtyOnHand} available` : 'In stock') : 'Out of stock',
+    ].join(' · '),
+    actions: [
+      { label: 'Enquire now', onSelect: () => navigate({ page: 'contact', productId: it.id }) },
+      {
+        // The catalog page filters by category NAME (its public cards carry
+        // categoryName only), so deep-link with the display name.
+        label: it.categoryName ? `Explore ${it.categoryName}` : 'Browse all',
+        onSelect: () => navigate({ page, category: it.categoryName ?? undefined }),
+        variant: 'outline' as const,
+      },
+    ],
+  }));
 }
 
 // ─── Page ──────────────────────────────────────────────────────────────
@@ -441,9 +485,6 @@ export function HomePage() {
   useEffect(() => {
     void load();
   }, [load, retry]);
-
-  const accessoryCategories = useMemo(() => categoryRows(accessories), [accessories]);
-  const partCategories = useMemo(() => categoryRows(parts), [parts]);
 
   if (loading) return <HomeLoadingState />;
   if (error || !home) return <HomeErrorPanel message={error ?? 'No content.'} onRetry={() => setRetry((r) => r + 1)} />;
@@ -495,7 +536,7 @@ export function HomePage() {
         </section>
       )}
 
-      {/* ── Featured motorcycles (staff-starred listings) ─────────────── */}
+      {/* ── Featured motorcycles — photo slideshow ───────────────────── */}
       {featuredMotorcycles.length > 0 ? (
         <>
           <SectionBar
@@ -511,26 +552,12 @@ export function HomePage() {
               },
             ]}
           />
-          <section className="bg-white py-12 md:py-16">
-            <div className="mx-auto w-full max-w-7xl px-4 md:px-6">
-              <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                {featuredMotorcycles.map((l) => (
-                  <Reveal key={l.id}>
-                    <MotorcycleListingCard listing={l} />
-                  </Reveal>
-                ))}
-              </div>
-              <div className="mt-10 text-center">
-                <Button
-                  onClick={() => navigate({ page: 'motorcycles' })}
-                  variant="outline"
-                  className="min-h-11 border-line px-8 font-mono text-xs uppercase tracking-[0.2em]"
-                >
-                  View all models
-                </Button>
-              </div>
-            </div>
-          </section>
+          <PhotoSlideshow
+            variant="panel"
+            heightClass="h-[520px] md:h-[64vh] md:min-h-[520px]"
+            label="Featured motorcycles"
+            slides={motorcycleSlides(featuredMotorcycles, navigate)}
+          />
         </>
       ) : null}
 
@@ -549,7 +576,7 @@ export function HomePage() {
         </section>
       ) : null}
 
-      {/* ── Featured gear & parts (staff-starred products) ────────────── */}
+      {/* ── Featured gear & parts — photo slideshow ──────────────────── */}
       {featuredProducts.length > 0 ? (
         <>
           <SectionBar
@@ -570,25 +597,17 @@ export function HomePage() {
               },
             ]}
           />
-          <section className="bg-white py-12 md:py-16">
-            <div className="mx-auto w-full max-w-7xl px-4 md:px-6">
-              <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-                {featuredProducts.slice(0, 8).map((p) => (
-                  <Reveal key={p.id}>
-                    <FeaturedProductCard
-                      product={p}
-                      onOpen={() => navigate(p.itemType === 'SPARE_PART' ? { page: 'parts' } : { page: 'accessories' })}
-                    />
-                  </Reveal>
-                ))}
-              </div>
-            </div>
-          </section>
+          <PhotoSlideshow
+            variant="panel"
+            heightClass="h-[460px] md:h-[56vh] md:min-h-[460px]"
+            label="Featured gear and parts"
+            slides={productSlides(featuredProducts, navigate)}
+          />
         </>
       ) : null}
 
-      {/* ── Accessories & spare parts showcases ───────────────────────── */}
-      {accessoryCategories.length > 0 ? (
+      {/* ── Accessories showcase — photo slideshow ───────────────────── */}
+      {accessories.length > 0 ? (
         <>
           <SectionBar
             ariaLabel="Accessories"
@@ -603,21 +622,17 @@ export function HomePage() {
               },
             ]}
           />
-          <section className="bg-white py-12 md:py-16">
-            <div className="mx-auto w-full max-w-7xl px-4 md:px-6">
-              <Reveal>
-                <CategoryPanel
-                  kindLabel="Accessories"
-                  rows={accessoryCategories}
-                  page="accessories"
-                />
-              </Reveal>
-            </div>
-          </section>
+          <PhotoSlideshow
+            variant="panel"
+            heightClass="h-[460px] md:h-[56vh] md:min-h-[460px]"
+            label="Accessories showcase"
+            slides={itemSlides(accessories, 'accessories', navigate)}
+          />
         </>
       ) : null}
 
-      {partCategories.length > 0 ? (
+      {/* ── Spare parts showcase — photo slideshow ───────────────────── */}
+      {parts.length > 0 ? (
         <>
           <SectionBar
             ariaLabel="Spare parts"
@@ -632,13 +647,12 @@ export function HomePage() {
               },
             ]}
           />
-          <section className="bg-white py-12 md:py-16">
-            <div className="mx-auto w-full max-w-7xl px-4 md:px-6">
-              <Reveal>
-                <CategoryPanel kindLabel="Spare parts" rows={partCategories} page="parts" />
-              </Reveal>
-            </div>
-          </section>
+          <PhotoSlideshow
+            variant="panel"
+            heightClass="h-[460px] md:h-[56vh] md:min-h-[460px]"
+            label="Spare parts showcase"
+            slides={itemSlides(parts, 'parts', navigate)}
+          />
         </>
       ) : null}
 
@@ -765,55 +779,6 @@ function PromoSectionCard({ section }: { section: PublicSection }) {
           {section.ctaLabel}
         </Button>
       ) : null}
-    </div>
-  );
-}
-
-// ─── Category showcase panel (steel gradient, no images guaranteed) ────
-
-function CategoryPanel({
-  kindLabel,
-  rows,
-  page,
-}: {
-  kindLabel: string;
-  rows: { slug: string; name: string; count: number }[];
-  page: 'accessories' | 'parts';
-}) {
-  const { navigate } = useApp();
-  return (
-    <div className="overflow-hidden rounded-lg bg-gradient-to-br from-steel via-[#24313a] to-ink">
-      <p className="flex items-center gap-2 border-b border-white/10 px-5 py-4 font-mono text-[10px] uppercase tracking-[0.3em] text-white/45 md:px-8">
-        <Package className="h-3.5 w-3.5" aria-hidden />
-        {kindLabel} · {rows.length} categor{rows.length === 1 ? 'y' : 'ies'}
-      </p>
-      <ul className="divide-y divide-white/10">
-        {rows.map((row) => (
-          <li key={row.slug}>
-            <button
-              type="button"
-              onClick={() => navigate({ page, category: row.slug })}
-              className="group flex w-full flex-wrap items-center justify-between gap-3 px-5 py-5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-brand md:px-8"
-            >
-              <span className="font-mono text-sm uppercase tracking-[0.2em] text-white/85 transition-colors group-hover:text-accent-brand">
-                {row.name}
-              </span>
-              <span className="flex items-center gap-4">
-                <span className="font-mono text-[11px] uppercase tracking-[0.18em] text-white/45">
-                  {row.count} item{row.count === 1 ? '' : 's'}
-                </span>
-                <span className="flex items-center gap-1 font-mono text-[11px] uppercase tracking-[0.18em] text-accent-brand">
-                  Explore
-                  <ChevronRight
-                    className="h-4 w-4 transition-transform group-hover:translate-x-0.5"
-                    aria-hidden
-                  />
-                </span>
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
     </div>
   );
 }

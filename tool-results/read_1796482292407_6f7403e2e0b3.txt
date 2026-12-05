@@ -1,0 +1,820 @@
+     1→'use client';
+     2→
+     3→// Public landing page — dark editorial layout driven entirely by staff-
+     4→// managed website content (Spring backend, GET /api/public/website/home):
+     5→//   • Hero SLIDESHOW — staff hero banners first; falls back to the featured
+     6→//     motorcycle listings, then to a static ink panel when nothing is live.
+     7→//   • "Featured motorcycles" — staff-starred listings (homepage grid).
+     8→//   • "Featured gear & parts" — staff-starred products strip.
+     9→//   • Promotional sections — HOME page content sections from Pages & Settings.
+    10→//   • Accessories & Spare parts showcases — category rows (live inventory).
+    11→//   • "Locate us" — full-bleed showroom photo with address/hours/phone CTAs.
+    12→//   • Accent test-ride band.
+    13→// No hardcoded inventory or copy; empty sections are hidden, not faked.
+    14→
+    15→import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+    16→import {
+    17→  ChevronLeft,
+    18→  ChevronRight,
+    19→  Clock,
+    20→  MapPin,
+    21→  Package,
+    22→  Phone,
+    23→  TriangleAlert,
+    24→} from 'lucide-react';
+    25→import { publicService, websiteService } from '@/lib/backend/services';
+    26→import type {
+    27→  PublicBanner,
+    28→  PublicInventoryItem,
+    29→  PublicMotorcycleCard,
+    30→  PublicProductCard,
+    31→  PublicSection,
+    32→  PublicWebsiteHome,
+    33→} from '@/lib/backend/types';
+    34→import { assetUrl } from '@/lib/backend/client';
+    35→import { SHOWROOM } from '@/lib/site-identity';
+    36→import { useApp } from '@/components/providers/AppProvider';
+    37→import type { WebsiteRoute } from '@/lib/types';
+    38→import { BrandMark } from '@/components/brand/BrandMark';
+    39→import { SafeImage } from '@/components/SafeImage';
+    40→import { Reveal } from '@/components/website/Reveal';
+    41→import { MotorcycleListingCard } from '@/components/website/MotorcycleCard';
+    42→import { Button } from '@/components/ui/button';
+    43→import { Skeleton } from '@/components/ui/skeleton';
+    44→
+    45→// ─── Small helpers ─────────────────────────────────────────────────────
+    46→
+    47→interface HomeErrorPanelProps {
+    48→  message: string;
+    49→  onRetry: () => void;
+    50→}
+    51→
+    52→function HomeErrorPanel({ message, onRetry }: HomeErrorPanelProps) {
+    53→  return (
+    54→    <div className="mx-auto w-full max-w-7xl px-4 py-16 md:px-6 md:py-24">
+    55→      <div className="mx-auto flex max-w-md flex-col items-center rounded-lg border border-line bg-mist p-8 text-center">
+    56→        <TriangleAlert className="h-8 w-8 text-warn" aria-hidden />
+    57→        <h1 className="mt-3 font-serif text-xl font-semibold text-ink">We couldn&apos;t load the showroom</h1>
+    58→        <p className="mt-1 text-sm text-[#6f7578]">{message} — please check your connection and try again.</p>
+    59→        <Button
+    60→          onClick={onRetry}
+    61→          className="mt-5 min-h-11 bg-accent-brand px-6 text-white hover:bg-accent-deep"
+    62→        >
+    63→          Try again
+    64→        </Button>
+    65→      </div>
+    66→    </div>
+    67→  );
+    68→}
+    69→
+    70→function HomeLoadingState() {
+    71→  return (
+    72→    <div aria-hidden className="bg-ink">
+    73→      <Skeleton className="h-[540px] w-full rounded-none bg-white/10 md:h-[72vh] md:min-h-[540px]" />
+    74→      <div className="mx-auto w-full max-w-7xl px-4 py-12 md:px-6 md:py-16">
+    75→        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+    76→          {[0, 1, 2, 3, 4, 5].map((i) => (
+    77→            <Skeleton key={i} className="h-80 rounded-lg bg-white/10" />
+    78→          ))}
+    79→        </div>
+    80→      </div>
+    81→    </div>
+    82→  );
+    83→}
+    84→
+    85→/** Staff CTA target (banner/section ctaView) → website route. */
+    86→function ctaRoute(view: string | null): WebsiteRoute {
+    87→  switch ((view ?? '').toLowerCase()) {
+    88→    case 'motorcycles':
+    89→      return { page: 'motorcycles' };
+    90→    case 'accessories':
+    91→      return { page: 'accessories' };
+    92→    case 'services':
+    93→      return { page: 'after-sales' };
+    94→    default:
+    95→      return { page: 'contact' };
+    96→  }
+    97→}
+    98→
+    99→/** Distinct categories (slug → name + item count) in encounter order. */
+   100→function categoryRows(items: PublicInventoryItem[]): { slug: string; name: string; count: number }[] {
+   101→  const seen = new Map<string, { slug: string; name: string; count: number }>();
+   102→  for (const item of items) {
+   103→    if (!item.categorySlug) continue;
+   104→    const entry = seen.get(item.categorySlug);
+   105→    if (entry) entry.count += 1;
+   106→    else seen.set(item.categorySlug, { slug: item.categorySlug, name: item.categoryName ?? item.categorySlug, count: 1 });
+   107→  }
+   108→  return Array.from(seen.values());
+   109→}
+   110→
+   111→// ─── Photo slideshow (hero) ────────────────────────────────────────────
+   112→
+   113→interface SlideAction {
+   114→  label: string;
+   115→  onSelect: () => void;
+   116→  variant?: 'primary' | 'outline';
+   117→}
+   118→
+   119→interface Slide {
+   120→  key: string;
+   121→  image: string | null;
+   122→  kicker: string;
+   123→  title: string;
+   124→  blurb: string;
+   125→  actions?: SlideAction[];
+   126→}
+   127→
+   128→function PhotoSlideshow({ slides, heightClass, label }: {
+   129→  slides: Slide[];
+   130→  heightClass: string;
+   131→  label: string;
+   132→}) {
+   133→  const [active, setActive] = useState(0);
+   134→  const [paused, setPaused] = useState(false);
+   135→  const touchStartX = useRef<number | null>(null);
+   136→  const count = slides.length;
+   137→
+   138→  const go = useCallback(
+   139→    (dir: 1 | -1) => setActive((a) => (a + dir + count) % count),
+   140→    [count],
+   141→  );
+   142→
+   143→  // Auto-advance every 6s. The timer restarts whenever `active` changes
+   144→  // (arrows / dots / auto), so a manual navigation always gets a full 6s
+   145→  // before the next auto-advance. Hover / focus pauses it.
+   146→  useEffect(() => {
+   147→    if (paused || count <= 1) return;
+   148→    const timer = setInterval(() => setActive((a) => (a + 1) % count), 6000);
+   149→    return () => clearInterval(timer);
+   150→  }, [paused, count, active]);
+   151→
+   152→  return (
+   153→    <section
+   154→      aria-roledescription="carousel"
+   155→      aria-label={label}
+   156→      className={`relative w-full overflow-hidden bg-ink ${heightClass}`}
+   157→      onMouseEnter={() => setPaused(true)}
+   158→      onMouseLeave={() => setPaused(false)}
+   159→      onFocus={() => setPaused(true)}
+   160→      onBlur={() => setPaused(false)}
+   161→      onTouchStart={(e) => {
+   162→        touchStartX.current = e.touches[0]?.clientX ?? null;
+   163→      }}
+   164→      onTouchEnd={(e) => {
+   165→        const start = touchStartX.current;
+   166→        const end = e.changedTouches[0]?.clientX ?? null;
+   167→        touchStartX.current = null;
+   168→        if (start === null || end === null) return;
+   169→        const delta = end - start;
+   170→        if (Math.abs(delta) > 48) go(delta < 0 ? 1 : -1);
+   171→      }}
+   172→    >
+   173→      {slides.map((slide, i) => (
+   174→        <div
+   175→          key={slide.key}
+   176→          role="group"
+   177→          aria-roledescription="slide"
+   178→          aria-label={`${i + 1} of ${count}: ${slide.title}`}
+   179→          aria-hidden={i !== active}
+   180→          className={`absolute inset-0 transition-opacity duration-700 ease-out ${
+   181→            i === active ? 'opacity-100' : 'pointer-events-none opacity-0'
+   182→          }`}
+   183→        >
+   184→          <div
+   185→            className={`absolute inset-0 transition-transform duration-[1600ms] ease-out ${
+   186→              paused ? 'scale-[1.045]' : 'scale-100'
+   187→            }`}
+   188→          >
+   189→            <SafeImage
+   190→              src={slide.image}
+   191→              alt={slide.title}
+   192→              loading={i === 0 ? 'eager' : 'lazy'}
+   193→              className={`h-full w-full object-cover ${i === active ? 'kenburns' : ''}`}
+   194→            />
+   195→          </div>
+   196→          <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/45 to-ink/10" aria-hidden />
+   197→          <div className="absolute inset-x-0 bottom-0">
+   198→            <div className="mx-auto w-full max-w-7xl px-4 pb-16 md:px-6 md:pb-20">
+   199→              <p className="border-l-2 border-accent-brand pl-3 font-mono text-[11px] uppercase tracking-[0.3em] text-white/85 md:text-xs">
+   200→                {slide.kicker}
+   201→              </p>
+   202→              <h2 className="mt-3 max-w-2xl font-serif text-4xl font-bold text-white md:text-6xl">
+   203→                {slide.title}
+   204→              </h2>
+   205→              <p className="mt-3 max-w-xl text-sm leading-relaxed text-white/85 line-clamp-3 md:text-base">
+   206→                {slide.blurb}
+   207→              </p>
+   208→              {slide.actions && slide.actions.length > 0 ? (
+   209→                <div className="mt-5 flex flex-wrap gap-3">
+   210→                  {slide.actions.map((action) =>
+   211→                    action.variant === 'outline' ? (
+   212→                      <Button
+   213→                        key={action.label}
+   214→                        variant="outline"
+   215→                        onClick={action.onSelect}
+   216→                        className="min-h-11 border-white/40 bg-transparent px-6 text-white hover:bg-white/10 hover:text-white"
+   217→                      >
+   218→                        {action.label}
+   219→                      </Button>
+   220→                    ) : (
+   221→                      <Button
+   222→                        key={action.label}
+   223→                        onClick={action.onSelect}
+   224→                        className="min-h-11 bg-accent-brand px-6 text-white hover:bg-accent-deep"
+   225→                      >
+   226→                        {action.label}
+   227→                      </Button>
+   228→                    ),
+   229→                  )}
+   230→                </div>
+   231→              ) : null}
+   232→            </div>
+   233→          </div>
+   234→        </div>
+   235→      ))}
+   236→
+   237→      {count > 1 ? (
+   238→        <>
+   239→          <button
+   240→            type="button"
+   241→            onClick={() => go(-1)}
+   242→            aria-label="Previous slide"
+   243→            className="absolute left-3 top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/30 bg-ink/40 text-white backdrop-blur transition-colors hover:bg-ink/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-brand md:left-5"
+   244→          >
+   245→            <ChevronLeft className="h-5 w-5" aria-hidden />
+   246→          </button>
+   247→          <button
+   248→            type="button"
+   249→            onClick={() => go(1)}
+   250→            aria-label="Next slide"
+   251→            className="absolute right-3 top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/30 bg-ink/40 text-white backdrop-blur transition-colors hover:bg-ink/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-brand md:right-5"
+   252→          >
+   253→            <ChevronRight className="h-5 w-5" aria-hidden />
+   254→          </button>
+   255→          <div className="absolute bottom-4 left-1/2 z-10 flex -translate-x-1/2 items-center gap-2" role="tablist" aria-label="Choose slide">
+   256→            {slides.map((slide, i) => (
+   257→              <button
+   258→                key={slide.key}
+   259→                type="button"
+   260→                role="tab"
+   261→                aria-selected={i === active}
+   262→                aria-label={`Go to slide ${i + 1} — ${slide.title}`}
+   263→                onClick={() => setActive(i)}
+   264→                className={`h-2.5 rounded-full transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-brand focus-visible:ring-offset-1 focus-visible:ring-offset-ink ${
+   265→                  i === active ? 'w-7 bg-accent-brand' : 'w-2.5 bg-white/50 hover:bg-white/80'
+   266→                }`}
+   267→              />
+   268→            ))}
+   269→          </div>
+   270→        </>
+   271→      ) : null}
+   272→    </section>
+   273→  );
+   274→}
+   275→
+   276→// ─── RE-style section bar (dark strip above each major section) ────────
+   277→
+   278→interface BarItem {
+   279→  key: string;
+   280→  label: string;
+   281→  accent?: boolean;
+   282→  onSelect: () => void;
+   283→}
+   284→
+   285→function SectionBar({
+   286→  kicker,
+   287→  title,
+   288→  items = [],
+   289→  ariaLabel,
+   290→}: {
+   291→  kicker?: string;
+   292→  title: string;
+   293→  items?: BarItem[];
+   294→  ariaLabel: string;
+   295→}) {
+   296→  return (
+   297→    <nav aria-label={ariaLabel} className="bg-ink text-white">
+   298→      <div className="mx-auto flex w-full max-w-7xl items-center gap-x-5 px-4 py-4 md:gap-x-7 md:px-6 md:py-5">
+   299→        <div className="shrink-0">
+   300→          {kicker ? (
+   301→            <p className="font-mono text-[10px] uppercase tracking-[0.3em] text-accent-brand">{kicker}</p>
+   302→          ) : null}
+   303→          <h2 className="font-mono text-lg font-bold uppercase tracking-[0.12em] md:text-xl">{title}</h2>
+   304→        </div>
+   305→        {items.length > 0 ? (
+   306→          <ul className="flex min-w-0 flex-1 items-center justify-end gap-x-5 overflow-x-auto py-1 [scrollbar-width:none] md:gap-x-7 [&::-webkit-scrollbar]:hidden">
+   307→            {items.map((item, i) => (
+   308→              <li key={item.key} className="flex shrink-0 items-center gap-x-5 md:gap-x-7">
+   309→                {i > 0 ? <span aria-hidden className="h-4 w-px shrink-0 bg-white/25" /> : null}
+   310→                <button
+   311→                  type="button"
+   312→                  onClick={item.onSelect}
+   313→                  aria-current={item.accent ? 'true' : undefined}
+   314→                  className={`whitespace-nowrap rounded-sm font-mono text-xs uppercase tracking-[0.18em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-brand md:text-sm ${
+   315→                    item.accent ? 'font-semibold text-accent-brand' : 'text-white/80 hover:text-white'
+   316→                  }`}
+   317→                >
+   318→                  {item.label}
+   319→                </button>
+   320→              </li>
+   321→            ))}
+   322→          </ul>
+   323→        ) : null}
+   324→      </div>
+   325→    </nav>
+   326→  );
+   327→}
+   328→
+   329→// ─── Hero slide builders ───────────────────────────────────────────────
+   330→
+   331→function bannerSlides(banners: PublicBanner[], navigate: (r: WebsiteRoute) => void): Slide[] {
+   332→  return banners.map((b) => {
+   333→    const action = b.ctaLabel
+   334→      ? {
+   335→          label: b.ctaLabel,
+   336→          onSelect: () => navigate(ctaRoute(b.ctaView)),
+   337→        }
+   338→      : undefined;
+   339→    return {
+   340→      key: b.id,
+   341→      image: b.imageUrl,
+   342→      kicker: SHOWROOM.tagline,
+   343→      title: b.title,
+   344→      blurb: b.subtitle ?? 'Visit us at Buddha Chowk, Pokhara.',
+   345→      actions: action ? [action] : undefined,
+   346→    };
+   347→  });
+   348→}
+   349→
+   350→function listingSlides(listings: PublicMotorcycleCard[], navigate: (r: WebsiteRoute) => void): Slide[] {
+   351→  return listings.slice(0, 5).map((l) => ({
+   352→    key: l.id,
+   353→    image: l.images[0] ?? null,
+   354→    kicker: `${l.brand ?? 'CFMoto'} · ${l.year ?? ''}`.trim(),
+   355→    title: l.model ?? 'CFMoto',
+   356→    blurb: l.tagline ?? 'Book a test ride at Buddha Chowk, Pokhara.',
+   357→    actions: [
+   358→      { label: 'Explore the lineup', onSelect: () => navigate({ page: 'motorcycles' }) },
+   359→      { label: 'Book test ride', onSelect: () => navigate({ page: 'test-ride' }), variant: 'outline' as const },
+   360→    ],
+   361→  }));
+   362→}
+   363→
+   364→// ─── Featured products strip ───────────────────────────────────────────
+   365→
+   366→function FeaturedProductCard({ product, onOpen }: { product: PublicProductCard; onOpen: () => void }) {
+   367→  return (
+   368→    <article
+   369→      role="button"
+   370→      tabIndex={0}
+   371→      aria-label={`View ${product.name}`}
+   372→      onClick={onOpen}
+   373→      onKeyDown={(e) => {
+   374→        if (e.key === 'Enter' || e.key === ' ') {
+   375→          e.preventDefault();
+   376→          onOpen();
+   377→        }
+   378→      }}
+   379→      className="group flex cursor-pointer flex-col overflow-hidden rounded-lg border border-line bg-white transition duration-200 hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-brand focus-visible:ring-offset-2"
+   380→    >
+   381→      <div className="overflow-hidden">
+   382→        <SafeImage
+   383→          src={assetUrl(product.images[0] ?? null)}
+   384→          alt={product.name}
+   385→          className="aspect-[4/3] w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+   386→        />
+   387→      </div>
+   388→      <div className="flex flex-1 flex-col gap-1.5 p-4">
+   389→        <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#6f7578]">
+   390→          {product.itemType === 'SPARE_PART' ? 'Spare part' : 'Accessory'}
+   391→          {product.brand ? ` · ${product.brand}` : ''}
+   392→        </span>
+   393→        <h3 className="line-clamp-2 font-serif text-base font-semibold text-ink">{product.name}</h3>
+   394→        <p className="font-mono text-sm font-semibold text-ink">
+   395→          {product.price !== null ? formatNprSafe(product.price) : 'Price on request'}
+   396→        </p>
+   397→        <span
+   398→          className={`mt-auto text-xs ${product.inStock ? 'text-emerald-700' : 'text-warn'}`}
+   399→        >
+   400→          {product.inStock ? 'In stock' : 'Out of stock'}
+   401→        </span>
+   402→      </div>
+   403→    </article>
+   404→  );
+   405→}
+   406→
+   407→function formatNprSafe(amount: number): string {
+   408→  return 'Rs. ' + amount.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+   409→}
+   410→
+   411→// ─── Page ──────────────────────────────────────────────────────────────
+   412→
+   413→export function HomePage() {
+   414→  const { navigate } = useApp();
+   415→  const [home, setHome] = useState<PublicWebsiteHome | null>(null);
+   416→  const [accessories, setAccessories] = useState<PublicInventoryItem[]>([]);
+   417→  const [parts, setParts] = useState<PublicInventoryItem[]>([]);
+   418→  const [loading, setLoading] = useState(true);
+   419→  const [error, setError] = useState<string | null>(null);
+   420→  const [retry, setRetry] = useState(0);
+   421→
+   422→  const load = useCallback(async () => {
+   423→    setLoading(true);
+   424→    setError(null);
+   425→    try {
+   426→      const [h, a, p] = await Promise.all([
+   427→        websiteService.home(),
+   428→        publicService.accessories().catch(() => [] as PublicInventoryItem[]),
+   429→        publicService.spares().catch(() => [] as PublicInventoryItem[]),
+   430→      ]);
+   431→      setHome(h);
+   432→      setAccessories(Array.isArray(a) ? a : []);
+   433→      setParts(Array.isArray(p) ? p : []);
+   434→    } catch (err) {
+   435→      setError(err instanceof Error ? err.message : 'Failed to load content.');
+   436→    } finally {
+   437→      setLoading(false);
+   438→    }
+   439→  }, []);
+   440→
+   441→  useEffect(() => {
+   442→    void load();
+   443→  }, [load, retry]);
+   444→
+   445→  const accessoryCategories = useMemo(() => categoryRows(accessories), [accessories]);
+   446→  const partCategories = useMemo(() => categoryRows(parts), [parts]);
+   447→
+   448→  if (loading) return <HomeLoadingState />;
+   449→  if (error || !home) return <HomeErrorPanel message={error ?? 'No content.'} onRetry={() => setRetry((r) => r + 1)} />;
+   450→
+   451→  const banners = home.banners ?? [];
+   452→  const featuredMotorcycles = home.featuredMotorcycles ?? [];
+   453→  const featuredProducts = home.featuredProducts ?? [];
+   454→  const sections = home.sections ?? [];
+   455→
+   456→  // Hero priority: staff banners → featured listings → static ink panel.
+   457→  const heroSlides =
+   458→    banners.length > 0
+   459→      ? bannerSlides(banners, navigate)
+   460→      : featuredMotorcycles.length > 0
+   461→        ? listingSlides(featuredMotorcycles, navigate)
+   462→        : [];
+   463→
+   464→  return (
+   465→    <>
+   466→      {/* ── Hero — staff banners, then featured listings ──────────────── */}
+   467→      {heroSlides.length > 0 ? (
+   468→        <PhotoSlideshow
+   469→          heightClass="h-[540px] md:h-[72vh] md:min-h-[540px]"
+   470→          label="Himalayan Auto highlights"
+   471→          slides={heroSlides}
+   472→        />
+   473→      ) : (
+   474→        <section className="flex min-h-[480px] items-center bg-ink md:min-h-[62vh]">
+   475→          <div className="mx-auto w-full max-w-7xl px-4 py-16 text-center md:px-6">
+   476→            <div className="flex justify-center">
+   477→              <BrandMark />
+   478→            </div>
+   479→            <p className="mt-6 font-mono text-[11px] uppercase tracking-[0.3em] text-accent-brand md:text-xs">
+   480→              {home.settings?.tagline || SHOWROOM.tagline}
+   481→            </p>
+   482→            <h1 className="mx-auto mt-4 max-w-2xl font-serif text-4xl font-bold text-white md:text-6xl">
+   483→              The CFMoto lineup is being updated.
+   484→            </h1>
+   485→            <p className="mx-auto mt-4 max-w-md text-sm leading-relaxed text-white/70">
+   486→              Fresh stock is on its way to Buddha Chowk — talk to the team and we will find the right ride for you.
+   487→            </p>
+   488→            <Button
+   489→              onClick={() => navigate({ page: 'contact' })}
+   490→              className="mt-8 min-h-11 bg-accent-brand px-6 text-white hover:bg-accent-deep"
+   491→            >
+   492→              Contact the showroom
+   493→            </Button>
+   494→          </div>
+   495→        </section>
+   496→      )}
+   497→
+   498→      {/* ── Featured motorcycles (staff-starred listings) ─────────────── */}
+   499→      {featuredMotorcycles.length > 0 ? (
+   500→        <>
+   501→          <SectionBar
+   502→            ariaLabel="Featured motorcycles"
+   503→            kicker="Showroom"
+   504→            title="Featured motorcycles"
+   505→            items={[
+   506→              {
+   507→                key: 'view-all',
+   508→                label: 'View all',
+   509→                accent: true,
+   510→                onSelect: () => navigate({ page: 'motorcycles' }),
+   511→              },
+   512→            ]}
+   513→          />
+   514→          <section className="bg-white py-12 md:py-16">
+   515→            <div className="mx-auto w-full max-w-7xl px-4 md:px-6">
+   516→              <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+   517→                {featuredMotorcycles.map((l) => (
+   518→                  <Reveal key={l.id}>
+   519→                    <MotorcycleListingCard listing={l} />
+   520→                  </Reveal>
+   521→                ))}
+   522→              </div>
+   523→              <div className="mt-10 text-center">
+   524→                <Button
+   525→                  onClick={() => navigate({ page: 'motorcycles' })}
+   526→                  variant="outline"
+   527→                  className="min-h-11 border-line px-8 font-mono text-xs uppercase tracking-[0.2em]"
+   528→                >
+   529→                  View all models
+   530→                </Button>
+   531→              </div>
+   532→            </div>
+   533→          </section>
+   534→        </>
+   535→      ) : null}
+   536→
+   537→      {/* ── Staff promotional sections (HOME page content) ────────────── */}
+   538→      {sections.length > 0 ? (
+   539→        <section className="border-t border-line bg-mist py-12 md:py-16" aria-label="Promotions">
+   540→          <div className="mx-auto w-full max-w-7xl px-4 md:px-6">
+   541→            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+   542→              {sections.map((s, i) => (
+   543→                <Reveal key={s.id} delay={i * 70}>
+   544→                  <PromoSectionCard section={s} />
+   545→                </Reveal>
+   546→              ))}
+   547→            </div>
+   548→          </div>
+   549→        </section>
+   550→      ) : null}
+   551→
+   552→      {/* ── Featured gear & parts (staff-starred products) ────────────── */}
+   553→      {featuredProducts.length > 0 ? (
+   554→        <>
+   555→          <SectionBar
+   556→            ariaLabel="Featured gear and parts"
+   557→            kicker="Gear"
+   558→            title="Featured gear & parts"
+   559→            items={[
+   560→              {
+   561→                key: 'all-accessories',
+   562→                label: 'Accessories',
+   563→                accent: true,
+   564→                onSelect: () => navigate({ page: 'accessories' }),
+   565→              },
+   566→              {
+   567→                key: 'all-parts',
+   568→                label: 'Spare parts',
+   569→                onSelect: () => navigate({ page: 'parts' }),
+   570→              },
+   571→            ]}
+   572→          />
+   573→          <section className="bg-white py-12 md:py-16">
+   574→            <div className="mx-auto w-full max-w-7xl px-4 md:px-6">
+   575→              <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+   576→                {featuredProducts.slice(0, 8).map((p) => (
+   577→                  <Reveal key={p.id}>
+   578→                    <FeaturedProductCard
+   579→                      product={p}
+   580→                      onOpen={() => navigate(p.itemType === 'SPARE_PART' ? { page: 'parts' } : { page: 'accessories' })}
+   581→                    />
+   582→                  </Reveal>
+   583→                ))}
+   584→              </div>
+   585→            </div>
+   586→          </section>
+   587→        </>
+   588→      ) : null}
+   589→
+   590→      {/* ── Accessories & spare parts showcases ───────────────────────── */}
+   591→      {accessoryCategories.length > 0 ? (
+   592→        <>
+   593→          <SectionBar
+   594→            ariaLabel="Accessories"
+   595→            kicker="Gear"
+   596→            title="Accessories"
+   597→            items={[
+   598→              {
+   599→                key: 'all-accessories',
+   600→                label: 'Browse all',
+   601→                accent: true,
+   602→                onSelect: () => navigate({ page: 'accessories' }),
+   603→              },
+   604→            ]}
+   605→          />
+   606→          <section className="bg-white py-12 md:py-16">
+   607→            <div className="mx-auto w-full max-w-7xl px-4 md:px-6">
+   608→              <Reveal>
+   609→                <CategoryPanel
+   610→                  kindLabel="Accessories"
+   611→                  rows={accessoryCategories}
+   612→                  page="accessories"
+   613→                />
+   614→              </Reveal>
+   615→            </div>
+   616→          </section>
+   617→        </>
+   618→      ) : null}
+   619→
+   620→      {partCategories.length > 0 ? (
+   621→        <>
+   622→          <SectionBar
+   623→            ariaLabel="Spare parts"
+   624→            kicker="Service"
+   625→            title="Spare parts"
+   626→            items={[
+   627→              {
+   628→                key: 'all-parts',
+   629→                label: 'Browse all',
+   630→                accent: true,
+   631→                onSelect: () => navigate({ page: 'parts' }),
+   632→              },
+   633→            ]}
+   634→          />
+   635→          <section className="bg-white py-12 md:py-16">
+   636→            <div className="mx-auto w-full max-w-7xl px-4 md:px-6">
+   637→              <Reveal>
+   638→                <CategoryPanel kindLabel="Spare parts" rows={partCategories} page="parts" />
+   639→              </Reveal>
+   640→            </div>
+   641→          </section>
+   642→        </>
+   643→      ) : null}
+   644→
+   645→      {/* ── Locate us — full-bleed showroom photo ─────────────────────── */}
+   646→      <section
+   647→        aria-label="Locate us"
+   648→        className="group relative h-[500px] w-full overflow-hidden bg-ink md:h-[64vh] md:min-h-[500px]"
+   649→      >
+   650→        <div className="absolute inset-0 transition-transform duration-[1600ms] ease-out group-hover:scale-[1.045]">
+   651→          <SafeImage
+   652→            src="/images/showroom.png"
+   653→            alt={`${SHOWROOM.name} — the showroom at ${SHOWROOM.address}`}
+   654→            className="kenburns-loop h-full w-full object-cover"
+   655→          />
+   656→        </div>
+   657→        <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/45 to-ink/10" aria-hidden />
+   658→        <div className="absolute inset-x-0 bottom-0">
+   659→          <div className="mx-auto w-full max-w-7xl px-4 pb-14 md:px-6 md:pb-16">
+   660→            <p className="border-l-2 border-accent-brand pl-3 font-mono text-[11px] uppercase tracking-[0.3em] text-white/85 md:text-xs">
+   661→              Locate us
+   662→            </p>
+   663→            <h2 className="mt-3 max-w-2xl font-serif text-3xl font-bold text-white md:text-5xl">
+   664→              {home.settings?.siteTitle || SHOWROOM.name}
+   665→            </h2>
+   666→            <ul className="mt-4 flex max-w-3xl flex-wrap items-center gap-x-6 gap-y-2 text-xs text-white/85 md:text-sm">
+   667→              <li className="flex items-center gap-2">
+   668→                <MapPin className="h-4 w-4 shrink-0 text-accent-brand" aria-hidden />
+   669→                <span>{home.settings?.address || SHOWROOM.address}</span>
+   670→              </li>
+   671→              <li className="flex items-center gap-2">
+   672→                <Clock className="h-4 w-4 shrink-0 text-accent-brand" aria-hidden />
+   673→                <span>{SHOWROOM.hours}</span>
+   674→              </li>
+   675→              <li className="flex items-center gap-2">
+   676→                <Phone className="h-4 w-4 shrink-0 text-accent-brand" aria-hidden />
+   677→                <a
+   678→                  href={`tel:${(home.settings?.phone || SHOWROOM.phone).replace(/[^+\d]/g, '')}`}
+   679→                  className="transition-colors hover:text-white hover:underline"
+   680→                >
+   681→                  {home.settings?.phone || SHOWROOM.phone}
+   682→                </a>
+   683→              </li>
+   684→            </ul>
+   685→            <div className="mt-5 flex flex-wrap gap-3">
+   686→              <Button
+   687→                asChild
+   688→                className="min-h-11 bg-accent-brand px-6 text-white hover:bg-accent-deep"
+   689→              >
+   690→                <a href={`tel:${(home.settings?.phone || SHOWROOM.phone).replace(/[^+\d]/g, '')}`}>
+   691→                  <Phone className="h-4 w-4" aria-hidden /> Call the showroom
+   692→                </a>
+   693→              </Button>
+   694→              <Button
+   695→                asChild
+   696→                variant="outline"
+   697→                className="min-h-11 border-white/40 bg-transparent px-6 text-white hover:bg-white/10 hover:text-white"
+   698→              >
+   699→                <a href={SHOWROOM.mapUrl} target="_blank" rel="noreferrer">
+   700→                  Directions
+   701→                </a>
+   702→              </Button>
+   703→            </div>
+   704→          </div>
+   705→        </div>
+   706→      </section>
+   707→      <SectionBar
+   708→        ariaLabel="Locate us"
+   709→        kicker="Find us"
+   710→        title="Locate us"
+   711→        items={[
+   712→          {
+   713→            key: 'locate-showroom',
+   714→            label: 'Open in maps',
+   715→            accent: true,
+   716→            onSelect: () => window.open(SHOWROOM.mapUrl, '_blank', 'noopener,noreferrer'),
+   717→          },
+   718→        ]}
+   719→      />
+   720→
+   721→      {/* ── Test ride band ───────────────────────────────────────────── */}
+   722→      <section className="bg-accent-brand">
+   723→        <div className="mx-auto flex w-full max-w-7xl flex-col items-center justify-between gap-4 px-4 py-10 text-center md:flex-row md:px-6 md:text-left">
+   724→          <div>
+   725→            <h2 className="font-serif text-2xl font-bold text-white md:text-3xl">Ride before you decide.</h2>
+   726→            <p className="mt-1 text-sm text-white/85">Book a free test ride at Buddha Chowk.</p>
+   727→          </div>
+   728→          <Button
+   729→            onClick={() => navigate({ page: 'test-ride' })}
+   730→            className="min-h-11 shrink-0 bg-white px-6 text-ink hover:bg-mist"
+   731→          >
+   732→            Book a test ride
+   733→          </Button>
+   734→        </div>
+   735→      </section>
+   736→    </>
+   737→  );
+   738→}
+   739→
+   740→// ─── Staff promotional section card ────────────────────────────────────
+   741→
+   742→function PromoSectionCard({ section }: { section: PublicSection }) {
+   743→  const { navigate } = useApp();
+   744→  return (
+   745→    <div className="flex h-full flex-col rounded-lg border border-line bg-white p-6">
+   746→      {section.imageUrl ? (
+   747→        <div className="-mx-6 -mt-6 mb-5 overflow-hidden rounded-t-lg">
+   748→          <SafeImage
+   749→            src={assetUrl(section.imageUrl)}
+   750→            alt={section.title}
+   751→            className="aspect-[16/9] w-full object-cover"
+   752→          />
+   753→        </div>
+   754→      ) : null}
+   755→      <h3 className="font-serif text-lg font-semibold text-ink">{section.title}</h3>
+   756→      {section.body ? (
+   757→        <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-[#4c5559]">{section.body}</p>
+   758→      ) : null}
+   759→      {section.ctaLabel ? (
+   760→        <Button
+   761→          onClick={() => navigate(ctaRoute(section.ctaView))}
+   762→          variant="outline"
+   763→          className="mt-4 min-h-10 self-start border-line font-mono text-xs uppercase tracking-[0.18em]"
+   764→        >
+   765→          {section.ctaLabel}
+   766→        </Button>
+   767→      ) : null}
+   768→    </div>
+   769→  );
+   770→}
+   771→
+   772→// ─── Category showcase panel (steel gradient, no images guaranteed) ────
+   773→
+   774→function CategoryPanel({
+   775→  kindLabel,
+   776→  rows,
+   777→  page,
+   778→}: {
+   779→  kindLabel: string;
+   780→  rows: { slug: string; name: string; count: number }[];
+   781→  page: 'accessories' | 'parts';
+   782→}) {
+   783→  const { navigate } = useApp();
+   784→  return (
+   785→    <div className="overflow-hidden rounded-lg bg-gradient-to-br from-steel via-[#24313a] to-ink">
+   786→      <p className="flex items-center gap-2 border-b border-white/10 px-5 py-4 font-mono text-[10px] uppercase tracking-[0.3em] text-white/45 md:px-8">
+   787→        <Package className="h-3.5 w-3.5" aria-hidden />
+   788→        {kindLabel} · {rows.length} categor{rows.length === 1 ? 'y' : 'ies'}
+   789→      </p>
+   790→      <ul className="divide-y divide-white/10">
+   791→        {rows.map((row) => (
+   792→          <li key={row.slug}>
+   793→            <button
+   794→              type="button"
+   795→              onClick={() => navigate({ page, category: row.slug })}
+   796→              className="group flex w-full flex-wrap items-center justify-between gap-3 px-5 py-5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-brand md:px-8"
+   797→            >
+   798→              <span className="font-mono text-sm uppercase tracking-[0.2em] text-white/85 transition-colors group-hover:text-accent-brand">
+   799→                {row.name}
+   800→              </span>
+   801→              <span className="flex items-center gap-4">
+   802→                <span className="font-mono text-[11px] uppercase tracking-[0.18em] text-white/45">
+   803→                  {row.count} item{row.count === 1 ? '' : 's'}
+   804→                </span>
+   805→                <span className="flex items-center gap-1 font-mono text-[11px] uppercase tracking-[0.18em] text-accent-brand">
+   806→                  Explore
+   807→                  <ChevronRight
+   808→                    className="h-4 w-4 transition-transform group-hover:translate-x-0.5"
+   809→                    aria-hidden
+   810→                  />
+   811→                </span>
+   812→              </span>
+   813→            </button>
+   814→          </li>
+   815→        ))}
+   816→      </ul>
+   817→    </div>
+   818→  );
+   819→}
+   820→
