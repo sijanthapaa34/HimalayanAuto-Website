@@ -244,7 +244,10 @@ function SaleFormDialog({ mode, onClose, onCreated }: { mode: 'DRAFT' | 'POS'; o
 
   const subtotal = rows.reduce((acc, r) => acc + Math.max(0, rowGross(r)), 0);
   const discountVal = mode === 'DRAFT' && discount.trim() !== '' ? num(discount) : 0;
-  const vat = Math.max(0, Math.round(0.13 * (subtotal - discountVal)));
+  // Mirror the backend's recalculate(): vat = taxable * 0.13, scale 2, HALF_UP.
+  // Rounding to whole rupees here made the frontend total exceed the backend's
+  // (e.g. 1,074 vs 1,073.50) and the payment was rejected as over-balance.
+  const vat = Math.max(0, Math.round(0.13 * (subtotal - discountVal) * 100) / 100);
   const grandTotal = subtotal - discountVal + vat;
 
   // Keep POS "amount paid" in sync with the live grand total until edited.

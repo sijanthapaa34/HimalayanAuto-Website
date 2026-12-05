@@ -77,7 +77,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    if (params.get('staff')) {
+    // `?staff` (bare) or `?staff=1` both open the dashboard surface.
+    if (params.has('staff')) {
       setSurfaceState('dashboard');
       window.sessionStorage.setItem('cfm_surface', 'dashboard');
     } else {
@@ -105,6 +106,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const res = await authService.login({ email: email.trim().toLowerCase(), password });
     storeTokens(res.accessToken, res.refreshToken);
     setUser(res.user);
+    // A different account may not see the tab the previous user was on.
+    setDashboardTab('overview');
     return res.user;
   }, []);
 
@@ -121,6 +124,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     } finally {
       clearTokens();
       setUser(null);
+      setDashboardTab('overview');
     }
   }, []);
 

@@ -1205,7 +1205,8 @@ function MotorcycleDetailSheet({
 
   const meta = detail ? mcStatusMeta(detail.status) : null;
   const showActions = canManageStock || canSell;
-  const events = detail ? [...detail.events].sort((a, b) => (a.occurredAt < b.occurredAt ? 1 : -1)) : [];
+  // Backend mapper currently always sends `events: null` (contract note in types.ts).
+  const events = detail ? [...(detail.events ?? [])].sort((a, b) => (a.occurredAt < b.occurredAt ? 1 : -1)) : [];
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>

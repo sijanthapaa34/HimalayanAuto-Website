@@ -2,7 +2,12 @@
 
 /** NPR with South Asian digit grouping: NPR 12,69,900 */
 export function formatNpr(n: number, opts?: { withPrefix?: boolean }): string {
-  const grouped = n.toLocaleString('en-IN', { maximumFractionDigits: 0 });
+  // Show paisa only when the amount actually has a fractional part
+  // (backend grand totals are 2dp BigDecimal, e.g. 1,073.50).
+  const grouped = n.toLocaleString('en-IN', {
+    minimumFractionDigits: Number.isInteger(n) ? 0 : 2,
+    maximumFractionDigits: 2,
+  });
   return opts?.withPrefix === false ? grouped : `NPR ${grouped}`;
 }
 
