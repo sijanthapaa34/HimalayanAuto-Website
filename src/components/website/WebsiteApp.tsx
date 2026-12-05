@@ -306,7 +306,11 @@ export function WebsiteApp() {
           <nav className="hidden items-center gap-1 lg:flex" aria-label="Primary">
             {NAV_ITEMS.map((item) => {
               const variant = menuVariantFor(item.page);
-              const active = isNavActive(item.page) || (variant !== null && menuOpen === variant);
+              // Exactly ONE item is highlighted at a time: while a catalog
+              // panel is open only that panel's trigger reads active (the
+              // current page's item yields — the panel overlays it anyway);
+              // with no panel open the current page's item is active.
+              const active = menuOpen !== null ? menuOpen === variant : isNavActive(item.page);
               return (
                 <button
                   key={item.page}
@@ -358,7 +362,9 @@ export function WebsiteApp() {
                     aria-current={isNavActive(item.page) && !menuVariantFor(item.page) ? 'page' : undefined}
                     className={cn(
                       'block w-full rounded-md px-3 py-2.5 text-left text-sm transition-colors',
-                      isNavActive(item.page)
+                      (menuOpen !== null
+                        ? menuOpen === menuVariantFor(item.page)
+                        : isNavActive(item.page))
                         ? 'bg-white/10 text-white'
                         : 'text-white/80 hover:bg-white/5 hover:text-white',
                     )}
