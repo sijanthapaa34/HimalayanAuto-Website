@@ -1,59 +1,47 @@
 'use client';
 
-// Public landing page, modelled on the Royal Enfield style:
-//   • Full-bleed hero SLIDESHOW of the models themselves (photo + model name +
-//     short description per slide), auto-advancing with arrows/dots/swipe.
-//   • RE-style dark SECTION BARS below Events / Featured / Accessories /
-//     Spare parts — bold section name on the left, that section's items in
-//     columns separated by thin dividers (event names / bike name / categories).
-//   • EVENTS rendered as a full-bleed slideshow of huge event photos
-//     (dashboard-managed); picking a name in the bar jumps to that slide.
-//   • Photos are alive: a slow Ken Burns pan/zoom on every active slide and
-//     a gentle zoom-in while hovering.
-//   • The featured "showpiece" bike is a single full-bleed photo — no detail
-//     grid on the home page.
-//   • Accessories & spare parts as category slideshows (same style as
-//     events): one slide per category — a single photo, the category's
-//     items as description, and an Explore button that opens the listing
-//     pre-filtered to that category.
-//   • "Locate us" — full-bleed showroom photo with the same overlay caption
-//     language (mono kicker, serif title, accent CTAs) and a section bar
-//     below, so it reads as one continuous page.
-// Everything is driven by the central database / dashboard content — no
-// hardcoded inventory or copy.
+// Public landing page — dark editorial layout driven entirely by the Spring
+// backend public endpoints (motorcycle UNITS + accessories + spares):
+//   • Full-bleed hero SLIDESHOW of up to 5 distinct models (photo + brand/year
+//     kicker + model name), auto-advancing with arrows/dots/swipe and a slow
+//     Ken Burns pan on the active slide.
+//   • "Current models" — up to 6 model cards (units grouped by modelSlug).
+//   • Accessories & Spare parts showcases — one steel-gradient panel per kind
+//     with a row per category (no images are guaranteed on products).
+//   • "Locate us" — full-bleed showroom photo with address/hours/phone CTAs.
+//   • Accent test-ride band.
+// No hardcoded inventory or copy; when the backend has no AVAILABLE units the
+// hero degrades to a static ink panel.
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
   Clock,
   MapPin,
-  MessageCircle,
   Phone,
   TriangleAlert,
 } from 'lucide-react';
-import { apiGet } from '@/lib/client-api';
-import type { PublicMotorcycle, PublicProduct, SiteContentMap } from '@/lib/types';
+import { publicService } from '@/lib/backend/services';
+import type { PublicInventoryItem, PublicMotorcycle } from '@/lib/backend/types';
+import { assetUrl } from '@/lib/backend/client';
+import { SHOWROOM } from '@/lib/site-identity';
 import { useApp } from '@/components/providers/AppProvider';
+import { BrandMark } from '@/components/brand/BrandMark';
 import { SafeImage } from '@/components/SafeImage';
+import { Reveal } from '@/components/website/Reveal';
+import { groupUnitsByModel, MotorcycleCard, type ModelSummary } from '@/components/website/MotorcycleCard';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { CATEGORY_LABELS } from '@/lib/public-status';
 
 // ─── Small helpers ─────────────────────────────────────────────────────
 
-/** First paragraph of a description, trimmed to a teaser length. */
-function shortBlurb(text: string, max = 150): string {
-  const first = text
-    .split('\n')
-    .map((s) => s.trim())
-    .filter(Boolean)[0] ?? '';
-  if (first.length <= max) return first;
-  const cut = first.slice(0, max);
-  return `${cut.slice(0, Math.max(cut.lastIndexOf(' '), 60))}…`;
+interface HomeErrorPanelProps {
+  message: string;
+  onRetry: () => void;
 }
 
-function HomeErrorPanel({ message, onRetry }: { message: string; onRetry: () => void }) {
+function HomeErrorPanel({ message, onRetry }: HomeErrorPanelProps) {
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-16 md:px-6 md:py-24">
       <div className="mx-auto flex max-w-md flex-col items-center rounded-lg border border-line bg-mist p-8 text-center">
@@ -73,62 +61,61 @@ function HomeErrorPanel({ message, onRetry }: { message: string; onRetry: () => 
 
 function HomeLoadingState() {
   return (
-    <div aria-hidden>
-      <Skeleton className="h-[540px] w-full rounded-none md:h-[72vh] md:min-h-[540px]" />
-      <Skeleton className="h-[500px] w-full rounded-none md:h-[64vh] md:min-h-[500px]" />
-      <Skeleton className="h-[480px] w-full rounded-none md:h-[62vh] md:min-h-[480px]" />
-      <Skeleton className="h-[500px] w-full rounded-none md:h-[64vh] md:min-h-[500px]" />
-      <Skeleton className="h-[500px] w-full rounded-none md:h-[64vh] md:min-h-[500px]" />
+    <div aria-hidden className="bg-ink">
+      <Skeleton className="h-[540px] w-full rounded-none bg-white/10 md:h-[72vh] md:min-h-[540px]" />
+      <div className="mx-auto w-full max-w-7xl px-4 py-12 md:px-6 md:py-16">
+        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <Skeleton key={i} className="h-80 rounded-lg bg-white/10" />
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
 
-// ─── Photo slideshow (shared by the hero and the events section) ──────
+/** Distinct categories (slug → name + item count) in encounter order. */
+function categoryRows(items: PublicInventoryItem[]): { slug: string; name: string; count: number }[] {
+  const seen = new Map<string, { slug: string; name: string; count: number }>();
+  for (const item of items) {
+    if (!item.categorySlug) continue;
+    const entry = seen.get(item.categorySlug);
+    if (entry) entry.count += 1;
+    else seen.set(item.categorySlug, { slug: item.categorySlug, name: item.categoryName ?? item.categorySlug, count: 1 });
+  }
+  return Array.from(seen.values());
+}
+
+// ─── Photo slideshow (hero) ────────────────────────────────────────────
+
+interface SlideAction {
+  label: string;
+  onSelect: () => void;
+  variant?: 'primary' | 'outline';
+}
 
 interface Slide {
   key: string;
-  image: string;
+  image: string | null;
   kicker: string;
   title: string;
   blurb: string;
-  location?: string;
-  action?: { label: string; onSelect: () => void };
+  actions?: SlideAction[];
 }
 
-function PhotoSlideshow({
-  slides,
-  heightClass,
-  label,
-  activeIndex,
-  onActiveChange,
-}: {
+function PhotoSlideshow({ slides, heightClass, label }: {
   slides: Slide[];
   heightClass: string;
   label: string;
-  /** When provided together with onActiveChange, the selected slide is
-      controlled from outside (e.g. the Events bar above the slideshow). */
-  activeIndex?: number;
-  onActiveChange?: (index: number) => void;
 }) {
-  const [internalActive, setInternalActive] = useState(0);
+  const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
   const touchStartX = useRef<number | null>(null);
   const count = slides.length;
 
-  const controlled = activeIndex !== undefined && onActiveChange !== undefined;
-  const active = controlled ? (activeIndex as number) : internalActive;
-
-  const setActive = useCallback(
-    (update: (prev: number) => number) => {
-      if (controlled) onActiveChange?.(update(activeIndex as number));
-      else setInternalActive(update);
-    },
-    [controlled, onActiveChange, activeIndex],
-  );
-
   const go = useCallback(
     (dir: 1 | -1) => setActive((a) => (a + dir + count) % count),
-    [setActive, count],
+    [count],
   );
 
   // Auto-advance every 6s. The timer restarts whenever `active` changes
@@ -138,7 +125,7 @@ function PhotoSlideshow({
     if (paused || count <= 1) return;
     const timer = setInterval(() => setActive((a) => (a + 1) % count), 6000);
     return () => clearInterval(timer);
-  }, [paused, count, active, setActive]);
+  }, [paused, count, active]);
 
   return (
     <section
@@ -196,19 +183,29 @@ function PhotoSlideshow({
               <p className="mt-3 max-w-xl text-sm leading-relaxed text-white/85 line-clamp-3 md:text-base">
                 {slide.blurb}
               </p>
-              {slide.location ? (
-                <p className="mt-2.5 flex items-center gap-1.5 text-xs text-white/80 md:text-sm">
-                  <MapPin className="h-4 w-4 shrink-0 text-accent-brand" aria-hidden />
-                  {slide.location}
-                </p>
-              ) : null}
-              {slide.action ? (
-                <Button
-                  onClick={slide.action.onSelect}
-                  className="mt-5 min-h-11 bg-accent-brand px-6 text-white hover:bg-accent-deep"
-                >
-                  {slide.action.label}
-                </Button>
+              {slide.actions && slide.actions.length > 0 ? (
+                <div className="mt-5 flex flex-wrap gap-3">
+                  {slide.actions.map((action) =>
+                    action.variant === 'outline' ? (
+                      <Button
+                        key={action.label}
+                        variant="outline"
+                        onClick={action.onSelect}
+                        className="min-h-11 border-white/40 bg-transparent px-6 text-white hover:bg-white/10 hover:text-white"
+                      >
+                        {action.label}
+                      </Button>
+                    ) : (
+                      <Button
+                        key={action.label}
+                        onClick={action.onSelect}
+                        className="min-h-11 bg-accent-brand px-6 text-white hover:bg-accent-deep"
+                      >
+                        {action.label}
+                      </Button>
+                    ),
+                  )}
+                </div>
               ) : null}
             </div>
           </div>
@@ -241,7 +238,7 @@ function PhotoSlideshow({
                 role="tab"
                 aria-selected={i === active}
                 aria-label={`Go to slide ${i + 1} — ${slide.title}`}
-                onClick={() => setActive(() => i)}
+                onClick={() => setActive(i)}
                 className={`h-2.5 rounded-full transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-brand focus-visible:ring-offset-1 focus-visible:ring-offset-ink ${
                   i === active ? 'w-7 bg-accent-brand' : 'w-2.5 bg-white/50 hover:bg-white/80'
                 }`}
@@ -264,10 +261,12 @@ interface BarItem {
 }
 
 function SectionBar({
+  kicker,
   title,
   items = [],
   ariaLabel,
 }: {
+  kicker?: string;
   title: string;
   items?: BarItem[];
   ariaLabel: string;
@@ -275,9 +274,14 @@ function SectionBar({
   return (
     <nav aria-label={ariaLabel} className="bg-ink text-white">
       <div className="mx-auto flex w-full max-w-7xl items-center gap-x-5 px-4 py-4 md:gap-x-7 md:px-6 md:py-5">
-        <h2 className="shrink-0 font-serif text-xl font-bold md:text-2xl">{title}</h2>
+        <div className="shrink-0">
+          {kicker ? (
+            <p className="font-mono text-[10px] uppercase tracking-[0.3em] text-accent-brand">{kicker}</p>
+          ) : null}
+          <h2 className="font-mono text-lg font-bold uppercase tracking-[0.12em] md:text-xl">{title}</h2>
+        </div>
         {items.length > 0 ? (
-          <ul className="flex min-w-0 flex-1 items-center gap-x-5 overflow-x-auto py-1 [scrollbar-width:none] md:gap-x-7 [&::-webkit-scrollbar]:hidden">
+          <ul className="flex min-w-0 flex-1 items-center justify-end gap-x-5 overflow-x-auto py-1 [scrollbar-width:none] md:gap-x-7 [&::-webkit-scrollbar]:hidden">
             {items.map((item, i) => (
               <li key={item.key} className="flex shrink-0 items-center gap-x-5 md:gap-x-7">
                 {i > 0 ? <span aria-hidden className="h-4 w-px shrink-0 bg-white/25" /> : null}
@@ -285,7 +289,7 @@ function SectionBar({
                   type="button"
                   onClick={item.onSelect}
                   aria-current={item.accent ? 'true' : undefined}
-                  className={`whitespace-nowrap rounded-sm text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-brand md:text-base ${
+                  className={`whitespace-nowrap rounded-sm font-mono text-xs uppercase tracking-[0.18em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-brand md:text-sm ${
                     item.accent ? 'font-semibold text-accent-brand' : 'text-white/80 hover:text-white'
                   }`}
                 >
@@ -302,29 +306,27 @@ function SectionBar({
 
 // ─── Page ──────────────────────────────────────────────────────────────
 
-export function HomePage({ content }: { content: SiteContentMap }) {
+export function HomePage() {
   const { navigate } = useApp();
-  const [bikes, setBikes] = useState<PublicMotorcycle[]>([]);
-  const [accessories, setAccessories] = useState<PublicProduct[]>([]);
-  const [parts, setParts] = useState<PublicProduct[]>([]);
-  const [activeEvent, setActiveEvent] = useState(0);
-  const [activeAccessory, setActiveAccessory] = useState(0);
-  const [activePart, setActivePart] = useState(0);
+  const [units, setUnits] = useState<PublicMotorcycle[]>([]);
+  const [accessories, setAccessories] = useState<PublicInventoryItem[]>([]);
+  const [parts, setParts] = useState<PublicInventoryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [retry, setRetry] = useState(0);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
       const [m, a, p] = await Promise.all([
-        apiGet<{ motorcycles: PublicMotorcycle[] }>('/api/public/motorcycles'),
-        apiGet<{ products: PublicProduct[] }>('/api/public/products?kind=ACCESSORY'),
-        apiGet<{ products: PublicProduct[] }>('/api/public/products?kind=PART'),
+        publicService.motorcycles(),
+        publicService.accessories(),
+        publicService.spares(),
       ]);
-      setBikes(m.motorcycles ?? []);
-      setAccessories(a.products ?? []);
-      setParts(p.products ?? []);
+      setUnits(Array.isArray(m) ? m : []);
+      setAccessories(Array.isArray(a) ? a : []);
+      setParts(Array.isArray(p) ? p : []);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load content.');
     } finally {
@@ -334,206 +336,162 @@ export function HomePage({ content }: { content: SiteContentMap }) {
 
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, retry]);
+
+  const models = useMemo(() => groupUnitsByModel(units), [units]);
+  const accessoryCategories = useMemo(() => categoryRows(accessories), [accessories]);
+  const partCategories = useMemo(() => categoryRows(parts), [parts]);
 
   if (loading) return <HomeLoadingState />;
-  if (error) return <HomeErrorPanel message={error} onRetry={() => void load()} />;
+  if (error) return <HomeErrorPanel message={error} onRetry={() => setRetry((r) => r + 1)} />;
 
-  // Hero slideshow: the bikes themselves are the slides (featured first).
-  const featuredFlagged = bikes.filter((b) => b.featured);
-  const slideBikes = [...featuredFlagged, ...bikes.filter((b) => !b.featured)].slice(0, 5);
-  const slides: Slide[] =
-    slideBikes.length > 0
-      ? slideBikes.map((b) => ({
-          key: b.id,
-          image: b.images[0] ?? '',
-          kicker: `${CATEGORY_LABELS[b.category] ?? b.category} · ${b.year}`,
-          title: `${b.brand} ${b.name}`,
-          blurb: shortBlurb(b.description),
-        }))
-      : [
-          {
-            key: 'fallback',
-            image: content.hero_image ?? '',
-            kicker: content.hero_kicker ?? '',
-            title: content.hero_title ?? '',
-            blurb: content.hero_subtitle ?? '',
-          },
-        ];
-
-  // One showpiece bike — no full detail grid on the home page.
-  const showpiece = featuredFlagged[0] ?? bikes[0];
-  const showpieceLabel = showpiece ? `${showpiece.brand} ${showpiece.name}` : '';
-
-  // Dashboard-managed events (slots 1–3, rendered only when filled in).
-  const events = [1, 2, 3]
-    .map((n) => ({
-      title: content[`event${n}_title`] ?? '',
-      date: content[`event${n}_date`] ?? '',
-      location: content[`event${n}_location`] ?? '',
-      text: content[`event${n}_text`] ?? '',
-      image: content[`event${n}_image`] ?? '',
-    }))
-    .filter((e) => e.title.trim() !== '');
-
-  const waNumber = (content.showroom_whatsapp ?? '').replace(/[^\d]/g, '');
-
-  // Gear categories (accessories / spare parts): one slide per category —
-  // a single photo, the category's items as description, and an Explore
-  // button that opens the listing pre-filtered to that category.
-  const gearSlides = (
-    products: PublicProduct[],
-    page: 'accessories' | 'parts',
-    fallbackImage: string,
-  ): Slide[] =>
-    Array.from(new Set(products.map((p) => p.category))).map((cat, i) => {
-      const inCat = products.filter((p) => p.category === cat);
-      return {
-        key: `${page}-cat-${i}`,
-        image: inCat.find((p) => p.image)?.image || fallbackImage,
-        kicker: `${inCat.length} ${inCat.length === 1 ? 'item' : 'items'}`,
-        title: cat,
-        blurb: inCat.map((p) => p.name).join(' · '),
-        action: {
-          label: page === 'accessories' ? 'Explore accessories' : 'Explore spare parts',
-          onSelect: () => navigate({ page, category: cat }),
-        },
-      };
-    });
-
-  const accessorySlides = gearSlides(accessories, 'accessories', '/images/helmet.png');
-  const partSlides = gearSlides(parts, 'parts', '/images/brakepad.png');
+  const heroModels: ModelSummary[] = models.slice(0, 5);
+  const showcaseModels: ModelSummary[] = models.slice(0, 6);
 
   return (
     <>
-      {/* ── Hero slideshow (the models themselves) ───────────────────── */}
-      <PhotoSlideshow
-        slides={slides}
-        heightClass="h-[540px] md:h-[72vh] md:min-h-[540px]"
-        label="CFMoto model slideshow"
-      />
-
-      {/* ── Events — huge-photo slideshow, section bar below ─────────── */}
-      {events.length > 0 ? (
-        <>
-          <PhotoSlideshow
-            slides={events.map((ev, i) => ({
-              key: `event-${i}`,
-              image: ev.image || '/images/showroom.png',
-              kicker: ev.date || 'Event',
-              title: ev.title,
-              blurb: ev.text,
-              location: ev.location || undefined,
-            }))}
-            heightClass="h-[500px] md:h-[64vh] md:min-h-[500px]"
-            label="Showroom events slideshow"
-            activeIndex={Math.min(activeEvent, events.length - 1)}
-            onActiveChange={setActiveEvent}
-          />
-          <SectionBar
-            ariaLabel="Events"
-            title="Events"
-            items={events.map((ev, i) => ({
-              key: `event-nav-${i}`,
-              label: ev.title,
-              accent: i === activeEvent,
-              onSelect: () => setActiveEvent(i),
-            }))}
-          />
-        </>
-      ) : null}
-
-      {/* ── Featured motorcycle — full-bleed photo, section bar below ─── */}
-      {showpiece ? (
-        <>
-          <section
-            aria-label="Featured motorcycle"
-            className="group relative h-[480px] w-full overflow-hidden bg-ink md:h-[62vh] md:min-h-[480px]"
-          >
-            <div className="absolute inset-0 transition-transform duration-[1600ms] ease-out group-hover:scale-[1.045]">
-              <SafeImage
-                src={showpiece.images[0]}
-                alt={`${showpieceLabel} — the current showpiece at Himalayan Auto Nexus`}
-                className="kenburns-loop h-full w-full object-cover"
-              />
+      {/* ── Hero — the models themselves ──────────────────────────────── */}
+      {heroModels.length > 0 ? (
+        <PhotoSlideshow
+          heightClass="h-[540px] md:h-[72vh] md:min-h-[540px]"
+          label="CFMoto model slideshow"
+          slides={heroModels.map((m) => ({
+            key: m.modelSlug,
+            image: assetUrl(m.image),
+            kicker: `${m.brand} · ${m.year}`,
+            title: m.name,
+            blurb: 'Book a test ride at Buddha Chowk, Pokhara.',
+            actions: [
+              { label: 'Explore the lineup', onSelect: () => navigate({ page: 'motorcycles' }) },
+              {
+                label: 'Book test ride',
+                onSelect: () => navigate({ page: 'test-ride' }),
+                variant: 'outline',
+              },
+            ],
+          }))}
+        />
+      ) : (
+        /* No AVAILABLE units — static ink hero */
+        <section className="flex min-h-[480px] items-center bg-ink md:min-h-[62vh]">
+          <div className="mx-auto w-full max-w-7xl px-4 py-16 text-center md:px-6">
+            <div className="flex justify-center">
+              <BrandMark />
             </div>
-            <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/35 to-ink/5" aria-hidden />
-            <div className="absolute inset-x-0 bottom-0">
-              <div className="mx-auto w-full max-w-7xl px-4 pb-12 md:px-6 md:pb-16">
-                <p className="border-l-2 border-accent-brand pl-3 font-mono text-[11px] uppercase tracking-[0.3em] text-white/85 md:text-xs">
-                  Featured · {showpieceLabel}
-                </p>
+            <p className="mt-6 font-mono text-[11px] uppercase tracking-[0.3em] text-accent-brand md:text-xs">
+              {SHOWROOM.tagline}
+            </p>
+            <h1 className="mx-auto mt-4 max-w-2xl font-serif text-4xl font-bold text-white md:text-6xl">
+              The CFMoto lineup is being updated.
+            </h1>
+            <p className="mx-auto mt-4 max-w-md text-sm leading-relaxed text-white/70">
+              Fresh stock is on its way to Buddha Chowk — talk to the team and we will find the right ride for you.
+            </p>
+            <Button
+              onClick={() => navigate({ page: 'contact' })}
+              className="mt-8 min-h-11 bg-accent-brand px-6 text-white hover:bg-accent-deep"
+            >
+              Contact the showroom
+            </Button>
+          </div>
+        </section>
+      )}
+
+      {/* ── Current models ────────────────────────────────────────────── */}
+      {showcaseModels.length > 0 ? (
+        <>
+          <SectionBar
+            ariaLabel="Current models"
+            kicker="Showroom"
+            title="Current models"
+            items={[
+              {
+                key: 'view-all',
+                label: 'View all',
+                accent: true,
+                onSelect: () => navigate({ page: 'motorcycles' }),
+              },
+            ]}
+          />
+          <section className="bg-white py-12 md:py-16">
+            <div className="mx-auto w-full max-w-7xl px-4 md:px-6">
+              <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                {showcaseModels.map((m) => (
+                  <Reveal key={m.modelSlug}>
+                    <MotorcycleCard model={m} />
+                  </Reveal>
+                ))}
+              </div>
+              <div className="mt-10 text-center">
                 <Button
                   onClick={() => navigate({ page: 'motorcycles' })}
-                  className="mt-5 min-h-11 bg-accent-brand px-6 text-white hover:bg-accent-deep"
+                  variant="outline"
+                  className="min-h-11 border-line px-8 font-mono text-xs uppercase tracking-[0.2em]"
                 >
-                  Explore models
+                  View all models
                 </Button>
               </div>
             </div>
           </section>
+        </>
+      ) : null}
+
+      {/* ── Accessories & spare parts showcases ───────────────────────── */}
+      {accessoryCategories.length > 0 ? (
+        <>
           <SectionBar
-            ariaLabel="Featured"
-            title="Featured"
+            ariaLabel="Accessories"
+            kicker="Gear"
+            title="Accessories"
             items={[
               {
-                key: 'featured-nav',
-                label: showpieceLabel,
+                key: 'all-accessories',
+                label: 'Browse all',
                 accent: true,
-                onSelect: () => navigate({ page: 'motorcycle-detail', slug: showpiece.slug }),
+                onSelect: () => navigate({ page: 'accessories' }),
               },
             ]}
           />
+          <section className="bg-white py-12 md:py-16">
+            <div className="mx-auto w-full max-w-7xl px-4 md:px-6">
+              <Reveal>
+                <CategoryPanel
+                  kindLabel="Accessories"
+                  rows={accessoryCategories}
+                  page="accessories"
+                />
+              </Reveal>
+            </div>
+          </section>
         </>
       ) : null}
 
-      {/* ── Accessories — category slideshow, section bar below ──────── */}
-      {accessorySlides.length > 0 ? (
+      {partCategories.length > 0 ? (
         <>
-          <PhotoSlideshow
-            slides={accessorySlides}
-            heightClass="h-[500px] md:h-[64vh] md:min-h-[500px]"
-            label="Accessories category slideshow"
-            activeIndex={Math.min(activeAccessory, accessorySlides.length - 1)}
-            onActiveChange={setActiveAccessory}
-          />
-          <SectionBar
-            ariaLabel="Accessories"
-            title="Accessories"
-            items={accessorySlides.map((s, i) => ({
-              key: s.key,
-              label: s.title,
-              accent: i === activeAccessory,
-              onSelect: () => setActiveAccessory(i),
-            }))}
-          />
-        </>
-      ) : null}
-
-      {/* ── Spare parts — category slideshow, section bar below ──────── */}
-      {partSlides.length > 0 ? (
-        <>
-          <PhotoSlideshow
-            slides={partSlides}
-            heightClass="h-[500px] md:h-[64vh] md:min-h-[500px]"
-            label="Spare parts category slideshow"
-            activeIndex={Math.min(activePart, partSlides.length - 1)}
-            onActiveChange={setActivePart}
-          />
           <SectionBar
             ariaLabel="Spare parts"
+            kicker="Service"
             title="Spare parts"
-            items={partSlides.map((s, i) => ({
-              key: s.key,
-              label: s.title,
-              accent: i === activePart,
-              onSelect: () => setActivePart(i),
-            }))}
+            items={[
+              {
+                key: 'all-parts',
+                label: 'Browse all',
+                accent: true,
+                onSelect: () => navigate({ page: 'parts' }),
+              },
+            ]}
           />
+          <section className="bg-white py-12 md:py-16">
+            <div className="mx-auto w-full max-w-7xl px-4 md:px-6">
+              <Reveal>
+                <CategoryPanel kindLabel="Spare parts" rows={partCategories} page="parts" />
+              </Reveal>
+            </div>
+          </section>
         </>
       ) : null}
 
-      {/* ── Locate us — full-bleed photo + overlay caption, bar below ── */}
+      {/* ── Locate us — full-bleed showroom photo ─────────────────────── */}
       <section
         aria-label="Locate us"
         className="group relative h-[500px] w-full overflow-hidden bg-ink md:h-[64vh] md:min-h-[500px]"
@@ -541,7 +499,7 @@ export function HomePage({ content }: { content: SiteContentMap }) {
         <div className="absolute inset-0 transition-transform duration-[1600ms] ease-out group-hover:scale-[1.045]">
           <SafeImage
             src="/images/showroom.png"
-            alt={`${content.showroom_name} — the showroom at ${content.showroom_address}`}
+            alt={`${SHOWROOM.name} — the showroom at ${SHOWROOM.address}`}
             className="kenburns-loop h-full w-full object-cover"
           />
         </div>
@@ -552,34 +510,28 @@ export function HomePage({ content }: { content: SiteContentMap }) {
               Locate us
             </p>
             <h2 className="mt-3 max-w-2xl font-serif text-3xl font-bold text-white md:text-5xl">
-              {content.showroom_name}
+              {SHOWROOM.name}
             </h2>
             <ul className="mt-4 flex max-w-3xl flex-wrap items-center gap-x-6 gap-y-2 text-xs text-white/85 md:text-sm">
               <li className="flex items-center gap-2">
                 <MapPin className="h-4 w-4 shrink-0 text-accent-brand" aria-hidden />
-                <span>{content.showroom_address}</span>
+                <span>{SHOWROOM.address}</span>
               </li>
               <li className="flex items-center gap-2">
                 <Clock className="h-4 w-4 shrink-0 text-accent-brand" aria-hidden />
-                <span>{content.showroom_hours}</span>
+                <span>{SHOWROOM.hours}</span>
               </li>
               <li className="flex items-center gap-2">
                 <Phone className="h-4 w-4 shrink-0 text-accent-brand" aria-hidden />
-                <a
-                  href={`tel:${(content.showroom_phone ?? '').replace(/\s+/g, '')}`}
-                  className="transition-colors hover:text-white hover:underline"
-                >
-                  {content.showroom_phone}
+                <a href={SHOWROOM.phoneHref} className="transition-colors hover:text-white hover:underline">
+                  {SHOWROOM.phone}
                 </a>
               </li>
             </ul>
             <div className="mt-5 flex flex-wrap gap-3">
-              <Button
-                asChild
-                className="min-h-11 bg-accent-brand px-6 text-white hover:bg-accent-deep"
-              >
-                <a href={`https://wa.me/${waNumber}`} target="_blank" rel="noreferrer">
-                  <MessageCircle className="h-4 w-4" aria-hidden /> WhatsApp us
+              <Button asChild className="min-h-11 bg-accent-brand px-6 text-white hover:bg-accent-deep">
+                <a href={SHOWROOM.phoneHref}>
+                  <Phone className="h-4 w-4" aria-hidden /> Call the showroom
                 </a>
               </Button>
               <Button
@@ -587,8 +539,8 @@ export function HomePage({ content }: { content: SiteContentMap }) {
                 variant="outline"
                 className="min-h-11 border-white/40 bg-transparent px-6 text-white hover:bg-white/10 hover:text-white"
               >
-                <a href={content.showroom_map_url} target="_blank" rel="noreferrer">
-                  Get directions
+                <a href={SHOWROOM.mapUrl} target="_blank" rel="noreferrer">
+                  Directions
                 </a>
               </Button>
             </div>
@@ -597,13 +549,14 @@ export function HomePage({ content }: { content: SiteContentMap }) {
       </section>
       <SectionBar
         ariaLabel="Locate us"
+        kicker="Find us"
         title="Locate us"
         items={[
           {
             key: 'locate-showroom',
-            label: content.showroom_name,
+            label: 'Open in maps',
             accent: true,
-            onSelect: () => window.open(content.showroom_map_url, '_blank', 'noopener,noreferrer'),
+            onSelect: () => window.open(SHOWROOM.mapUrl, '_blank', 'noopener,noreferrer'),
           },
         ]}
       />
@@ -624,5 +577,53 @@ export function HomePage({ content }: { content: SiteContentMap }) {
         </div>
       </section>
     </>
+  );
+}
+
+// ─── Category showcase panel (steel gradient, no images guaranteed) ────
+
+function CategoryPanel({
+  kindLabel,
+  rows,
+  page,
+}: {
+  kindLabel: string;
+  rows: { slug: string; name: string; count: number }[];
+  page: 'accessories' | 'parts';
+}) {
+  const { navigate } = useApp();
+  return (
+    <div className="overflow-hidden rounded-lg bg-gradient-to-br from-steel via-[#24313a] to-ink">
+      <p className="border-b border-white/10 px-5 py-4 font-mono text-[10px] uppercase tracking-[0.3em] text-white/45 md:px-8">
+        {kindLabel} · {rows.length} categor{rows.length === 1 ? 'y' : 'ies'}
+      </p>
+      <ul className="divide-y divide-white/10">
+        {rows.map((row) => (
+          <li key={row.slug}>
+            <button
+              type="button"
+              onClick={() => navigate({ page, category: row.slug })}
+              className="group flex w-full flex-wrap items-center justify-between gap-3 px-5 py-5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-brand md:px-8"
+            >
+              <span className="font-mono text-sm uppercase tracking-[0.2em] text-white/85 transition-colors group-hover:text-accent-brand">
+                {row.name}
+              </span>
+              <span className="flex items-center gap-4">
+                <span className="font-mono text-[11px] uppercase tracking-[0.18em] text-white/45">
+                  {row.count} item{row.count === 1 ? '' : 's'}
+                </span>
+                <span className="flex items-center gap-1 font-mono text-[11px] uppercase tracking-[0.18em] text-accent-brand">
+                  Explore
+                  <ChevronRight
+                    className="h-4 w-4 transition-transform group-hover:translate-x-0.5"
+                    aria-hidden
+                  />
+                </span>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

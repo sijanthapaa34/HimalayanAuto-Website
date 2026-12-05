@@ -1,53 +1,60 @@
 'use client';
 
-// About page: dark hero, editorial body copy with showroom photo and static
-// stat blocks, plus a showroom info / contact card.
+// About page — static dealership story. Identity copy lives in
+// src/lib/site-identity.ts because the Spring backend has no admin API to
+// author pages (documented backend limitation). Ends with the showroom
+// contact card and the shared dark inquiry form.
 
-import { Clock, MapPin, MessageCircle, Phone } from 'lucide-react';
-import type { SiteContentMap } from '@/lib/types';
+import { Clock, Mail, MapPin, Phone } from 'lucide-react';
+import { SHOWROOM } from '@/lib/site-identity';
+import { Button } from '@/components/ui/button';
 import { useApp } from '@/components/providers/AppProvider';
 import { SafeImage } from '@/components/SafeImage';
-import { Button } from '@/components/ui/button';
+import { InquiryForm } from '@/components/website/InquiryForm';
 
+// Modest, real facts only — no invented numbers.
 const STATS: { value: string; label: string }[] = [
-  { value: '7+', label: 'models in the CFMoto Nepal lineup' },
-  { value: '100%', label: 'genuine parts & warranty' },
-  { value: 'Certified', label: 'factory-trained technicians' },
+  { value: '3', label: 'role teams — sales, service & admin' },
+  { value: '6', label: 'days a week, open at Buddha Chowk' },
+  { value: '100%', label: 'genuine CFMoto parts' },
 ];
 
-export function AboutPage({ content }: { content: SiteContentMap }) {
+export function AboutPage() {
   const { navigate } = useApp();
-  const paragraphs = (content.about_text ?? '')
-    .split('\n\n')
-    .map((p) => p.trim())
-    .filter(Boolean);
 
   return (
     <>
       {/* Hero */}
       <section className="bg-ink py-16 text-white md:py-20">
         <div className="mx-auto w-full max-w-7xl px-4 md:px-6">
-          <p className="font-mono text-xs uppercase tracking-[0.25em] text-accent-brand">About us</p>
-          <h1 className="mt-3 max-w-3xl font-serif text-3xl font-bold md:text-5xl">{content.about_title}</h1>
+          <p className="font-mono text-xs uppercase tracking-[0.25em] text-accent-brand">
+            ABOUT THE SHOWROOM
+          </p>
+          <h1 className="mt-3 max-w-3xl font-serif text-3xl font-bold md:text-5xl">
+            Riding the Himalayas, together.
+          </h1>
           <div className="mt-5 h-0.5 w-12 rounded-full bg-accent-brand" aria-hidden />
         </div>
       </section>
 
-      {/* Body */}
+      {/* Body copy + showroom photo */}
       <section className="py-14 md:py-20">
         <div className="mx-auto grid w-full max-w-7xl gap-10 px-4 md:grid-cols-2 md:px-6">
           <div>
-            {paragraphs.map((p, i) =>
-              i === 0 ? (
-                <p key={i} className="font-serif text-lg leading-relaxed text-ink">
-                  {p}
-                </p>
-              ) : (
-                <p key={i} className="mt-4 text-[15px] leading-relaxed text-[#3a4045]">
-                  {p}
-                </p>
-              ),
-            )}
+            <p className="font-serif text-lg leading-relaxed text-ink">
+              Himalayan Auto Nexus is the authorized CFMoto showroom for Pokhara, serving riders
+              across Gandaki Province from Buddha Chowk.
+            </p>
+            <p className="mt-4 text-[15px] leading-relaxed text-[#3a4045]">
+              New bikes, servicing and genuine spare parts — all under one roof. Whether you&apos;re
+              commuting the lakeside roads or touring the high passes, the team that sells you the
+              machine is the same team that keeps it running.
+            </p>
+            <p className="mt-4 text-[15px] leading-relaxed text-[#3a4045]">
+              Our technicians are factory-trained and every service follows the CFMoto workshop
+              process, so your manufacturer warranty stays valid — from the first oil change to the
+              last bolt.
+            </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Button
                 onClick={() => navigate({ page: 'motorcycles' })}
@@ -55,7 +62,11 @@ export function AboutPage({ content }: { content: SiteContentMap }) {
               >
                 Explore the lineup
               </Button>
-              <Button variant="outline" onClick={() => navigate({ page: 'contact' })} className="min-h-11">
+              <Button
+                variant="outline"
+                onClick={() => navigate({ page: 'contact' })}
+                className="min-h-11 border-[#b8c8cf] bg-transparent text-ink hover:bg-mist hover:text-ink"
+              >
                 Send us a message
               </Button>
             </div>
@@ -67,75 +78,62 @@ export function AboutPage({ content }: { content: SiteContentMap }) {
               alt="Inside the Himalayan Auto Nexus showroom"
               className="aspect-[4/3] w-full rounded-lg border border-line object-cover"
             />
-            <div className="mt-4 grid grid-cols-3 gap-3">
-              {STATS.map((s) => (
-                <div key={s.value} className="rounded-lg bg-mist p-4 text-center">
-                  <p className="font-mono text-xl font-bold text-ink md:text-2xl">{s.value}</p>
-                  <p className="mt-1 text-xs leading-snug text-[#6f7578]">{s.label}</p>
-                </div>
-              ))}
-            </div>
           </div>
         </div>
       </section>
 
-      {/* Showroom info card */}
-      <section className="pb-14 md:pb-20">
+      {/* Dark band: real static facts + contact card + inquiry desk */}
+      <section className="bg-ink py-14 text-white md:py-16">
         <div className="mx-auto w-full max-w-7xl px-4 md:px-6">
-          <div className="rounded-lg border border-line bg-mist p-6 md:p-8">
-            <div className="grid gap-8 md:grid-cols-2">
-              <div>
-                <h2 className="font-serif text-xl font-semibold text-ink">Visit our showroom</h2>
-                <ul className="mt-4 space-y-3 text-sm text-[#3a4045]">
-                  <li className="flex gap-3">
-                    <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-accent-deep" aria-hidden />
-                    <span>{content.showroom_address}</span>
-                  </li>
-                  <li className="flex gap-3">
-                    <Clock className="mt-0.5 h-4 w-4 shrink-0 text-accent-deep" aria-hidden />
-                    <span>{content.showroom_hours}</span>
-                  </li>
-                  <li className="flex gap-3">
-                    <Phone className="mt-0.5 h-4 w-4 shrink-0 text-accent-deep" aria-hidden />
-                    <a
-                      href={`tel:${(content.showroom_phone ?? '').replace(/\s+/g, '')}`}
-                      className="transition-colors hover:text-ink hover:underline"
-                    >
-                      {content.showroom_phone}
-                    </a>
-                  </li>
-                </ul>
-                <div className="mt-5 flex flex-wrap gap-3">
-                  <Button asChild className="min-h-11 bg-[#46875c] text-white hover:bg-[#38704c]">
-                    <a
-                      href={`https://wa.me/${(content.showroom_whatsapp ?? '').replace(/[^\d]/g, '')}`}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      <MessageCircle className="h-4 w-4" aria-hidden /> WhatsApp us
-                    </a>
-                  </Button>
-                  <Button asChild variant="outline" className="min-h-11">
-                    <a href={content.showroom_map_url} target="_blank" rel="noreferrer">
-                      Get directions
-                    </a>
-                  </Button>
-                </div>
+          {/* Stats strip */}
+          <div className="grid grid-cols-3 gap-3 border-b border-white/10 pb-10">
+            {STATS.map((s) => (
+              <div key={s.label} className="rounded-lg bg-white/[0.04] p-4 text-center md:p-6">
+                <p className="font-mono text-2xl font-bold text-white md:text-3xl">{s.value}</p>
+                <p className="mt-1.5 text-xs leading-snug text-white/55 md:text-[13px]">{s.label}</p>
               </div>
-              <div className="flex flex-col justify-center gap-3 rounded-lg border border-line bg-white p-6">
-                <h3 className="font-serif text-lg font-semibold text-ink">Ready to see one in person?</h3>
-                <p className="text-sm text-[#3a4045]">
-                  Book a free test ride and our team will have a bike fuelled and waiting at Buddha Chowk.
-                </p>
-                <div>
-                  <Button
-                    onClick={() => navigate({ page: 'test-ride' })}
-                    className="mt-2 min-h-11 bg-accent-brand px-5 text-white hover:bg-accent-deep"
+            ))}
+          </div>
+
+          <div className="mt-12 grid gap-10 lg:grid-cols-2 lg:gap-14">
+            {/* Showroom contact card */}
+            <div>
+              <h2 className="font-serif text-2xl font-semibold md:text-3xl">Visit our showroom</h2>
+              <ul className="mt-6 space-y-4 text-sm text-white/80">
+                <li className="flex gap-3">
+                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-accent-brand" aria-hidden />
+                  <span>{SHOWROOM.address}</span>
+                </li>
+                <li className="flex gap-3">
+                  <Clock className="mt-0.5 h-4 w-4 shrink-0 text-accent-brand" aria-hidden />
+                  <span>{SHOWROOM.hours}</span>
+                </li>
+                <li className="flex gap-3">
+                  <Phone className="mt-0.5 h-4 w-4 shrink-0 text-accent-brand" aria-hidden />
+                  <a href={SHOWROOM.phoneHref} className="font-mono transition-colors hover:text-white">
+                    {SHOWROOM.phone}
+                  </a>
+                </li>
+                <li className="flex gap-3">
+                  <Mail className="mt-0.5 h-4 w-4 shrink-0 text-accent-brand" aria-hidden />
+                  <a
+                    href={`mailto:${SHOWROOM.email}`}
+                    className="break-all transition-colors hover:text-white"
                   >
-                    Book a test ride
-                  </Button>
-                </div>
-              </div>
+                    {SHOWROOM.email}
+                  </a>
+                </li>
+              </ul>
+              <Button asChild variant="outline" className="mt-6 min-h-11 border-white/25 bg-transparent text-white hover:bg-white/10 hover:text-white">
+                <a href={SHOWROOM.mapUrl} target="_blank" rel="noreferrer">
+                  Get directions
+                </a>
+              </Button>
+            </div>
+
+            {/* Inquiry desk */}
+            <div className="rounded-lg border border-white/15 bg-white/[0.03] p-6 md:p-8">
+              <InquiryForm tone="dark" subjectType="general" />
             </div>
           </div>
         </div>
@@ -143,3 +141,5 @@ export function AboutPage({ content }: { content: SiteContentMap }) {
     </>
   );
 }
+
+export default AboutPage;

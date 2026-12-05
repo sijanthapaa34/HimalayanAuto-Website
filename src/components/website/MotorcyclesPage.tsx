@@ -1,37 +1,40 @@
 'use client';
 
 // Models listing page — the DISCOVER target from the Models selector panel.
-// A dark band shows the family chips + title, followed by the matching bikes
-// as picture cards. Without a category (e.g. footer link) every model shows.
-// Categories are derived live from published inventory, never hardcoded.
+// Fetches AVAILABLE motorcycle UNITS from the Spring backend and groups them
+// by model into picture cards. A dark band carries the mono "THE LINEUP"
+// header, the live unit/model count and a client-side search field.
+//
+// Note: `initialCategory` is kept for route-compatibility only — the public
+// backend does not expose model categories on units, so it is treated as a
+// no-op (the page always renders the full lineup).
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { SearchX, TriangleAlert } from 'lucide-react';
-import { apiGet } from '@/lib/client-api';
-import type { PublicMotorcycle } from '@/lib/types';
-import { CATEGORY_LABELS } from '@/lib/public-status';
-import { useApp } from '@/components/providers/AppProvider';
-import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
+import { Bike, Search, SearchX, TriangleAlert } from 'lucide-react';
+import { publicService } from '@/lib/backend/services';
+import type { PublicMotorcycle } from '@/lib/backend/types';
+import { groupUnitsByModel } from '@/components/website/MotorcycleCard';
 import { MotorcycleCard } from '@/components/website/MotorcycleCard';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 
-const catLabel = (category: string) => (CATEGORY_LABELS[category] ?? category).toUpperCase();
+export function MotorcyclesPage({ initialCategory: _initialCategory }: { initialCategory?: string }) {
+  void _initialCategory; // no-op — categories are not exposed on public units
 
-export function MotorcyclesPage({ initialCategory }: { initialCategory?: string }) {
-  const { navigate } = useApp();
-  const [bikes, setBikes] = useState<PublicMotorcycle[]>([]);
+  const [units, setUnits] = useState<PublicMotorcycle[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [retry, setRetry] = useState(0);
-  const [active, setActive] = useState<string | null>(initialCategory ?? null);
+  const [query, setQuery] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await apiGet<{ motorcycles: PublicMotorcycle[] }>('/api/public/motorcycles');
-      setBikes(res.motorcycles ?? []);
+      const res = await publicService.motorcycles();
+      setUnits(Array.isArray(res) ? res : []);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load models.');
     } finally {
@@ -41,66 +44,54 @@ export function MotorcyclesPage({ initialCategory }: { initialCategory?: string 
 
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, retry]);
 
-  const categories = useMemo(() => Array.from(new Set(bikes.map((b) => b.category))), [bikes]);
-  const current = active && categories.includes(active) ? active : null;
-  const models = useMemo(
-    () => (current ? bikes.filter((b) => b.category === current) : bikes),
-    [bikes, current],
-  );
+  const models = useMemo(() => groupUnitsByModel(units), [units]);
 
-  const title = current ? catLabel(current) : 'All models';
-  const countText = current
-    ? `${models.length} model${models.length === 1 ? '' : 's'} available at Buddha Chowk`
-    : `${models.length} CFMoto model${models.length === 1 ? '' : 's'} available at Buddha Chowk`;
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return models;
+    return models.filter((m) => `${m.brand} ${m.name} ${m.year}`.toLowerCase().includes(q));
+  }, [models, query]);
+
+  const modelCount = models.length;
+  const unitCount = units.length;
 
   return (
     <article>
-      {/* ── Dark family band ───────────────────────────────────────────── */}
+      {/* ── Dark lineup band ───────────────────────────────────────────── */}
       <section className="bg-ink text-white">
         <div className="mx-auto w-full max-w-7xl px-4 pb-12 pt-10 md:px-6 md:pb-14 md:pt-14">
-          <div className="flex gap-2 overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            <button
-              type="button"
-              onClick={() => setActive(null)}
-              aria-pressed={current === null}
-              className={cn(
-                'min-h-11 shrink-0 whitespace-nowrap rounded-full border px-4 font-mono text-xs uppercase tracking-[0.18em] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent-brand',
-                current === null
-                  ? 'border-accent-brand bg-accent-brand text-white'
-                  : 'border-white/20 text-white/65 hover:border-white/45 hover:text-white',
-              )}
-            >
-              All models
-            </button>
-            {categories.map((c) => {
-              const isActive = c === current;
-              return (
-                <button
-                  key={c}
-                  type="button"
-                  onClick={() => setActive(c)}
-                  aria-pressed={isActive}
-                  className={cn(
-                    'min-h-11 shrink-0 whitespace-nowrap rounded-full border px-4 font-mono text-xs uppercase tracking-[0.18em] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent-brand',
-                    isActive
-                      ? 'border-accent-brand bg-accent-brand text-white'
-                      : 'border-white/20 text-white/65 hover:border-white/45 hover:text-white',
-                  )}
-                >
-                  {catLabel(c)}
-                </button>
-              );
-            })}
-          </div>
-
-          <h1 className="mt-10 font-mono text-4xl font-bold uppercase leading-[0.95] tracking-tight break-words sm:text-5xl md:text-6xl">
-            {title}
+          <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-accent-brand md:text-xs">
+            Buddha Chowk · Pokhara
+          </p>
+          <h1 className="mt-3 font-mono text-4xl font-bold uppercase leading-[0.95] tracking-tight break-words sm:text-5xl md:text-6xl">
+            The lineup
           </h1>
           <p className="mt-4 font-mono text-xs uppercase tracking-[0.25em] text-white/55">
-            {loading ? 'Loading…' : countText}
+            {loading
+              ? 'Loading the showroom…'
+              : error
+                ? 'Genuine CFMoto motorcycles'
+                : `${modelCount} model${modelCount === 1 ? '' : 's'} · ${unitCount} unit${unitCount === 1 ? '' : 's'} at Buddha Chowk`}
           </p>
+
+          {!error ? (
+            <div className="relative mt-8 max-w-md">
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40"
+                aria-hidden
+              />
+              <Input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search models…"
+                aria-label="Search models"
+                className="min-h-11 border-white/25 bg-white/10 pl-9 text-white placeholder:text-white/40 focus-visible:ring-accent-brand"
+              />
+            </div>
+          ) : null}
         </div>
       </section>
 
@@ -127,29 +118,36 @@ export function MotorcyclesPage({ initialCategory }: { initialCategory?: string 
                 Try again
               </Button>
             </div>
-          ) : models.length === 0 ? (
-            <div className="flex flex-col items-center rounded-lg border border-line bg-mist px-6 py-14 text-center">
-              <SearchX className="h-8 w-8 text-[#6f7578]" aria-hidden />
-              <h2 className="mt-3 font-serif text-xl font-semibold text-ink">
-                {current ? `No ${title.toLowerCase()} models right now` : 'Our showroom list is being updated'}
-              </h2>
-              <p className="mt-1 text-sm text-[#6f7578]">
-                New stock arrives regularly — please check back soon or contact the showroom.
+          ) : filtered.length === 0 ? (
+            /* AdminEmpty-style empty state (dark) */
+            <div
+              className={cn(
+                'flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-white/20 bg-ink px-6 py-14 text-center',
+              )}
+            >
+              {models.length === 0 ? <Bike className="h-8 w-8 text-white/35" aria-hidden /> : <SearchX className="h-8 w-8 text-white/35" aria-hidden />}
+              <p className="font-medium text-white">
+                {models.length === 0 ? 'The lineup is being updated' : 'No models match your search'}
               </p>
-              {current ? (
-                <Button variant="outline" onClick={() => setActive(null)} className="mt-5 min-h-11">
-                  View all models
+              <p className="max-w-sm text-sm text-white/55">
+                {models.length === 0
+                  ? 'New stock arrives regularly — please check back soon or contact the showroom.'
+                  : 'Try a different search term — every listed unit is physically at Buddha Chowk.'}
+              </p>
+              {models.length > 0 ? (
+                <Button
+                  variant="outline"
+                  onClick={() => setQuery('')}
+                  className="mt-3 min-h-11 border-white/30 bg-transparent text-white hover:bg-white/10 hover:text-white"
+                >
+                  Clear search
                 </Button>
               ) : null}
             </div>
           ) : (
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {models.map((mc) => (
-                <MotorcycleCard
-                  key={mc.id}
-                  mc={mc}
-                  onOpen={(slug) => navigate({ page: 'motorcycle-detail', slug })}
-                />
+              {filtered.map((m) => (
+                <MotorcycleCard key={m.modelSlug} model={m} />
               ))}
             </div>
           )}

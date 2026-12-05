@@ -1,111 +1,60 @@
 'use client';
 
-// Owner's Manual — per-model manual downloads on the KTM dark theme, laid out
-// like the big-brand after-sales manual pages: dark hero with breadcrumb, then
-// one photo card per published motorcycle, each with its own Download button.
-// The document link comes from the bike's dashboard-managed manualUrl — every
-// model gets its own manual. Bikes without a document fall back to a WhatsApp
-// "ask the workshop" action. Header copy comes from the manual_* content keys
-// with fallbacks; nothing inventory-related is hardcoded.
+// Owner's Manual page — dark page that groups the live CFMoto lineup by model.
+// The backend has no manual-document store (documented limitation), so each
+// model card states that manuals are issued with the vehicle at delivery and
+// offers two real paths to get one: call the showroom, or ask via the
+// inquiry desk on the contact page.
 
-import { useCallback, useEffect, useState } from 'react';
-import {
-  ChevronRight,
-  Download,
-  FileText,
-  Home,
-  MessageCircle,
-  TriangleAlert,
-} from 'lucide-react';
-import { apiGet } from '@/lib/client-api';
-import type { PublicMotorcycle, SiteContentMap } from '@/lib/types';
-import { CATEGORY_LABELS } from '@/lib/public-status';
-import { useApp } from '@/components/providers/AppProvider';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { FileText, Phone, TriangleAlert } from 'lucide-react';
+import { assetUrl } from '@/lib/backend/client';
+import type { PublicMotorcycle } from '@/lib/backend/types';
+import { publicService } from '@/lib/backend/services';
+import { SHOWROOM } from '@/lib/site-identity';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { SafeImage } from '@/components/SafeImage';
-import { cn } from '@/lib/utils';
+import { useApp } from '@/components/providers/AppProvider';
 
-const catLabel = (category: string) => (CATEGORY_LABELS[category] ?? category).toUpperCase();
+const OUTLINE_DARK =
+  'min-h-11 border-white/25 bg-transparent text-white hover:bg-white/10 hover:text-white';
 
-const DOWNLOAD_CLASSES =
-  'min-h-11 rounded-none border-white/30 bg-transparent px-7 font-mono text-xs font-bold uppercase tracking-[0.22em] text-white transition-all duration-300 hover:border-accent-brand hover:bg-transparent hover:text-accent-brand';
-
-function ManualCard({ mc, whatsapp }: { mc: PublicMotorcycle; whatsapp: string }) {
+function ModelCard({ model }: { model: PublicMotorcycle }) {
   const { navigate } = useApp();
-  const image = mc.images[0] ?? '';
-  const description =
-    mc.description.trim() ||
-    `Official ${mc.brand} ${mc.name} owner's manual — controls, break-in rules, maintenance schedule and specifications.`;
-
-  const waText = encodeURIComponent(
-    `Hello Himalayan Auto Nexus, please send me the owner's manual for the ${mc.name}.`,
-  );
-  const waHref = `https://wa.me/${whatsapp.replace(/[^\d]/g, '')}?text=${waText}`;
-
   return (
-    <figure className="group relative flex h-full flex-col overflow-hidden bg-ink outline-none transition-colors duration-300 focus-within:bg-white/[0.04] hover:bg-white/[0.04]">
-      <div className="relative overflow-hidden">
-        {image ? (
-          <SafeImage
-            src={image}
-            alt={`${mc.brand} ${mc.name}`}
-            className="aspect-[4/3] w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.06]"
-          />
-        ) : (
-          <div
-            className="flex aspect-[4/3] w-full items-center justify-center bg-white/[0.04] transition-colors duration-300 group-hover:bg-white/[0.07]"
-            aria-hidden
-          >
-            <FileText
-              className="h-10 w-10 text-white/20 transition-all duration-500 group-hover:scale-110 group-hover:text-accent-brand/70"
-              strokeWidth={1.25}
-            />
-          </div>
-        )}
-        {/* Hover wash + accent sweep — same language as the After Sales tiles */}
-        <div
-          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink/70 via-ink/10 to-transparent opacity-0 transition-opacity duration-500 group-hover:opacity-100"
-          aria-hidden
-        />
-        <div
-          className="absolute bottom-0 left-0 h-[3px] w-0 bg-accent-brand transition-[width] duration-500 ease-out group-hover:w-full"
-          aria-hidden
-        />
-      </div>
-
-      <figcaption className="flex flex-1 flex-col items-center px-5 py-7 text-center md:px-6 md:py-8">
-        <h3 className="font-mono text-sm font-bold uppercase leading-snug tracking-[0.2em] text-white transition-colors duration-300 group-hover:text-accent-brand md:text-[15px]">
-          {mc.name}
-        </h3>
-        <p className="mt-1.5 font-mono text-[10px] uppercase tracking-[0.25em] text-white/45">
-          {catLabel(mc.category)} · {mc.year}
+    <figure className="group flex h-full flex-col overflow-hidden rounded-lg border border-white/10 bg-white/[0.02] outline-none transition-colors duration-300 focus-within:border-accent-brand/50 hover:border-accent-brand/50 hover:bg-white/[0.05]">
+      <SafeImage
+        src={assetUrl(model.imageUrl)}
+        alt={`${model.brandName} ${model.modelName}`}
+        className="aspect-[16/10] w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
+      />
+      <figcaption className="flex flex-1 flex-col p-5 md:p-6">
+        <h2 className="font-serif text-lg font-semibold leading-snug text-white md:text-xl">
+          {model.modelName}
+        </h2>
+        <p className="mt-1.5 font-mono text-xs uppercase tracking-[0.25em] text-white/45">
+          {model.modelYear} · {model.brandName}
         </p>
-        <p className="mt-3 line-clamp-3 text-xs leading-relaxed text-white/55 transition-colors duration-300 group-hover:text-white/80 md:text-[13px]">
-          {description}
+        <p className="mt-3 text-sm leading-relaxed text-white/60">
+          Owner&apos;s manuals are issued with the vehicle at delivery.
         </p>
-        <div className="mt-auto flex flex-1 items-end pt-5">
-          {mc.manualUrl ? (
-            <Button asChild variant="outline" className={DOWNLOAD_CLASSES}>
-              <a href={mc.manualUrl} target="_blank" rel="noreferrer" download>
-                Download <Download className="h-3.5 w-3.5" aria-hidden />
-              </a>
-            </Button>
-          ) : (
-            <Button asChild variant="outline" className={DOWNLOAD_CLASSES}>
-              <a href={waHref} target="_blank" rel="noreferrer">
-                Ask the workshop <MessageCircle className="h-3.5 w-3.5" aria-hidden />
-              </a>
-            </Button>
-          )}
+        <div className="mt-auto flex flex-wrap gap-2.5 pt-5">
+          <Button asChild className="min-h-11 bg-accent-brand px-4 text-white hover:bg-accent-deep">
+            <a href={SHOWROOM.phoneHref}>
+              <Phone className="h-4 w-4" aria-hidden /> Call the showroom
+            </a>
+          </Button>
+          <Button variant="outline" onClick={() => navigate({ page: 'contact' })} className={OUTLINE_DARK}>
+            Ask via inquiry
+          </Button>
         </div>
       </figcaption>
     </figure>
   );
 }
 
-export function OwnersManualPage({ content }: { content: SiteContentMap }) {
-  const { navigate } = useApp();
+export function OwnersManualPage() {
   const [bikes, setBikes] = useState<PublicMotorcycle[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -115,10 +64,10 @@ export function OwnersManualPage({ content }: { content: SiteContentMap }) {
     setLoading(true);
     setError(null);
     try {
-      const res = await apiGet<{ motorcycles: PublicMotorcycle[] }>('/api/public/motorcycles');
-      setBikes(res.motorcycles ?? []);
+      const list = await publicService.motorcycles();
+      setBikes(Array.isArray(list) ? list : []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load the manuals.');
+      setError(err instanceof Error && err.message ? err.message : 'Failed to load the model list.');
     } finally {
       setLoading(false);
     }
@@ -128,97 +77,79 @@ export function OwnersManualPage({ content }: { content: SiteContentMap }) {
     void load();
   }, [load, retry]);
 
-  const kicker = content.manual_kicker || 'AFTER SALES · DOCUMENTS';
-  const title = content.manual_title || "Owner's Manual";
-  const intro =
-    content.manual_text ||
-    'Every manual below matches one model — controls, break-in, maintenance schedule and specifications. Pick your machine and download.';
-  const whatsapp = content.showroom_whatsapp ?? '';
+  // One card per unique model: modelName + modelYear + imageUrl — the first
+  // stock record encountered for each modelSlug wins.
+  const models = useMemo(() => {
+    const bySlug = new Map<string, PublicMotorcycle>();
+    for (const mc of bikes) {
+      if (mc.modelSlug && !bySlug.has(mc.modelSlug)) bySlug.set(mc.modelSlug, mc);
+    }
+    return Array.from(bySlug.values());
+  }, [bikes]);
 
   return (
-    <article>
-      {/* ── Dark hero with breadcrumb ─────────────────────────────────── */}
-      <section className="bg-ink text-white">
-        <div className="mx-auto w-full max-w-7xl px-4 pb-12 pt-10 md:px-6 md:pb-14 md:pt-14">
-          <p className="font-mono text-xs uppercase tracking-[0.3em] text-accent-brand">{kicker}</p>
-          <h1 className="mt-4 font-mono text-4xl font-bold uppercase leading-[0.95] tracking-tight break-words sm:text-5xl md:text-6xl">
-            {title}
+    <article className="bg-ink text-white">
+      {/* ── Hero ─────────────────────────────────────────────────────────── */}
+      <section className="border-b border-white/10">
+        <div className="mx-auto w-full max-w-7xl px-4 pb-12 pt-14 md:px-6 md:pb-14 md:pt-20">
+          <p className="font-mono text-xs uppercase tracking-[0.3em] text-accent-brand">
+            OWNER&apos;S MANUALS
+          </p>
+          <h1 className="mt-4 max-w-3xl font-serif text-3xl font-bold leading-tight md:text-5xl">
+            Documentation for your CFMoto
           </h1>
-
-          <nav aria-label="Breadcrumb" className="mt-6 flex flex-wrap items-center gap-1 text-sm text-white/55">
-            <button
-              type="button"
-              onClick={() => navigate({ page: 'home' })}
-              aria-label="Home"
-              className="rounded p-1 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-brand"
-            >
-              <Home className="h-4 w-4" aria-hidden />
-            </button>
-            <ChevronRight className="h-3.5 w-3.5" aria-hidden />
-            <button
-              type="button"
-              onClick={() => navigate({ page: 'after-sales' })}
-              className="rounded px-1 py-0.5 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-brand"
-            >
-              After Sales
-            </button>
-            <ChevronRight className="h-3.5 w-3.5" aria-hidden />
-            <span className="px-1 text-white" aria-current="page">
-              Owner&apos;s Manual
-            </span>
-          </nav>
-
-          {intro ? (
-            <p className="mt-5 max-w-2xl text-[15px] leading-relaxed text-white/70">{intro}</p>
-          ) : null}
+          <p className="mt-5 max-w-2xl text-[15px] leading-relaxed text-white/70">
+            Printed manuals ship in the document wallet of every new CFMoto. Can&apos;t find yours?
+            The showroom keeps copies for every model we sell — call us or send an inquiry.
+          </p>
         </div>
       </section>
 
-      {/* ── Per-model manual grid ─────────────────────────────────────── */}
-      <section aria-label="Model manuals" className="bg-ink text-white">
-        <div className="mx-auto w-full max-w-7xl pb-16 md:pb-20">
+      {/* ── Per-model grid ──────────────────────────────────────────────── */}
+      <section aria-label="Models" className="py-12 md:py-16">
+        <div className="mx-auto w-full max-w-7xl px-4 md:px-6">
           {loading ? (
-            <div className="grid gap-px bg-white/10 sm:grid-cols-2 lg:grid-cols-3" aria-hidden>
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3" aria-hidden>
               {[0, 1, 2, 3, 4, 5].map((i) => (
-                <div key={i} className="bg-ink p-0">
-                  <Skeleton className="aspect-[4/3] w-full rounded-none" />
-                  <div className="space-y-3 px-6 py-8">
-                    <Skeleton className="mx-auto h-4 w-40 rounded-none bg-white/10" />
-                    <Skeleton className="mx-auto h-3 w-24 rounded-none bg-white/10" />
-                    <Skeleton className="mx-auto h-11 w-36 rounded-none bg-white/10" />
+                <div key={i} className="overflow-hidden rounded-lg border border-white/10 bg-white/[0.02]">
+                  <Skeleton className="aspect-[16/10] w-full rounded-none bg-white/10" />
+                  <div className="space-y-3 p-6">
+                    <Skeleton className="h-5 w-40 rounded-md bg-white/10" />
+                    <Skeleton className="h-3 w-24 rounded-md bg-white/10" />
+                    <Skeleton className="h-11 w-full rounded-md bg-white/10" />
                   </div>
                 </div>
               ))}
             </div>
           ) : error ? (
-            <div className="mx-4 flex flex-col items-center rounded-lg border border-white/15 bg-white/[0.03] px-6 py-14 text-center md:mx-6">
+            <div className="flex flex-col items-center rounded-lg border border-white/15 bg-white/[0.03] px-6 py-14 text-center">
               <TriangleAlert className="h-8 w-8 text-warn" aria-hidden />
               <h2 className="mt-3 font-serif text-xl font-semibold text-white">
-                We couldn&apos;t load the manuals
+                We couldn&apos;t load the model list
               </h2>
-              <p className="mt-1 text-sm text-white/60">{error} — please try again.</p>
-              <Button
-                onClick={() => setRetry((r) => r + 1)}
-                variant="outline"
-                className="mt-5 min-h-11 rounded-none border-white/30 px-6 font-mono text-xs font-bold uppercase tracking-[0.22em] text-white hover:border-accent-brand hover:text-accent-brand"
-              >
+              <p className="mt-1 max-w-md text-sm text-white/60">{error} — please check your connection and try again.</p>
+              <Button onClick={() => setRetry((r) => r + 1)} variant="outline" className={`mt-5 px-6 ${OUTLINE_DARK}`}>
                 Try again
               </Button>
             </div>
-          ) : bikes.length === 0 ? (
-            <div className="mx-4 flex flex-col items-center rounded-lg border border-white/15 bg-white/[0.03] px-6 py-14 text-center md:mx-6">
+          ) : models.length === 0 ? (
+            <div className="flex flex-col items-center rounded-lg border border-white/15 bg-white/[0.03] px-6 py-14 text-center">
               <FileText className="h-8 w-8 text-white/40" aria-hidden />
-              <h2 className="mt-3 font-serif text-xl font-semibold text-white">
-                Manuals are being uploaded
-              </h2>
-              <p className="mt-1 text-sm text-white/60">
-                Our model list is being updated — please check back soon or contact the workshop.
+              <h2 className="mt-3 font-serif text-xl font-semibold text-white">No models listed yet</h2>
+              <p className="mt-1 max-w-md text-sm text-white/60">
+                Our model list is being updated — please check back soon, or call the showroom and
+                we&apos;ll arrange a copy of your manual.
               </p>
+              <Button asChild className="mt-5 min-h-11 bg-accent-brand px-5 text-white hover:bg-accent-deep">
+                <a href={SHOWROOM.phoneHref}>
+                  <Phone className="h-4 w-4" aria-hidden /> {SHOWROOM.phone}
+                </a>
+              </Button>
             </div>
           ) : (
-            <div className="grid gap-px bg-white/10 sm:grid-cols-2 lg:grid-cols-3">
-              {bikes.map((mc) => (
-                <ManualCard key={mc.id} mc={mc} whatsapp={whatsapp} />
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {models.map((model) => (
+                <ModelCard key={model.modelSlug} model={model} />
               ))}
             </div>
           )}
@@ -227,3 +158,5 @@ export function OwnersManualPage({ content }: { content: SiteContentMap }) {
     </article>
   );
 }
+
+export default OwnersManualPage;

@@ -143,6 +143,30 @@ export function InlineSpinner({ className }: { className?: string }) {
   return <Loader2 className={cn('h-4 w-4 animate-spin', className)} aria-label="Loading" />;
 }
 
+/** Colored pill for any backend status — tone comes from `labels.ts`. */
+export function MetaBadge({ label, tone, className }: { label: string; tone: string; className?: string }) {
+  const classes: Record<string, string> = {
+    ok: 'bg-[#46875c]/10 text-[#356b47] border-[#46875c]/25',
+    warn: 'bg-[#a18347]/10 text-[#7d6436] border-[#a18347]/25',
+    bad: 'bg-[#92453e]/10 text-[#7a3932] border-[#92453e]/25',
+    info: 'bg-[#466a8e]/10 text-[#3a5878] border-[#466a8e]/25',
+    neutral: 'bg-black/5 text-[#4b5257] border-black/10',
+    accent: 'bg-[#3681a6]/10 text-[#2b6a8a] border-[#3681a6]/25',
+    purple: 'bg-[#7c5ca8]/10 text-[#5f4483] border-[#7c5ca8]/25',
+  };
+  return (
+    <span
+      className={cn(
+        'inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium',
+        classes[tone] ?? classes.neutral,
+        className,
+      )}
+    >
+      {label}
+    </span>
+  );
+}
+
 export function TableSkeleton({ rows = 5 }: { rows?: number }) {
   return (
     <div className="space-y-2" aria-busy="true" aria-label="Loading data">

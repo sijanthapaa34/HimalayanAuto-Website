@@ -1,92 +1,124 @@
 'use client';
 
-// Test ride booking page: validated request form (prefilled from a bike detail
-// page) plus a "what to bring" / hours / quick-contact sidebar.
+// Test ride booking page. Books a ride against a specific stock UNIT from the
+// Spring backend:
+//   POST /api/public/test-rides
+//   { customerName, customerPhone, customerEmail?, motorcycleId (UNIT UUID),
+//     scheduledAt (ISO instant, Nepal offset), durationMinutes?, notes? }
+// The motorcycle select is grouped by model (optgroup) and can be prefilled
+// from a model detail page via `prefillUnitId`. Sidebar content comes from
+// SHOWROOM site identity — no invented backend data.
 
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   BadgeCheck,
+  CalendarDays,
   CheckCircle2,
   Clock,
-  Footprints,
-  HardHat,
-  Loader2,
+  Hourglass,
   MapPin,
-  MessageCircle,
+  Navigation,
   Phone,
+  Route,
   TriangleAlert,
 } from 'lucide-react';
-import { toast } from 'sonner';
-import { apiGet, apiSend } from '@/lib/client-api';
-import type { PublicMotorcycle, SiteContentMap } from '@/lib/types';
-import { formatDate, formatNpr, isValidNepalPhone, todayIso } from '@/lib/format';
+import { publicService } from '@/lib/backend/services';
+import { ApiError } from '@/lib/backend/client';
+import type { PublicMotorcycle } from '@/lib/backend/types';
+import { formatDate, isValidNepalPhone, todayIso } from '@/lib/format';
+import { SHOWROOM } from '@/lib/site-identity';
 import { useApp } from '@/components/providers/AppProvider';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import { cn } from '@/lib/utils';
+import { Reveal } from '@/components/website/Reveal';
+
+const DURATIONS = [30, 45, 60, 90] as const;
+
+const SELECT_CLASS =
+  'h-11 w-full rounded-md border border-input bg-white px-3 text-sm text-ink shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20';
 
 interface BookingSuccess {
   name: string;
   phone: string;
-  bikeLabel: string;
-  date: string;
+  unitLabel: string;
+  dateIso: string;
+  time: string;
+  duration: number;
 }
 
-export function TestRidePage({
-  prefillSlug,
-  content,
-}: {
-  prefillSlug?: string;
-  content: SiteContentMap;
-}) {
-  const { navigate } = useApp();
-  const [bikes, setBikes] = useState<PublicMotorcycle[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+/** Group available units by model for the optgroup'd unit select. */
+function groupByModel(units: PublicMotorcycle[]): [string, PublicMotorcycle[]][] {
+  const map = new Map<string, PublicMotorcycle[]>();
+  for (const u of units) {
+    const arr = map.get(u.modelName) ?? [];
+    arr.push(u);
+    map.set(u.modelName, arr);
+  }
+  return [...map.entries()];
+}
 
+export function TestRidePage({ prefillUnitId }: { prefillUnitId?: string }) {
+  const { navigate } = useApp();
+  const [units, setUnits] = useState<PublicMotorcycle[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [retry, setRetry] = useState(0);
+
+  const [unitId, setUnitId] = useState('');
+  const [date, setDate] = useState(() => todayIso());
+  const [time, setTime] = useState('10:00');
+  const [duration, setDuration] = useState<string>('45');
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
-  const [slug, setSlug] = useState('');
-  const [date, setDate] = useState('');
-  const [message, setMessage] = useState('');
+  const [notes, setNotes] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState<BookingSuccess | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await apiGet<{ motorcycles: PublicMotorcycle[] }>('/api/public/motorcycles');
-      const list = res.motorcycles ?? [];
-      setBikes(list);
-      if (prefillSlug && list.some((b) => b.slug === prefillSlug)) {
-        setSlug((prev) => prev || prefillSlug);
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load motorcycles.');
-    } finally {
-      setLoading(false);
-    }
-  }, [prefillSlug]);
-
   useEffect(() => {
-    void load();
-  }, [load]);
+    document.title = `Book a Test Ride — ${SHOWROOM.name}`;
+  }, []);
+
+  // Load available units; honour the prefilled UNIT id only if it exists.
+  useEffect(() => {
+    let alive = true;
+    setLoading(true);
+    setLoadError(null);
+    (async () => {
+      try {
+        const list = await publicService.motorcycles();
+        if (!alive) return;
+        setUnits(list);
+        if (prefillUnitId && list.some((u) => u.id === prefillUnitId)) {
+          setUnitId((prev) => prev || prefillUnitId);
+        }
+      } catch (err) {
+        if (!alive) return;
+        setLoadError(
+          err instanceof ApiError || err instanceof Error
+            ? err.message
+            : 'Failed to load the motorcycle list.',
+        );
+      } finally {
+        if (alive) setLoading(false);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [prefillUnitId, retry]);
+
+  const groups = useMemo(() => groupByModel(units), [units]);
 
   function validate(): Record<string, string> {
     const errs: Record<string, string> = {};
+    if (!unitId) errs.unitId = 'Please choose a motorcycle.';
     if (!name.trim()) errs.name = 'Please enter your full name.';
     if (!isValidNepalPhone(phone)) {
       errs.phone = 'Enter a valid Nepali phone number, e.g. +977 98X XXXX XXXX.';
@@ -94,12 +126,12 @@ export function TestRidePage({
     if (email.trim() && !/^\S+@\S+\.\S+$/.test(email.trim())) {
       errs.email = 'Enter a valid email address, or leave this empty.';
     }
-    if (!slug) errs.slug = 'Please choose a motorcycle.';
     if (!date) {
-      errs.date = 'Please pick a preferred date.';
+      errs.date = 'Please pick a date.';
     } else if (date < todayIso()) {
       errs.date = 'Please pick today or a future date.';
     }
+    if (!time) errs.time = 'Please pick a start time.';
     return errs;
   }
 
@@ -111,331 +143,453 @@ export function TestRidePage({
     if (Object.keys(errs).length > 0) return;
     setSubmitting(true);
     try {
-      await apiSend('/api/public/test-rides', 'POST', {
-        name: name.trim(),
-        phone: phone.trim(),
-        email: email.trim() || undefined,
-        motorcycleSlug: slug,
-        preferredDate: date,
-        message: message.trim() || undefined,
+      // Combine date + time into an ISO instant at the Nepal offset (UTC+5:45).
+      const scheduledAt = new Date(`${date}T${time}:00+05:45`).toISOString();
+      const chosen = units.find((u) => u.id === unitId);
+      await publicService.createTestRide({
+        customerName: name.trim(),
+        customerPhone: phone.trim(),
+        ...(email.trim() ? { customerEmail: email.trim() } : {}),
+        motorcycleId: unitId,
+        scheduledAt,
+        durationMinutes: Number(duration),
+        ...(notes.trim() ? { notes: notes.trim() } : {}),
       });
-      const bike = bikes.find((b) => b.slug === slug);
       setSuccess({
         name: name.trim(),
         phone: phone.trim(),
-        bikeLabel: bike ? `${bike.brand} ${bike.name}` : slug,
-        date,
+        unitLabel: chosen
+          ? `${chosen.modelName} — ${chosen.variantName}`
+          : chosenLabel(units, unitId),
+        dateIso: scheduledAt,
+        time,
+        duration: Number(duration),
       });
-      toast.success('Test ride request received!');
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Something went wrong. Please try again.';
-      setFormError(msg);
-      toast.error(msg);
+      setFormError(
+        err instanceof ApiError || err instanceof Error
+          ? err.message
+          : 'Something went wrong. Please try again.',
+      );
     } finally {
       setSubmitting(false);
     }
   }
 
-  function reset() {
-    setName('');
-    setPhone('');
-    setEmail('');
-    setSlug('');
-    setDate('');
-    setMessage('');
+  function resetForAnother() {
+    setSuccess(null);
     setErrors({});
     setFormError(null);
-    setSuccess(null);
+    setNotes('');
+    setDate(todayIso());
+    setTime('10:00');
+    setDuration('45');
+    // Keep unitId, name, phone, email — riders often book a second machine.
   }
 
+  const selectedUnit = units.find((u) => u.id === unitId) ?? null;
+
   return (
-    <section className="py-14 md:py-20">
-      <div className="mx-auto w-full max-w-7xl px-4 md:px-6">
-        <p className="font-mono text-xs uppercase tracking-[0.25em] text-accent-brand">Book a ride</p>
-        <h1 className="mt-2 font-serif text-3xl font-bold text-ink md:text-4xl">Book a test ride</h1>
-        <p className="mt-3 max-w-2xl text-sm text-[#6f7578] md:text-base">
-          Pick a bike and a date — we&apos;ll confirm your slot by phone within working hours.
-        </p>
+    <div className="bg-mist">
+      {/* ── Ink hero band ─────────────────────────────────────────────────── */}
+      <section className="bg-ink text-white">
+        <div className="mx-auto w-full max-w-7xl px-4 py-16 md:px-6 md:py-24">
+          <Reveal>
+            <p className="flex items-center gap-3 font-mono text-xs tracking-[0.35em] text-white/70 uppercase">
+              <span className="h-px w-8 bg-accent-brand" aria-hidden />
+              Book a test ride
+            </p>
+            <h1 className="mt-4 font-serif text-4xl font-bold tracking-tight md:text-6xl">
+              Feel it on the road.
+            </h1>
+            <p className="mt-5 max-w-xl text-sm leading-relaxed text-white/60 md:text-base">
+              Pick any unit from our floor, choose a slot, and ride it the way you would at home —
+              with a showroom escort around Pokhara. We confirm every booking by phone.
+            </p>
+          </Reveal>
+        </div>
+      </section>
 
-        {loading ? (
-          <TestRideSkeleton />
-        ) : error ? (
-          <div className="mt-10 flex flex-col items-center rounded-lg border border-line bg-mist px-6 py-14 text-center">
-            <TriangleAlert className="h-8 w-8 text-warn" aria-hidden />
-            <h2 className="mt-3 font-serif text-xl font-semibold text-ink">We couldn&apos;t load the bike list</h2>
-            <p className="mt-1 text-sm text-[#6f7578]">{error} — please try again.</p>
-            <Button
-              onClick={() => void load()}
-              className="mt-5 min-h-11 bg-accent-brand px-6 text-white hover:bg-accent-deep"
-            >
-              Try again
-            </Button>
-          </div>
-        ) : (
-          <div className="mt-10 grid gap-8 lg:grid-cols-3">
-            {/* Form card */}
-            <div className="rounded-lg border border-line bg-white p-6 md:p-8 lg:col-span-2">
-              {success ? (
-                <div role="status" className="flex flex-col items-start gap-4">
-                  <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#46875c]/10">
-                    <CheckCircle2 className="h-6 w-6 text-[#46875c]" aria-hidden />
-                  </span>
-                  <div>
-                    <h2 className="font-serif text-2xl font-bold text-ink">Test ride request received!</h2>
-                    <p className="mt-1 text-sm text-[#6f7578]">
-                      Our team will call you shortly to confirm your slot.
-                    </p>
-                  </div>
-                  <dl className="w-full space-y-2 rounded-lg bg-mist p-4 text-sm">
-                    <div className="flex justify-between gap-4">
-                      <dt className="text-[#6f7578]">Rider</dt>
-                      <dd className="text-right font-medium text-ink">{success.name}</dd>
+      {/* ── Booking area — light ──────────────────────────────────────────── */}
+      <section className="py-14 md:py-20">
+        <div className="mx-auto w-full max-w-7xl px-4 md:px-6">
+          {loading ? (
+            <TestRideSkeleton />
+          ) : loadError ? (
+            <div className="mx-auto flex max-w-md flex-col items-center rounded-xl border border-line bg-white px-6 py-14 text-center">
+              <TriangleAlert className="h-8 w-8 text-warn" aria-hidden />
+              <h2 className="mt-3 font-serif text-xl font-semibold text-ink">
+                We couldn&apos;t load the motorcycle list
+              </h2>
+              <p className="mt-1 text-sm text-[#6f7578]">{loadError} — please try again.</p>
+              <div className="mt-5 flex flex-wrap justify-center gap-3">
+                <Button
+                  onClick={() => setRetry((r) => r + 1)}
+                  className="min-h-11 bg-accent-brand px-6 text-white hover:bg-accent-deep"
+                >
+                  Try again
+                </Button>
+                <a
+                  href={SHOWROOM.phoneHref}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-md border border-line bg-white px-5 text-sm font-medium text-ink transition-colors hover:bg-mist"
+                >
+                  <Phone className="h-4 w-4" aria-hidden /> {SHOWROOM.phone}
+                </a>
+              </div>
+            </div>
+          ) : units.length === 0 ? (
+            <div className="mx-auto flex max-w-md flex-col items-center rounded-xl border border-line bg-white px-6 py-14 text-center">
+              <Hourglass className="h-8 w-8 text-warn" aria-hidden />
+              <h2 className="mt-3 font-serif text-xl font-semibold text-ink">
+                No motorcycles are listed as available right now
+              </h2>
+              <p className="mt-1 text-sm text-[#6f7578]">
+                Call the showroom and we&apos;ll arrange a ride as soon as a unit is back on the floor.
+              </p>
+              <div className="mt-5 flex flex-wrap justify-center gap-3">
+                <Button asChild className="min-h-11 bg-accent-brand px-6 text-white hover:bg-accent-deep">
+                  <a href={SHOWROOM.phoneHref}>
+                    <Phone className="h-4 w-4" aria-hidden /> {SHOWROOM.phone}
+                  </a>
+                </Button>
+                <Button variant="outline" className="min-h-11" onClick={() => navigate({ page: 'motorcycles' })}>
+                  Browse the lineup
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="grid gap-8 lg:grid-cols-3">
+              {/* ── Form ────────────────────────────────────────────────── */}
+              <div className="rounded-xl border border-line bg-white p-6 md:p-8 lg:col-span-2">
+                {success ? (
+                  <div role="status" className="flex flex-col items-stretch gap-5">
+                    <div className="flex items-start gap-4 rounded-xl bg-ink p-6 text-white">
+                      <CheckCircle2 className="mt-0.5 h-7 w-7 shrink-0 text-[#8fd6ac]" aria-hidden />
+                      <div>
+                        <h2 className="font-serif text-xl font-semibold md:text-2xl">
+                          Ride booked — see you at Buddha Chowk.
+                        </h2>
+                        <p className="mt-1 text-sm text-white/65">
+                          We&apos;ll call {success.phone} during showroom hours to confirm your slot.
+                        </p>
+                      </div>
                     </div>
-                    <div className="flex justify-between gap-4">
-                      <dt className="text-[#6f7578]">Phone</dt>
-                      <dd className="text-right font-mono text-ink">{success.phone}</dd>
-                    </div>
-                    <div className="flex justify-between gap-4">
-                      <dt className="text-[#6f7578]">Motorcycle</dt>
-                      <dd className="text-right font-medium text-ink">{success.bikeLabel}</dd>
-                    </div>
-                    <div className="flex justify-between gap-4">
-                      <dt className="text-[#6f7578]">Preferred date</dt>
-                      <dd className="text-right font-mono text-ink">{formatDate(success.date)}</dd>
-                    </div>
-                  </dl>
-                  <Button variant="outline" className="min-h-11" onClick={reset}>
-                    Book another
-                  </Button>
-                </div>
-              ) : (
-                <form onSubmit={handleSubmit} noValidate className="space-y-4">
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <div className="space-y-1.5">
-                      <Label htmlFor="tr-name">
-                        Full name <span className="text-bad" aria-hidden>*</span>
-                      </Label>
-                      <Input
-                        id="tr-name"
-                        name="name"
-                        autoComplete="name"
-                        placeholder="Your full name"
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                        aria-required="true"
-                        aria-invalid={Boolean(errors.name)}
-                        className="min-h-11"
-                      />
-                      {errors.name ? <p className="text-sm text-bad">{errors.name}</p> : null}
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="tr-phone">
-                        Phone <span className="text-bad" aria-hidden>*</span>
-                      </Label>
-                      <Input
-                        id="tr-phone"
-                        name="phone"
-                        type="tel"
-                        autoComplete="tel"
-                        placeholder="+977 98X XXXX XXXX"
-                        value={phone}
-                        onChange={(e) => setPhone(e.target.value)}
-                        aria-required="true"
-                        aria-invalid={Boolean(errors.phone)}
-                        className="min-h-11"
-                      />
-                      {errors.phone ? (
-                        <p className="text-sm text-bad">{errors.phone}</p>
-                      ) : (
-                        <p className="text-xs text-[#6f7578]">We call to confirm your slot.</p>
-                      )}
+                    <dl className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-mist text-sm">
+                      <SummaryRow label="Rider" value={success.name} />
+                      <SummaryRow label="Phone" value={success.phone} mono />
+                      <SummaryRow label="Motorcycle" value={success.unitLabel} />
+                      <SummaryRow label="Date" value={formatDate(success.dateIso)} mono />
+                      <SummaryRow label="Start time" value={`${success.time} (NPT)`} mono />
+                      <SummaryRow label="Duration" value={`${success.duration} minutes`} mono />
+                    </dl>
+                    <div className="flex flex-wrap gap-3">
+                      <Button
+                        onClick={resetForAnother}
+                        className="min-h-11 bg-accent-brand px-6 text-white hover:bg-accent-deep"
+                      >
+                        Book another ride
+                      </Button>
+                      <Button asChild variant="outline" className="min-h-11">
+                        <a href={SHOWROOM.mapUrl} target="_blank" rel="noreferrer">
+                          <Navigation className="h-4 w-4" aria-hidden /> Showroom directions
+                        </a>
+                      </Button>
                     </div>
                   </div>
+                ) : (
+                  <form onSubmit={handleSubmit} noValidate className="space-y-5">
+                    <div className="grid gap-5 sm:grid-cols-2">
+                      {/* Unit — grouped by model, one option per stock unit */}
+                      <div className="space-y-1.5 sm:col-span-2">
+                        <Label htmlFor="tr-unit">
+                          Motorcycle <span className="text-bad" aria-hidden>*</span>
+                        </Label>
+                        <select
+                          id="tr-unit"
+                          name="motorcycleId"
+                          value={unitId}
+                          onChange={(e) => setUnitId(e.target.value)}
+                          aria-required="true"
+                          aria-invalid={Boolean(errors.unitId)}
+                          className={SELECT_CLASS}
+                        >
+                          <option value="" disabled>
+                            Choose a motorcycle
+                          </option>
+                          {groups.map(([modelName, modelUnits]) => (
+                            <optgroup key={modelName} label={modelName}>
+                              {modelUnits.map((u) => (
+                                <option key={u.id} value={u.id}>
+                                  {u.color
+                                    ? `${u.modelName} — ${u.variantName} (${u.color})`
+                                    : `${u.modelName} — ${u.variantName}`}
+                                </option>
+                              ))}
+                            </optgroup>
+                          ))}
+                        </select>
+                        {errors.unitId ? (
+                          <p className="text-sm text-bad">{errors.unitId}</p>
+                        ) : selectedUnit ? (
+                          <p className="text-xs text-[#6f7578]">
+                            Stock {selectedUnit.stockId} · MY{selectedUnit.modelYear}
+                          </p>
+                        ) : null}
+                      </div>
 
-                  <div className="space-y-1.5">
-                    <Label htmlFor="tr-email">
-                      Email <span className="text-xs font-normal text-[#6f7578]">(optional)</span>
-                    </Label>
-                    <Input
-                      id="tr-email"
-                      name="email"
-                      type="email"
-                      autoComplete="email"
-                      placeholder="you@example.com"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      aria-invalid={Boolean(errors.email)}
-                      className="min-h-11"
-                    />
-                    {errors.email ? <p className="text-sm text-bad">{errors.email}</p> : null}
-                  </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="tr-date">
+                          Date <span className="text-bad" aria-hidden>*</span>
+                        </Label>
+                        <Input
+                          id="tr-date"
+                          name="date"
+                          type="date"
+                          min={todayIso()}
+                          value={date}
+                          onChange={(e) => setDate(e.target.value)}
+                          aria-required="true"
+                          aria-invalid={Boolean(errors.date)}
+                          className="min-h-11"
+                        />
+                        {errors.date ? <p className="text-sm text-bad">{errors.date}</p> : null}
+                      </div>
 
-                  <div className="space-y-1.5">
-                    <Label htmlFor="tr-bike">
-                      Motorcycle <span className="text-bad" aria-hidden>*</span>
-                    </Label>
-                    <Select value={slug} onValueChange={(v) => setSlug(v)}>
-                      <SelectTrigger id="tr-bike" aria-label="Choose a motorcycle" className="min-h-11 w-full">
-                        <SelectValue placeholder={bikes.length > 0 ? 'Choose a motorcycle' : 'No motorcycles listed'} />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {bikes.map((b) => (
-                          <SelectItem key={b.slug} value={b.slug}>
-                            {`${b.brand} ${b.name} — ${formatNpr(b.priceNpr)}`}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    {errors.slug ? <p className="text-sm text-bad">{errors.slug}</p> : null}
-                    {bikes.length === 0 ? (
-                      <p className="text-sm text-[#6f7578]">
-                        No motorcycles are listed right now — please call us to arrange a ride.
+                      <div className="space-y-1.5">
+                        <Label htmlFor="tr-time">
+                          Start time <span className="text-bad" aria-hidden>*</span>
+                        </Label>
+                        <Input
+                          id="tr-time"
+                          name="time"
+                          type="time"
+                          step={900}
+                          value={time}
+                          onChange={(e) => setTime(e.target.value)}
+                          aria-required="true"
+                          aria-invalid={Boolean(errors.time)}
+                          className="min-h-11"
+                        />
+                        {errors.time ? (
+                          <p className="text-sm text-bad">{errors.time}</p>
+                        ) : (
+                          <p className="text-xs text-[#6f7578]">Nepal time (UTC+5:45).</p>
+                        )}
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <Label htmlFor="tr-duration">Duration</Label>
+                        <select
+                          id="tr-duration"
+                          name="duration"
+                          value={duration}
+                          onChange={(e) => setDuration(e.target.value)}
+                          className={SELECT_CLASS}
+                        >
+                          {DURATIONS.map((d) => (
+                            <option key={d} value={d}>
+                              {d} minutes
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <Label htmlFor="tr-name">
+                          Full name <span className="text-bad" aria-hidden>*</span>
+                        </Label>
+                        <Input
+                          id="tr-name"
+                          name="name"
+                          autoComplete="name"
+                          placeholder="Your full name"
+                          value={name}
+                          onChange={(e) => setName(e.target.value)}
+                          aria-required="true"
+                          aria-invalid={Boolean(errors.name)}
+                          className="min-h-11"
+                        />
+                        {errors.name ? <p className="text-sm text-bad">{errors.name}</p> : null}
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <Label htmlFor="tr-phone">
+                          Phone <span className="text-bad" aria-hidden>*</span>
+                        </Label>
+                        <Input
+                          id="tr-phone"
+                          name="phone"
+                          type="tel"
+                          autoComplete="tel"
+                          placeholder="+977 98X XXXX XXXX"
+                          value={phone}
+                          onChange={(e) => setPhone(e.target.value)}
+                          aria-required="true"
+                          aria-invalid={Boolean(errors.phone)}
+                          className="min-h-11"
+                        />
+                        {errors.phone ? (
+                          <p className="text-sm text-bad">{errors.phone}</p>
+                        ) : (
+                          <p className="text-xs text-[#6f7578]">We call to confirm your slot.</p>
+                        )}
+                      </div>
+
+                      <div className="space-y-1.5 sm:col-span-2">
+                        <Label htmlFor="tr-email">
+                          Email <span className="text-xs font-normal text-[#6f7578]">(optional)</span>
+                        </Label>
+                        <Input
+                          id="tr-email"
+                          name="email"
+                          type="email"
+                          autoComplete="email"
+                          placeholder="you@example.com"
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
+                          aria-invalid={Boolean(errors.email)}
+                          className="min-h-11"
+                        />
+                        {errors.email ? <p className="text-sm text-bad">{errors.email}</p> : null}
+                      </div>
+
+                      <div className="space-y-1.5 sm:col-span-2">
+                        <Label htmlFor="tr-notes">
+                          Notes <span className="text-xs font-normal text-[#6f7578]">(optional)</span>
+                        </Label>
+                        <Textarea
+                          id="tr-notes"
+                          name="notes"
+                          rows={4}
+                          placeholder="Anything we should know? Experience level, preferred route…"
+                          value={notes}
+                          onChange={(e) => setNotes(e.target.value)}
+                        />
+                      </div>
+                    </div>
+
+                    {formError ? (
+                      <p
+                        role="alert"
+                        className="flex items-start gap-2 rounded-md border border-[#92453e]/30 bg-[#92453e]/5 px-3 py-2 text-sm text-[#7a3a35]"
+                      >
+                        <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+                        {formError}
                       </p>
                     ) : null}
-                  </div>
 
-                  <div className="space-y-1.5">
-                    <Label htmlFor="tr-date">
-                      Preferred date <span className="text-bad" aria-hidden>*</span>
-                    </Label>
-                    <Input
-                      id="tr-date"
-                      name="preferredDate"
-                      type="date"
-                      min={todayIso()}
-                      value={date}
-                      onChange={(e) => setDate(e.target.value)}
-                      aria-required="true"
-                      aria-invalid={Boolean(errors.date)}
-                      className="min-h-11 sm:w-56"
-                    />
-                    {errors.date ? <p className="text-sm text-bad">{errors.date}</p> : null}
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label htmlFor="tr-message">
-                      Message <span className="text-xs font-normal text-[#6f7578]">(optional)</span>
-                    </Label>
-                    <Textarea
-                      id="tr-message"
-                      name="message"
-                      rows={4}
-                      placeholder="Anything we should know? Preferred time, experience level…"
-                      value={message}
-                      onChange={(e) => setMessage(e.target.value)}
-                    />
-                  </div>
-
-                  {formError ? (
-                    <p
-                      role="alert"
-                      className="flex items-start gap-2 rounded-md border border-[#92453e]/30 bg-[#92453e]/5 px-3 py-2 text-sm text-[#7a3a35]"
+                    <Button
+                      type="submit"
+                      disabled={submitting}
+                      className="min-h-11 bg-accent-brand px-8 font-mono text-xs font-bold tracking-[0.2em] text-white uppercase hover:bg-accent-deep"
                     >
-                      <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-                      {formError}
-                    </p>
-                  ) : null}
-
-                  <Button
-                    type="submit"
-                    disabled={submitting || bikes.length === 0}
-                    className="min-h-11 bg-accent-brand px-6 text-white hover:bg-accent-deep"
-                  >
-                    {submitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
-                    {submitting ? 'Sending…' : 'Request test ride'}
-                  </Button>
-                </form>
-              )}
-            </div>
-
-            {/* Sidebar */}
-            <aside className="space-y-6">
-              <div className="rounded-lg border border-line bg-white p-6">
-                <h2 className="font-serif text-lg font-semibold text-ink">What to bring</h2>
-                <ul className="mt-4 space-y-3 text-sm text-[#3a4045]">
-                  <li className="flex gap-3">
-                    <BadgeCheck className="mt-0.5 h-4 w-4 shrink-0 text-accent-deep" aria-hidden />
-                    <span>A valid riding licence</span>
-                  </li>
-                  <li className="flex gap-3">
-                    <Footprints className="mt-0.5 h-4 w-4 shrink-0 text-accent-deep" aria-hidden />
-                    <span>Closed shoes — no sandals or slippers</span>
-                  </li>
-                  <li className="flex gap-3">
-                    <HardHat className="mt-0.5 h-4 w-4 shrink-0 text-accent-deep" aria-hidden />
-                    <span>Helmet &amp; riding gear are on us</span>
-                  </li>
-                </ul>
+                      {submitting ? <CalendarDays className="h-4 w-4 animate-spin" aria-hidden /> : null}
+                      {submitting ? 'Booking…' : 'Book my test ride'}
+                    </Button>
+                  </form>
+                )}
               </div>
 
-              <div className="rounded-lg border border-line bg-mist p-6">
-                <h2 className="font-serif text-lg font-semibold text-ink">Showroom hours</h2>
-                <p className="mt-3 flex gap-3 text-sm text-[#3a4045]">
-                  <Clock className="mt-0.5 h-4 w-4 shrink-0 text-accent-deep" aria-hidden />
-                  <span>{content.showroom_hours}</span>
-                </p>
-                <p className="mt-3 flex gap-3 text-sm text-[#3a4045]">
-                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-accent-deep" aria-hidden />
-                  <span>{content.showroom_address}</span>
-                </p>
-              </div>
+              {/* ── Sidebar — dark ink card ───────────────────────────────── */}
+              <aside className="space-y-6">
+                <Reveal className="h-full">
+                  <div className="rounded-xl bg-ink p-6 text-white md:p-7">
+                    <h2 className="font-serif text-xl font-semibold">What to expect</h2>
+                    <ul className="mt-5 space-y-4 text-sm text-white/75">
+                      <li className="flex gap-3">
+                        <BadgeCheck className="mt-0.5 h-4 w-4 shrink-0 text-accent-brand" aria-hidden />
+                        <span>Bring your riding licence — we check it before you head out.</span>
+                      </li>
+                      <li className="flex gap-3">
+                        <Route className="mt-0.5 h-4 w-4 shrink-0 text-accent-brand" aria-hidden />
+                        <span>Ride with a showroom escort on roads around Pokhara.</span>
+                      </li>
+                      <li className="flex gap-3">
+                        <Clock className="mt-0.5 h-4 w-4 shrink-0 text-accent-brand" aria-hidden />
+                        <span>Plan for 30–90 minutes, depending on the route you pick.</span>
+                      </li>
+                    </ul>
 
-              <div className="rounded-lg border border-line bg-white p-6">
-                <h2 className="font-serif text-lg font-semibold text-ink">Quick contact</h2>
-                <div className="mt-4 space-y-3">
-                  <Button asChild variant="outline" className="min-h-11 w-full">
-                    <a href={`tel:${(content.showroom_phone ?? '').replace(/\s+/g, '')}`}>
-                      <Phone className="h-4 w-4" aria-hidden /> {content.showroom_phone}
-                    </a>
-                  </Button>
-                  <Button
-                    asChild
-                    className="min-h-11 w-full bg-[#46875c] text-white hover:bg-[#38704c]"
-                  >
+                    <div className="mt-7 space-y-4 border-t border-white/15 pt-6 text-sm">
+                      <p className="flex gap-3 text-white/75">
+                        <Clock className="mt-0.5 h-4 w-4 shrink-0 text-accent-brand" aria-hidden />
+                        <span>
+                          <span className="block text-[10px] tracking-[0.25em] text-white/45 uppercase">
+                            Hours
+                          </span>
+                          {SHOWROOM.hours}
+                        </span>
+                      </p>
+                      <p className="flex gap-3 text-white/75">
+                        <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-accent-brand" aria-hidden />
+                        <span>
+                          <span className="block text-[10px] tracking-[0.25em] text-white/45 uppercase">
+                            Showroom
+                          </span>
+                          {SHOWROOM.address}
+                        </span>
+                      </p>
+                      <a
+                        href={SHOWROOM.phoneHref}
+                        className="flex gap-3 text-white/75 transition-colors hover:text-white"
+                      >
+                        <Phone className="mt-0.5 h-4 w-4 shrink-0 text-accent-brand" aria-hidden />
+                        <span>
+                          <span className="block text-[10px] tracking-[0.25em] text-white/45 uppercase">
+                            Reservations
+                          </span>
+                          <span className="font-mono">{SHOWROOM.phone}</span>
+                        </span>
+                      </a>
+                    </div>
+
                     <a
-                      href={`https://wa.me/${(content.showroom_whatsapp ?? '').replace(/[^\d]/g, '')}`}
+                      href={SHOWROOM.mapUrl}
                       target="_blank"
                       rel="noreferrer"
+                      className="mt-6 inline-flex min-h-10 w-full items-center justify-center gap-2 border border-white/25 font-mono text-[11px] font-bold tracking-[0.2em] text-white uppercase transition-colors hover:bg-white/10"
                     >
-                      <MessageCircle className="h-4 w-4" aria-hidden /> WhatsApp us
+                      <Navigation className="h-4 w-4" aria-hidden />
+                      Open in maps
                     </a>
-                  </Button>
-                  <button
-                    type="button"
-                    onClick={() => navigate({ page: 'contact' })}
-                    className="w-full rounded-md px-1 py-1 text-center text-sm font-medium text-accent-brand transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-brand"
-                  >
-                    Prefer to write? Send us a message
-                  </button>
-                </div>
-              </div>
-            </aside>
-          </div>
-        )}
-      </div>
-    </section>
+                  </div>
+                </Reveal>
+              </aside>
+            </div>
+          )}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function SummaryRow({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
+  return (
+    <div className="flex items-baseline justify-between gap-4 px-5 py-3">
+      <dt className="text-[#6f7578]">{label}</dt>
+      <dd className={cn('text-right font-medium text-ink', mono && 'font-mono')}>{value}</dd>
+    </div>
   );
 }
 
 function TestRideSkeleton() {
   return (
-    <div aria-hidden className="mt-10 grid gap-8 lg:grid-cols-3">
-      <div className="space-y-4 rounded-lg border border-line p-6 md:p-8 lg:col-span-2">
-        <div className="grid gap-4 sm:grid-cols-2">
-          {[0, 1, 2, 3].map((i) => (
+    <div aria-hidden className="grid gap-8 lg:grid-cols-3">
+      <div className="space-y-5 rounded-xl border border-line bg-white p-6 md:p-8 lg:col-span-2">
+        <div className="grid gap-5 sm:grid-cols-2">
+          {[0, 1, 2, 3, 4, 5].map((i) => (
             <Skeleton key={i} className="h-16 rounded-md" />
           ))}
         </div>
-        <Skeleton className="h-16 rounded-md" />
-        <Skeleton className="h-16 rounded-md sm:w-56" />
         <Skeleton className="h-24 rounded-md" />
         <Skeleton className="h-11 w-48 rounded-md" />
       </div>
-      <div className="space-y-6">
-        {[0, 1, 2].map((i) => (
-          <Skeleton key={i} className="h-40 rounded-lg" />
-        ))}
-      </div>
+      <Skeleton className="h-[28rem] rounded-xl" />
     </div>
   );
+}
+
+/** Fallback label if the chosen unit vanished from the list between submit and render. */
+function chosenLabel(units: PublicMotorcycle[], id: string): string {
+  return units.find((u) => u.id === id)?.modelName ?? 'Selected motorcycle';
 }

@@ -1,27 +1,18 @@
 'use client';
 
-// Top-level public website shell: announcement bar, sticky charcoal header with
-// client-side navigation, page switch and footer. Fetches the editable site
-// content map once (with error / retry state).
+// Top-level public website shell: sticky charcoal header with client-side
+// navigation, page switch and footer. Every page fetches its own data from
+// the Spring backend, so the shell itself never loads anything — dealership
+// identity (address, phone, hours) is static, see src/lib/site-identity.ts.
+// The old Prisma content-map / announcement-bar system is gone.
 
 import { useCallback, useEffect, useState } from 'react';
-import {
-  Clock,
-  Facebook,
-  Instagram,
-  Mail,
-  MapPin,
-  Menu,
-  Phone,
-  TriangleAlert,
-  X,
-} from 'lucide-react';
-import { apiGet } from '@/lib/client-api';
-import type { SiteContentMap, WebsiteRoute } from '@/lib/types';
+import { Clock, Mail, MapPin, Menu, Phone, X } from 'lucide-react';
+import type { WebsiteRoute } from '@/lib/types';
+import { SHOWROOM } from '@/lib/site-identity';
 import { BrandMark } from '@/components/brand/BrandMark';
 import { useApp } from '@/components/providers/AppProvider';
 import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { AboutPage } from '@/components/website/AboutPage';
 import { ContactPage } from '@/components/website/ContactPage';
@@ -29,7 +20,6 @@ import { HomePage } from '@/components/website/HomePage';
 import { MotorcycleDetailPage } from '@/components/website/MotorcycleDetailPage';
 import { MotorcyclesPage } from '@/components/website/MotorcyclesPage';
 import { CatalogMenu, type MenuVariant } from '@/components/website/CatalogMenu';
-import { ProductDetailPage } from '@/components/website/ProductDetailPage';
 import { ProductsPage } from '@/components/website/ProductsPage';
 import { TestRidePage } from '@/components/website/TestRidePage';
 import { AfterSalesPage } from '@/components/website/AfterSalesPage';
@@ -67,7 +57,6 @@ const DEFAULT_TITLES: Record<string, string> = {
   parts: 'Spare Parts — Himalayan Auto Nexus',
   'after-sales': 'After Sales — Himalayan Auto Nexus',
   'owners-manual': "Owner's Manual — Himalayan Auto Nexus",
-  'product-detail': 'Himalayan Auto Nexus',
   about: 'About us — Himalayan Auto Nexus',
   'test-ride': 'Book a test ride — Himalayan Auto Nexus',
   contact: 'Contact — Himalayan Auto Nexus',
@@ -86,44 +75,7 @@ function LogoMark({ onHome }: { onHome: () => void }) {
   );
 }
 
-function WebsiteLoadingState() {
-  return (
-    <div aria-hidden className="mx-auto w-full max-w-7xl px-4 py-10 md:px-6 md:py-14">
-      <Skeleton className="h-[440px] w-full rounded-lg md:h-[560px]" />
-      <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-        {[0, 1, 2, 3, 4, 5].map((i) => (
-          <Skeleton key={i} className="h-72 rounded-lg" />
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function LoadErrorPanel({ message, onRetry }: { message: string; onRetry: () => void }) {
-  return (
-    <div className="mx-auto w-full max-w-7xl px-4 py-16 md:px-6 md:py-24">
-      <div className="mx-auto flex max-w-md flex-col items-center rounded-lg border border-line bg-mist p-8 text-center">
-        <TriangleAlert className="h-8 w-8 text-warn" aria-hidden />
-        <h1 className="mt-3 font-serif text-xl font-semibold text-ink">We couldn&apos;t load the site</h1>
-        <p className="mt-1 text-sm text-[#6f7578]">{message} — please check your connection and try again.</p>
-        <Button
-          onClick={onRetry}
-          className="mt-5 min-h-11 bg-accent-brand px-6 text-white hover:bg-accent-deep"
-        >
-          Try again
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-function SiteFooter({
-  content,
-  onNavigate,
-}: {
-  content: SiteContentMap;
-  onNavigate: (route: WebsiteRoute) => void;
-}) {
+function SiteFooter({ onNavigate }: { onNavigate: (route: WebsiteRoute) => void }) {
   const year = new Date().getFullYear();
   return (
     <footer className="mt-auto bg-ink text-white/70">
@@ -132,32 +84,8 @@ function SiteFooter({
           <div>
             <LogoMark onHome={() => onNavigate({ page: 'home' })} />
             <p className="mt-4 max-w-xs text-sm leading-relaxed">
-              Himalayan Auto Nexus — the authorized CFMoto showroom at Buddha Chowk-10, Pokhara.
+              {SHOWROOM.tagline} at Buddha Chowk, Pokhara.
             </p>
-            <div className="mt-4 flex gap-2">
-              {content.social_facebook ? (
-                <a
-                  href={content.social_facebook}
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label="Himalayan Auto Nexus on Facebook"
-                  className="flex h-9 w-9 items-center justify-center rounded-md border border-white/15 text-white/70 transition-colors hover:border-accent-brand hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-brand"
-                >
-                  <Facebook className="h-4 w-4" aria-hidden />
-                </a>
-              ) : null}
-              {content.social_instagram ? (
-                <a
-                  href={content.social_instagram}
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label="Himalayan Auto Nexus on Instagram"
-                  className="flex h-9 w-9 items-center justify-center rounded-md border border-white/15 text-white/70 transition-colors hover:border-accent-brand hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-brand"
-                >
-                  <Instagram className="h-4 w-4" aria-hidden />
-                </a>
-              ) : null}
-            </div>
           </div>
 
           <nav aria-label="Footer quick links">
@@ -182,24 +110,21 @@ function SiteFooter({
             <ul className="mt-4 space-y-3 text-sm">
               <li className="flex gap-2.5">
                 <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-accent-brand" aria-hidden />
-                <span>{content.showroom_address}</span>
+                <span>{SHOWROOM.address}</span>
               </li>
               <li className="flex gap-2.5">
                 <Phone className="mt-0.5 h-4 w-4 shrink-0 text-accent-brand" aria-hidden />
-                <a
-                  href={`tel:${(content.showroom_phone ?? '').replace(/\s+/g, '')}`}
-                  className="transition-colors hover:text-white"
-                >
-                  {content.showroom_phone}
+                <a href={SHOWROOM.phoneHref} className="transition-colors hover:text-white">
+                  {SHOWROOM.phone}
                 </a>
               </li>
               <li className="flex gap-2.5">
                 <Mail className="mt-0.5 h-4 w-4 shrink-0 text-accent-brand" aria-hidden />
                 <a
-                  href={`mailto:${content.showroom_email}`}
+                  href={`mailto:${SHOWROOM.email}`}
                   className="break-all transition-colors hover:text-white"
                 >
-                  {content.showroom_email}
+                  {SHOWROOM.email}
                 </a>
               </li>
             </ul>
@@ -209,77 +134,60 @@ function SiteFooter({
             <h2 className="font-mono text-xs uppercase tracking-[0.25em] text-white/50">Hours</h2>
             <p className="mt-4 flex gap-2.5 text-sm">
               <Clock className="mt-0.5 h-4 w-4 shrink-0 text-accent-brand" aria-hidden />
-              <span>{content.showroom_hours}</span>
+              <span>{SHOWROOM.hours}</span>
             </p>
-            {content.footer_note ? (
-              <p className="mt-4 text-xs leading-relaxed text-white/50">{content.footer_note}</p>
-            ) : null}
           </div>
         </div>
       </div>
 
       <div className="border-t border-white/10">
         <div className="mx-auto w-full max-w-7xl px-4 py-4 text-xs text-white/50 md:px-6">
-          <p>© {year} Himalayan Auto Nexus. All rights reserved.</p>
+          <p>© {year} {SHOWROOM.name}. All rights reserved.</p>
         </div>
       </div>
     </footer>
   );
 }
 
-function renderPage(route: WebsiteRoute, content: SiteContentMap) {
+function renderPage(route: WebsiteRoute) {
   switch (route.page) {
     case 'home':
-      return <HomePage content={content} />;
+      return <HomePage />;
     case 'motorcycles':
       return <MotorcyclesPage key={`mc-${route.category ?? 'all'}`} initialCategory={route.category} />;
     case 'motorcycle-detail':
-      return <MotorcycleDetailPage slug={route.slug ?? ''} content={content} />;
+      return <MotorcycleDetailPage slug={route.slug ?? ''} />;
     case 'accessories':
       return <ProductsPage key={`acc-${route.category ?? 'all'}`} kind="ACCESSORY" initialCategory={route.category} />;
     case 'parts':
       return <ProductsPage key={`part-${route.category ?? 'all'}`} kind="PART" initialCategory={route.category} />;
-    case 'product-detail':
-      return <ProductDetailPage slug={route.slug ?? ''} content={content} />;
     case 'after-sales':
-      return <AfterSalesPage content={content} />;
+      return <AfterSalesPage />;
     case 'owners-manual':
-      return <OwnersManualPage content={content} />;
+      return <OwnersManualPage />;
     case 'about':
-      return <AboutPage content={content} />;
+      return <AboutPage />;
     case 'test-ride':
-      return <TestRidePage prefillSlug={route.prefillSlug} content={content} />;
+      return <TestRidePage prefillUnitId={route.prefillUnitId} />;
     case 'contact':
-      return <ContactPage content={content} />;
+      return <ContactPage />;
     default:
-      return <HomePage content={content} />;
+      return <HomePage />;
   }
 }
 
 export function WebsiteApp() {
   const { route, navigate } = useApp();
-  const [content, setContent] = useState<SiteContentMap | null>(null);
-  const [contentError, setContentError] = useState<string | null>(null);
-  const [contentLoading, setContentLoading] = useState(true);
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const [menuOpen, setMenuOpen] = useState<MenuVariant | null>(null);
 
-  const loadContent = useCallback(async () => {
-    setContentLoading(true);
-    setContentError(null);
-    try {
-      const res = await apiGet<{ content: SiteContentMap }>('/api/public/site-content');
-      setContent(res.content ?? {});
-    } catch (err) {
-      setContentError(err instanceof Error ? err.message : 'Failed to load site content.');
-    } finally {
-      setContentLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void loadContent();
-  }, [loadContent]);
+  // Menu/chrome open-state, tagged with the route it was last interacted on.
+  // Navigations that don't pass through the shell's own handlers (pages call
+  // navigate() directly) simply read as closed — nothing needs resetting.
+  const [openedFor, setOpenedFor] = useState<WebsiteRoute>(route);
+  const [mobileOpenRaw, setMobileOpen] = useState(false);
+  const [menuOpenRaw, setMenuOpen] = useState<MenuVariant | null>(null);
+  const chromeCurrent = openedFor === route;
+  const mobileOpen = chromeCurrent && mobileOpenRaw;
+  const menuOpen = chromeCurrent ? menuOpenRaw : null;
 
   // Default titles + scroll restoration per page (detail pages override the
   // title themselves once their own data has loaded).
@@ -288,48 +196,53 @@ export function WebsiteApp() {
     window.scrollTo({ top: 0 });
   }, [route.page]);
 
-  useEffect(() => {
-    setMobileOpen(false);
-    setMenuOpen(null);
-  }, [route]);
-
-  const go = useCallback(
-    (r: WebsiteRoute) => {
-      setMobileOpen(false);
-      navigate(r);
-    },
-    [navigate],
-  );
-
   function isNavActive(page: WebsiteRoute['page']): boolean {
     if (route.page === page) return true;
     return page === 'motorcycles' && route.page === 'motorcycle-detail';
   }
 
+  // Full navigation through the shell: chrome resets onto the destination.
+  const go = useCallback(
+    (r: WebsiteRoute) => {
+      setOpenedFor(r);
+      setMobileOpen(false);
+      setMenuOpen(null);
+      navigate(r);
+    },
+    [navigate],
+  );
+
   // Models / Accessories / Spare Parts open the dark selector panel instead
   // of navigating; every other nav item navigates directly.
   const handleNavClick = useCallback(
     (page: WebsiteRoute['page']) => {
+      const stale = openedFor !== route;
+      setOpenedFor(route);
       setMobileOpen(false);
       const variant = menuVariantFor(page);
       if (variant) {
-        setMenuOpen((cur) => (cur === variant ? null : variant));
+        setMenuOpen(stale ? variant : (cur) => (cur === variant ? null : variant));
         return;
       }
       setMenuOpen(null);
       navigate({ page });
     },
-    [navigate],
+    [navigate, openedFor, route],
   );
+
+  const toggleMobile = useCallback(() => {
+    if (openedFor !== route) {
+      // Chrome is stale — the button's visible state is "closed", so open it.
+      setOpenedFor(route);
+      setMobileOpen(true);
+      setMenuOpen(null);
+      return;
+    }
+    setMobileOpen((open) => !open);
+  }, [openedFor, route]);
 
   return (
     <div className="flex min-h-screen flex-col bg-white text-ink">
-      {content && content.announcement_active === 'true' && content.announcement_text ? (
-        <p className="bg-accent-brand px-4 py-2 text-center text-sm font-medium text-white">
-          {content.announcement_text}
-        </p>
-      ) : null}
-
       <header className="sticky top-0 z-40 border-b border-white/10 bg-ink/95 backdrop-blur">
         <div className="relative mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-3 px-4 md:px-6">
           <LogoMark onHome={() => go({ page: 'home' })} />
@@ -369,7 +282,7 @@ export function WebsiteApp() {
             <Button
               variant="ghost"
               size="icon"
-              onClick={() => setMobileOpen((open) => !open)}
+              onClick={toggleMobile}
               aria-expanded={mobileOpen}
               aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
               className="text-white hover:bg-white/10 hover:text-white lg:hidden"
@@ -417,19 +330,9 @@ export function WebsiteApp() {
         />
       </header>
 
-      <main className="flex-1">
-        {contentLoading ? (
-          <WebsiteLoadingState />
-        ) : contentError ? (
-          <LoadErrorPanel message={contentError} onRetry={() => void loadContent()} />
-        ) : content ? (
-          renderPage(route, content)
-        ) : null}
-      </main>
+      <main className="flex-1">{renderPage(route)}</main>
 
-      {content && !contentError ? (
-        <SiteFooter content={content} onNavigate={go} />
-      ) : null}
+      <SiteFooter onNavigate={go} />
     </div>
   );
 }

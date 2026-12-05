@@ -2,38 +2,53 @@
 
 // Full-screen catalog selector panel (KTM style) shared by the Models,
 // Accessories and Spare Parts nav items. Opens beneath the sticky header when
-// the matching nav item is clicked: left rail = categories (derived live from
-// published inventory, never hardcoded), centre = big category title +
-// DISCOVER (→ listing page), right = every item in the category as a text
-// row (→ detail pages). No product photography in the panel.
+// the matching nav item is clicked: left rail = the grouping (BRANDS for
+// models, CATEGORIES for gear), centre = big title + DISCOVER (→ listing
+// page), right = one text row per model / product.
+//
+// Data comes straight from the Spring public endpoints:
+//   models      → publicService.motorcycles()   (units grouped by modelSlug)
+//   accessories → publicService.accessories()
+//   parts       → publicService.spares()
+// There is no public product detail page, so gear rows open the listing
+// pre-filtered to the product's category.
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight, TriangleAlert, X } from 'lucide-react';
-import { apiGet } from '@/lib/client-api';
-import type { PublicMotorcycle, PublicProduct } from '@/lib/types';
-import { CATEGORY_LABELS } from '@/lib/public-status';
+import { publicService } from '@/lib/backend/services';
+import type { PublicInventoryItem } from '@/lib/backend/types';
+import { formatNpr } from '@/lib/format';
 import { useApp } from '@/components/providers/AppProvider';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { formatPriceRange, groupUnitsByModel, type ModelSummary } from '@/components/website/MotorcycleCard';
 import { cn } from '@/lib/utils';
 
 export type MenuVariant = 'models' | 'accessories' | 'parts';
 
-interface MenuItem {
-  id: string;
-  slug: string;
-  category: string;
+type CatalogData =
+  | { kind: 'models'; models: ModelSummary[] }
+  | { kind: 'items'; items: PublicInventoryItem[] };
+
+interface RailEntry {
+  key: string;
   label: string;
 }
 
-const catLabel = (category: string) => (CATEGORY_LABELS[category] ?? category).toUpperCase();
+interface Row {
+  key: string;
+  label: string;
+  meta: string;
+  dim: boolean;
+  onSelect: () => void;
+}
 
 const CONFIG: Record<
   MenuVariant,
   {
     dialogLabel: string;
     familiesLabel: string;
-    itemsLabel: (category: string) => string;
+    itemsLabel: (group: string) => string;
     emptyText: string;
     loadError: string;
     discoverPage: 'motorcycles' | 'accessories' | 'parts';
@@ -41,8 +56,8 @@ const CONFIG: Record<
 > = {
   models: {
     dialogLabel: 'Models selector',
-    familiesLabel: 'Model families',
-    itemsLabel: (c) => `${catLabel(c)} models`,
+    familiesLabel: 'Brands',
+    itemsLabel: (b) => `${b} models`,
     emptyText: 'Our model lineup is being updated — please check back soon.',
     loadError: 'Failed to load models.',
     discoverPage: 'motorcycles',
@@ -50,7 +65,7 @@ const CONFIG: Record<
   accessories: {
     dialogLabel: 'Accessories selector',
     familiesLabel: 'Accessory categories',
-    itemsLabel: (c) => `${catLabel(c)} accessories`,
+    itemsLabel: (c) => `${c} accessories`,
     emptyText: 'Our accessory range is being updated — please check back soon.',
     loadError: 'Failed to load accessories.',
     discoverPage: 'accessories',
@@ -58,31 +73,21 @@ const CONFIG: Record<
   parts: {
     dialogLabel: 'Spare parts selector',
     familiesLabel: 'Spare part categories',
-    itemsLabel: (c) => `${catLabel(c)} parts`,
+    itemsLabel: (c) => `${c} parts`,
     emptyText: 'Our spare parts range is being updated — please check back soon.',
     loadError: 'Failed to load spare parts.',
     discoverPage: 'parts',
   },
 };
 
-async function fetchItems(variant: MenuVariant): Promise<MenuItem[]> {
+async function fetchCatalog(variant: MenuVariant): Promise<CatalogData> {
   if (variant === 'models') {
-    const res = await apiGet<{ motorcycles: PublicMotorcycle[] }>('/api/public/motorcycles');
-    return (res.motorcycles ?? []).map((m) => ({
-      id: m.id,
-      slug: m.slug,
-      category: m.category,
-      label: `${m.year} ${m.brand} ${m.name}`.toUpperCase(),
-    }));
+    const units = await publicService.motorcycles();
+    return { kind: 'models', models: groupUnitsByModel(Array.isArray(units) ? units : []) };
   }
-  const kind = variant === 'accessories' ? 'ACCESSORY' : 'PART';
-  const res = await apiGet<{ products: PublicProduct[] }>(`/api/public/products?kind=${kind}`);
-  return (res.products ?? []).map((p) => ({
-    id: p.id,
-    slug: p.slug,
-    category: p.category,
-    label: p.name.toUpperCase(),
-  }));
+  const items =
+    variant === 'accessories' ? await publicService.accessories() : await publicService.spares();
+  return { kind: 'items', items: Array.isArray(items) ? items : [] };
 }
 
 export function CatalogMenu({
@@ -96,45 +101,45 @@ export function CatalogMenu({
 }) {
   const { navigate } = useApp();
   const cfg = CONFIG[variant];
-  const [items, setItems] = useState<MenuItem[] | null>(null);
-  // Which variant the held `items` belong to — switching nav items refetches
-  // instead of showing the previous catalogue.
-  const [itemsVariant, setItemsVariant] = useState<MenuVariant | null>(null);
+  const [cache, setCache] = useState<Partial<Record<MenuVariant, CatalogData>>>({});
+  const inFlightRef = useRef<MenuVariant | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [active, setActive] = useState<string | null>(null);
 
-  // Reset the selection and any stale data when the nav variant changes
-  // (render-phase state adjustment, per the React docs).
+  // Reset the selection when the nav variant changes (render-phase state
+  // adjustment, per the React docs). Cached data survives per variant.
   const [renderedVariant, setRenderedVariant] = useState(variant);
   if (renderedVariant !== variant) {
     setRenderedVariant(variant);
     setActive(null);
-    if (itemsVariant !== variant) {
-      setItems(null);
-      setError(null);
-    }
+    setError(null);
   }
 
   // Lazily load the catalogue the first time the panel opens per variant.
+  // The in-flight marker is a ref (not state) so re-running this effect when
+  // the cache updates can never cancel the request via the cleanup race.
   useEffect(() => {
-    if (!open || itemsVariant === variant) return;
+    if (!open || cache[variant] || inFlightRef.current) return;
+    inFlightRef.current = variant;
     let alive = true;
     (async () => {
       try {
-        const res = await fetchItems(variant);
+        const data = await fetchCatalog(variant);
         if (!alive) return;
-        setItems(res);
+        setCache((c) => ({ ...c, [variant]: data }));
         setError(null);
-        setItemsVariant(variant);
       } catch (err) {
         if (!alive) return;
         setError(err instanceof Error ? err.message : cfg.loadError);
+      } finally {
+        inFlightRef.current = null;
       }
     })();
     return () => {
       alive = false;
     };
-  }, [open, variant, itemsVariant, cfg.loadError]);
+  }, [open, variant, cache, cfg.loadError, reloadKey]);
 
   // Escape closes the panel while it is open.
   useEffect(() => {
@@ -146,34 +151,80 @@ export function CatalogMenu({
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose]);
 
-  const categories = useMemo(
-    () => Array.from(new Set((items ?? []).map((i) => i.category))),
-    [items],
-  );
-  const current = active && categories.includes(active) ? active : (categories[0] ?? null);
-  const visible = useMemo(
-    () => (items ?? []).filter((i) => i.category === current),
-    [items, current],
-  );
+  const data = cache[variant];
+  const loading = open && !data && !error;
+
+  // Left rail: brands for models, categories for gear.
+  const rail = useMemo<RailEntry[]>(() => {
+    if (!data) return [];
+    if (data.kind === 'models') {
+      const brands: string[] = [];
+      for (const m of data.models) {
+        if (!brands.includes(m.brand)) brands.push(m.brand);
+      }
+      return brands.map((b) => ({ key: b, label: b }));
+    }
+    const seen = new Map<string, string>();
+    for (const item of data.items) {
+      if (!item.categorySlug) continue;
+      if (!seen.has(item.categorySlug)) {
+        seen.set(item.categorySlug, item.categoryName ?? item.categorySlug);
+      }
+    }
+    return Array.from(seen.entries()).map(([slug, name]) => ({ key: slug, label: name }));
+  }, [data]);
+
+  const current = active && rail.some((e) => e.key === active) ? active : (rail[0]?.key ?? null);
+  const currentLabel = rail.find((e) => e.key === current)?.label ?? '';
+
+  // Right rows: one per model (grouped units) or per product.
+  const rows = useMemo<Row[]>(() => {
+    if (!data || !current) return [];
+    if (data.kind === 'models') {
+      return data.models
+        .filter((m) => m.brand === current)
+        .map((m) => ({
+          key: m.modelSlug,
+          label: m.name,
+          meta: `${m.colors.length} variant${m.colors.length === 1 ? '' : 's'} · ${formatPriceRange(m.priceMin, m.priceMax)}`,
+          dim: false,
+          onSelect: () => navigate({ page: 'motorcycle-detail', slug: m.modelSlug }),
+        }));
+    }
+    return data.items
+      .filter((i) => i.categorySlug === current)
+      .map((i) => ({
+        key: i.id,
+        label: i.name,
+        meta: i.sellingPrice !== null ? formatNpr(i.sellingPrice) : 'Price on request',
+        dim: !i.inStock,
+        onSelect: () => navigate({ page: cfg.discoverPage, category: i.categorySlug ?? undefined }),
+      }));
+  }, [data, current, cfg.discoverPage, navigate]);
 
   const discover = useCallback(() => {
     onClose();
+    if (variant === 'models') {
+      // The public API cannot filter units by model category — show all.
+      navigate({ page: 'motorcycles' });
+      return;
+    }
     navigate({ page: cfg.discoverPage, category: current ?? undefined });
-  }, [cfg, current, navigate, onClose]);
+  }, [cfg.discoverPage, current, navigate, onClose, variant]);
 
-  const openItem = useCallback(
-    (slug: string) => {
+  const openRow = useCallback(
+    (row: Row) => {
       onClose();
-      navigate({ page: variant === 'models' ? 'motorcycle-detail' : 'product-detail', slug });
+      row.onSelect();
     },
-    [navigate, onClose, variant],
+    [onClose],
   );
 
   const retry = useCallback(() => {
     setError(null);
-    setItems(null);
-    setItemsVariant(null);
-  }, []);
+    setCache((c) => ({ ...c, [variant]: undefined }));
+    setReloadKey((k) => k + 1);
+  }, [variant]);
 
   if (!open) return null;
 
@@ -205,7 +256,7 @@ export function CatalogMenu({
             Try again
           </Button>
         </div>
-      ) : !items ? (
+      ) : loading ? (
         <div className="mx-auto grid w-full max-w-[1600px] grid-cols-1 gap-6 px-4 py-16 md:px-6 lg:min-h-full lg:grid-cols-[280px_minmax(0,1fr)_400px]" aria-busy="true">
           <div className="hidden flex-col gap-5 lg:flex" aria-hidden>
             {[0, 1, 2, 3, 4].map((i) => (
@@ -222,7 +273,7 @@ export function CatalogMenu({
             ))}
           </div>
         </div>
-      ) : items.length === 0 || !current ? (
+      ) : !data || rail.length === 0 || !current ? (
         <div className="flex min-h-full flex-col items-center justify-center px-4 text-center">
           <p className="font-mono text-xs uppercase tracking-[0.25em] text-accent-brand">
             {cfg.dialogLabel.replace(' selector', '')}
@@ -231,16 +282,16 @@ export function CatalogMenu({
         </div>
       ) : (
         <div className="mx-auto grid w-full max-w-[1600px] grid-cols-1 lg:min-h-full lg:grid-cols-[280px_minmax(0,1fr)_400px]">
-          {/* Left rail — categories */}
+          {/* Left rail — brands / categories */}
           <nav aria-label={cfg.familiesLabel} className="border-b border-white/10 lg:border-b-0 lg:border-r">
             <ul className="mr-14 flex gap-2 overflow-x-auto py-4 pl-4 [-ms-overflow-style:none] [scrollbar-width:none] lg:mr-0 lg:flex-col lg:gap-0 lg:overflow-visible lg:px-10 lg:py-14 [&::-webkit-scrollbar]:hidden">
-              {categories.map((c) => {
-                const isActive = c === current;
+              {rail.map((entry) => {
+                const isActive = entry.key === current;
                 return (
-                  <li key={c} className="shrink-0 lg:w-full">
+                  <li key={entry.key} className="shrink-0 lg:w-full">
                     <button
                       type="button"
-                      onClick={() => setActive(c)}
+                      onClick={() => setActive(entry.key)}
                       aria-pressed={isActive}
                       className={cn(
                         'min-h-11 whitespace-nowrap rounded-full border px-4 font-mono text-xs uppercase tracking-[0.18em] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent-brand',
@@ -250,7 +301,7 @@ export function CatalogMenu({
                           : 'border-white/20 text-white/65 hover:border-white/45 hover:text-white',
                       )}
                     >
-                      {catLabel(c)}
+                      {entry.label.toUpperCase()}
                     </button>
                   </li>
                 );
@@ -258,10 +309,10 @@ export function CatalogMenu({
             </ul>
           </nav>
 
-          {/* Centre — big category title + DISCOVER */}
+          {/* Centre — big title + DISCOVER */}
           <div className="flex flex-col items-center justify-center px-6 py-14 text-center lg:py-10">
             <h2 className="font-mono text-4xl font-bold uppercase leading-[0.95] tracking-tight text-white break-words sm:text-5xl xl:text-7xl">
-              {catLabel(current)}
+              {currentLabel.toUpperCase()}
             </h2>
             <Button
               onClick={discover}
@@ -271,26 +322,37 @@ export function CatalogMenu({
             </Button>
           </div>
 
-          {/* Right — items in the active category */}
-          <nav aria-label={cfg.itemsLabel(current)} className="border-t border-white/10 lg:border-l lg:border-t-0">
+          {/* Right — rows for the active group */}
+          <nav aria-label={cfg.itemsLabel(currentLabel)} className="border-t border-white/10 lg:border-l lg:border-t-0">
             <ul className="px-4 py-4 md:px-10 lg:py-14 lg:pr-14">
-              {visible.map((item) => (
-                <li key={item.id}>
-                  <button
-                    type="button"
-                    onClick={() => openItem(item.slug)}
-                    className="group flex w-full items-center justify-between gap-4 rounded px-1 py-4 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent-brand md:py-5"
-                  >
-                    <span className="text-sm uppercase tracking-[0.14em] text-white/85 transition-colors group-hover:text-accent-brand md:text-[15px]">
-                      {item.label}
-                    </span>
-                    <ChevronRight
-                      className="h-4 w-4 shrink-0 text-white/30 transition-all group-hover:translate-x-0.5 group-hover:text-accent-brand"
-                      aria-hidden
-                    />
-                  </button>
-                </li>
-              ))}
+              {rows.length === 0 ? (
+                <li className="py-6 text-sm text-white/55">{cfg.emptyText}</li>
+              ) : (
+                rows.map((row) => (
+                  <li key={row.key}>
+                    <button
+                      type="button"
+                      onClick={() => openRow(row)}
+                      className={cn(
+                        'group flex w-full items-center justify-between gap-4 rounded px-1 py-4 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent-brand md:py-5',
+                        row.dim && 'opacity-55',
+                      )}
+                    >
+                      <span className="min-w-0 text-sm uppercase tracking-[0.14em] text-white/85 transition-colors group-hover:text-accent-brand md:text-[15px]">
+                        {row.label}
+                        <span className="whitespace-normal font-mono text-[11px] tracking-[0.16em] text-white/45">
+                          {' '}
+                          — {row.meta}
+                        </span>
+                      </span>
+                      <ChevronRight
+                        className="h-4 w-4 shrink-0 text-white/30 transition-all group-hover:translate-x-0.5 group-hover:text-accent-brand"
+                        aria-hidden
+                      />
+                    </button>
+                  </li>
+                ))
+              )}
             </ul>
           </nav>
         </div>

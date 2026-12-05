@@ -2,7 +2,8 @@
 
 // Top-level app context: switches between the public website surface and the
 // internal staff dashboard surface (single integrated platform, two views),
-// tracks staff auth state, and exposes client-side website routing.
+// tracks staff auth state against the Spring Boot backend (JWT with refresh),
+// and exposes client-side website routing.
 
 import {
   createContext,
@@ -13,19 +14,23 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { apiGet, apiSend } from '@/lib/client-api';
-import type { PublicStaff, WebsiteRoute } from '@/lib/types';
+import { authService } from '@/lib/backend/services';
+import { clearTokens, getAccessToken, getRefreshToken, storeTokens } from '@/lib/backend/client';
+import type { UserResponse } from '@/lib/backend/types';
+import type { WebsiteRoute } from '@/lib/types';
 
 export type Surface = 'website' | 'dashboard';
 export type DashboardTab =
   | 'overview'
   | 'motorcycles'
-  | 'products'
-  | 'inquiries'
-  | 'content'
-  | 'emails'
-  | 'audit'
-  | 'team';
+  | 'inventory'
+  | 'purchasing'
+  | 'sales'
+  | 'customers'
+  | 'service'
+  | 'crm'
+  | 'team'
+  | 'reports';
 
 interface AppContextValue {
   surface: Surface;
@@ -34,9 +39,11 @@ interface AppContextValue {
   switchToWebsite: () => void;
   route: WebsiteRoute;
   navigate: (route: WebsiteRoute) => void;
-  staff: PublicStaff | null;
+  /** Authenticated staff user from the Spring backend (JWT). */
+  user: UserResponse | null;
   authLoading: boolean;
   refreshAuth: () => Promise<void>;
+  login: (email: string, password: string) => Promise<UserResponse>;
   logout: () => Promise<void>;
   dashboardTab: DashboardTab;
   setDashboardTab: (t: DashboardTab) => void;
@@ -47,24 +54,28 @@ const AppContext = createContext<AppContextValue | null>(null);
 export function AppProvider({ children }: { children: ReactNode }) {
   const [surface, setSurfaceState] = useState<Surface>('website');
   const [route, setRoute] = useState<WebsiteRoute>({ page: 'home' });
-  const [staff, setStaff] = useState<PublicStaff | null>(null);
+  const [user, setUser] = useState<UserResponse | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [dashboardTab, setDashboardTab] = useState<DashboardTab>('overview');
 
   const refreshAuth = useCallback(async () => {
     try {
-      const res = await apiGet<{ staff: PublicStaff | null }>('/api/admin/auth/me');
-      setStaff(res.staff ?? null);
+      if (!getAccessToken() && !getRefreshToken()) {
+        setUser(null);
+        return;
+      }
+      const me = await authService.me();
+      setUser(me);
     } catch {
-      setStaff(null);
+      // Access token expired and refresh failed — force a clean sign-in state.
+      setUser(null);
+      clearTokens();
     } finally {
       setAuthLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    // The public site no longer shows any sign-in entry points; staff reach
-    // their portal via the direct /?staff URL (or a saved surface choice).
     const params = new URLSearchParams(window.location.search);
     if (params.get('staff')) {
       setSurfaceState('dashboard');
@@ -90,13 +101,27 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [setSurface],
   );
 
+  const login = useCallback(async (email: string, password: string) => {
+    const res = await authService.login({ email: email.trim().toLowerCase(), password });
+    storeTokens(res.accessToken, res.refreshToken);
+    setUser(res.user);
+    return res.user;
+  }, []);
+
   const logout = useCallback(async () => {
     try {
-      await apiSend('/api/admin/auth/logout', 'POST');
-    } catch {
-      // ignore
+      // Revoke server-side (all sessions) while the access token still works.
+      const token = getAccessToken();
+      if (token) {
+        await fetch('/bapi/api/auth/logout', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` },
+        }).catch(() => undefined);
+      }
+    } finally {
+      clearTokens();
+      setUser(null);
     }
-    setStaff(null);
   }, []);
 
   const value = useMemo<AppContextValue>(
@@ -107,14 +132,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
       switchToWebsite: () => setSurface('website'),
       route,
       navigate,
-      staff,
+      user,
       authLoading,
       refreshAuth,
+      login,
       logout,
       dashboardTab,
       setDashboardTab,
     }),
-    [surface, setSurface, route, navigate, staff, authLoading, refreshAuth, logout, dashboardTab],
+    [surface, setSurface, route, navigate, user, authLoading, refreshAuth, login, logout, dashboardTab],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

@@ -1,0 +1,660 @@
+     1→package com.HimalayanAuto.CFMoto.serviceImpl;
+     2→
+     3→import com.HimalayanAuto.CFMoto.dto.dashboard.DashboardDtos;
+     4→import com.HimalayanAuto.CFMoto.model.common.enums.InventoryItemType;
+     5→import com.HimalayanAuto.CFMoto.model.common.enums.JobCardStatus;
+     6→import com.HimalayanAuto.CFMoto.model.common.enums.MotorcycleStatus;
+     7→import com.HimalayanAuto.CFMoto.model.common.enums.SaleStatus;
+     8→import com.HimalayanAuto.CFMoto.model.common.enums.StockMovementType;
+     9→import com.HimalayanAuto.CFMoto.model.identity.UserPrincipal;
+    10→import com.HimalayanAuto.CFMoto.model.inventory.InventoryItem;
+    11→import com.HimalayanAuto.CFMoto.model.inventory.Motorcycle;
+    12→import com.HimalayanAuto.CFMoto.model.inventory.StockMovement;
+    13→import com.HimalayanAuto.CFMoto.model.purchasing.PurchaseOrder;
+    14→import com.HimalayanAuto.CFMoto.model.sales.Sale;
+    15→import com.HimalayanAuto.CFMoto.model.service.JobCard;
+    16→import com.HimalayanAuto.CFMoto.service.DashboardService;
+    17→import jakarta.annotation.PostConstruct;
+    18→import jakarta.persistence.EntityManager;
+    19→import lombok.RequiredArgsConstructor;
+    20→import org.springframework.beans.factory.annotation.Value;
+    21→import org.springframework.stereotype.Service;
+    22→import org.springframework.transaction.annotation.Transactional;
+    23→
+    24→import java.math.BigDecimal;
+    25→import java.time.Instant;
+    26→import java.time.LocalDate;
+    27→import java.time.YearMonth;
+    28→import java.time.ZoneId;
+    29→import java.util.ArrayList;
+    30→import java.util.EnumSet;
+    31→import java.util.HashMap;
+    32→import java.util.HashSet;
+    33→import java.util.LinkedHashMap;
+    34→import java.util.List;
+    35→import java.util.Map;
+    36→import java.util.Set;
+    37→import java.util.UUID;
+    38→
+    39→/**
+    40→ * Dashboard aggregation for the admin frontend (see DashboardDtos for the
+    41→ * exact contract). All queries go through the EntityManager with fully
+    42→ * typed parameters — the "(:x IS NULL OR ...)" optional-filter pattern that
+    43→ * breaks Hibernate 7 bootstrap validation is deliberately not used here.
+    44→ *
+    45→ * Every "today"/"this month"/"YYYY-MM" boundary is computed in dealership
+    46→ * time (app.business-timezone, default Asia/Kathmandu). A sale's effective
+    47→ * date is COALESCE(invoicedAt, createdAt) so DRAFT-turned-INVOICED records
+    48→ * never fall out of the charts even if one code path forgets invoicedAt.
+    49→ *
+    50→ * Display shims (why, and how to remove them — see this deliverable's README):
+    51→ *  - RECEIVE movements are emitted as type "PURCHASE_IN" so the Service
+    52→ *    dashboard's receipts filter works unchanged; everything else keeps the
+    53→ *    StockMovementType name.
+    54→ *  - jobCards.waitingParts and pendingApprovals are structurally zero.
+    55→ *  - jobCards.overdue = open cards created more than 72h ago (no promised
+    56→ *    delivery date exists on JobCard).
+    57→ */
+    58→@Service
+    59→@RequiredArgsConstructor
+    60→@Transactional(readOnly = true)
+    61→public class DashboardServiceImpl implements DashboardService {
+    62→
+    63→    private final EntityManager em;
+    64→
+    65→    @Value("${app.business-timezone:Asia/Kathmandu}")
+    66→    private String businessTimezone;
+    67→
+    68→    @PostConstruct
+    69→    void checkTimezoneConfig() {
+    70→        ZoneId.of(businessTimezone); // fail fast on a bad app.business-timezone value
+    71→    }
+    72→
+    73→    // ---- status sets (mirror the entity javadocs) ----
+    74→
+    75→    /** Sales that count as revenue: invoiced, fully or partially paid. */
+    76→    private static final Set<SaleStatus> COUNTED_SALE_STATUSES =
+    77→            EnumSet.of(SaleStatus.INVOICED, SaleStatus.PAID, SaleStatus.PARTIAL);
+    78→
+    79→    /** Sales that can still collect money. */
+    80→    private static final Set<SaleStatus> OUTSTANDING_SALE_STATUSES =
+    81→            EnumSet.of(SaleStatus.INVOICED, SaleStatus.PARTIAL);
+    82→
+    83→    /** Job cards not yet terminal. */
+    84→    private static final Set<JobCardStatus> OPEN_JOB_STATUSES = EnumSet.of(
+    85→            JobCardStatus.CREATED, JobCardStatus.DIAGNOSING, JobCardStatus.AWAITING_APPROVAL,
+    86→            JobCardStatus.APPROVED, JobCardStatus.IN_PROGRESS, JobCardStatus.QUALITY_CHECK,
+    87→            JobCardStatus.READY_FOR_DELIVERY);
+    88→
+    89→    /** Waiting for pickup / estimate approval — not yet on a lift. */
+    90→    private static final Set<JobCardStatus> PENDING_JOB_STATUSES = EnumSet.of(
+    91→            JobCardStatus.CREATED, JobCardStatus.DIAGNOSING,
+    92→            JobCardStatus.AWAITING_APPROVAL, JobCardStatus.APPROVED);
+    93→
+    94→    /** Units physically present and not sold/damaged. */
+    95→    private static final Set<MotorcycleStatus> IN_STOCK_MOTORCYCLE_STATUSES = EnumSet.of(
+    96→            MotorcycleStatus.RECEIVED, MotorcycleStatus.INSPECTED,
+    97→            MotorcycleStatus.AVAILABLE, MotorcycleStatus.RETURNED);
+    98→
+    99→    /** Sellable today (public listing or PDI done). */
+   100→    private static final Set<MotorcycleStatus> AVAILABLE_MOTORCYCLE_STATUSES = EnumSet.of(
+   101→            MotorcycleStatus.AVAILABLE, MotorcycleStatus.INSPECTED);
+   102→
+   103→    private static final Set<MotorcycleStatus> SOLD_MOTORCYCLE_STATUSES = EnumSet.of(
+   104→            MotorcycleStatus.SOLD, MotorcycleStatus.DELIVERED);
+   105→
+   106→    /** Open card created before this instant counts as overdue (72h aging proxy). */
+   107→    private static final long OVERDUE_AFTER_HOURS = 72;
+   108→
+   109→    @Override
+   110→    public DashboardDtos.DashboardPayload get(UserPrincipal actor) {
+   111→        ZoneId tz = ZoneId.of(businessTimezone);
+   112→        Instant dayStart = LocalDate.now(tz).atStartOfDay(tz).toInstant();
+   113→        Instant dayEnd = LocalDate.now(tz).plusDays(1).atStartOfDay(tz).toInstant();
+   114→        Instant monthStart = LocalDate.now(tz).withDayOfMonth(1).atStartOfDay(tz).toInstant();
+   115→        Instant thirtyDaysAgo = dayStart.minusSeconds(30L * 24 * 3600);
+   116→        Instant twelveMonthsAgo = YearMonth.now(tz).minusMonths(11).atDay(1).atStartOfDay(tz).toInstant();
+   117→        Instant sixMonthsAgo = YearMonth.now(tz).minusMonths(5).atDay(1).atStartOfDay(tz).toInstant();
+   118→        Instant overdueCutoff = Instant.now().minusSeconds(OVERDUE_AFTER_HOURS * 3600);
+   119→
+   120→        // ---- money ----
+   121→        BigDecimal salesToday = sumSales(dayStart, dayEnd);
+   122→        BigDecimal salesMonth = sumSales(monthStart, dayEnd);
+   123→        BigDecimal pendingPayments = sumOutstanding();
+   124→
+   125→        // ---- customers / suppliers ----
+   126→        long customersTotal = countSimple("SELECT COUNT(c) FROM Customer c WHERE c.deletedAt IS NULL");
+   127→        long customersNewMonth = em.createQuery(
+   128→                "SELECT COUNT(c) FROM Customer c WHERE c.deletedAt IS NULL AND c.createdAt >= :from", Long.class)
+   129→                .setParameter("from", monthStart)
+   130→                .getSingleResult();
+   131→        long suppliersActive = em.createQuery(
+   132→                "SELECT COUNT(s) FROM Supplier s WHERE s.deletedAt IS NULL AND s.isActive = true", Long.class)
+   133→                .getSingleResult();
+   134→
+   135→        // ---- low stock ----
+   136→        List<InventoryItem> lowStock = em.createQuery(
+   137→                "SELECT i FROM InventoryItem i WHERE i.deletedAt IS NULL AND i.qtyOnHand <= i.minStock "
+   138→                        + "ORDER BY i.qtyOnHand ASC", InventoryItem.class)
+   139→                .setMaxResults(12)
+   140→                .getResultList();
+   141→        long lowStockCount = countSimple(
+   142→                "SELECT COUNT(i) FROM InventoryItem i WHERE i.deletedAt IS NULL AND i.qtyOnHand <= i.minStock");
+   143→        long outOfStockCount = countSimple(
+   144→                "SELECT COUNT(i) FROM InventoryItem i WHERE i.deletedAt IS NULL AND i.qtyOnHand = 0");
+   145→
+   146→        // ---- inventory distribution + product counts (one GROUP BY) ----
+   147→        List<Object[]> invRows = em.createQuery(
+   148→                "SELECT i.itemType, COUNT(i), SUM(i.qtyOnHand * i.costPrice) FROM InventoryItem i "
+   149→                        + "WHERE i.deletedAt IS NULL GROUP BY i.itemType", Object[].class)
+   150→                .getResultList();
+   151→        List<DashboardDtos.InventorySlice> distribution = new ArrayList<>();
+   152→        long partsCount = 0;
+   153→        long accessoriesCount = 0;
+   154→        for (Object[] row : invRows) {
+   155→            InventoryItemType type = (InventoryItemType) row[0];
+   156→            long count = toLong(row[1]);
+   157→            String category = categoryOf(type);
+   158→            distribution.add(new DashboardDtos.InventorySlice(category, count, toMoney(row[2])));
+   159→            if (type == InventoryItemType.SPARE_PART) {
+   160→                partsCount = count;
+   161→            } else if (type == InventoryItemType.ACCESSORY) {
+   162→                accessoriesCount = count;
+   163→            }
+   164→        }
+   165→
+   166→        // ---- motorcycles (one GROUP BY) ----
+   167→        List<Object[]> mcRows = em.createQuery(
+   168→                "SELECT m.status, COUNT(m) FROM Motorcycle m WHERE m.deletedAt IS NULL GROUP BY m.status",
+   169→                Object[].class)
+   170→                .getResultList();
+   171→        long mcInStock = 0;
+   172→        long mcReserved = 0;
+   173→        long mcSold = 0;
+   174→        long mcInTransit = 0;
+   175→        long mcTotal = 0;
+   176→        for (Object[] row : mcRows) {
+   177→            MotorcycleStatus status = (MotorcycleStatus) row[0];
+   178→            long count = toLong(row[1]);
+   179→            mcTotal += count;
+   180→            if (IN_STOCK_MOTORCYCLE_STATUSES.contains(status)) mcInStock += count;
+   181→            if (status == MotorcycleStatus.RESERVED) mcReserved += count;
+   182→            if (SOLD_MOTORCYCLE_STATUSES.contains(status)) mcSold += count;
+   183→            if (status == MotorcycleStatus.ORDERED) mcInTransit += count;
+   184→        }
+   185→        long mcAvailable = 0;
+   186→        for (Object[] row : mcRows) {
+   187→            if (AVAILABLE_MOTORCYCLE_STATUSES.contains((MotorcycleStatus) row[0])) {
+   188→                mcAvailable += toLong(row[1]);
+   189→            }
+   190→        }
+   191→
+   192→        // ---- job cards (one GROUP BY + three date-filtered counts) ----
+   193→        List<Object[]> jcRows = em.createQuery(
+   194→                "SELECT j.status, COUNT(j) FROM JobCard j WHERE j.deletedAt IS NULL GROUP BY j.status",
+   195→                Object[].class)
+   196→                .getResultList();
+   197→        Map<JobCardStatus, Long> byStatus = new HashMap<JobCardStatus, Long>();
+   198→        for (Object[] row : jcRows) {
+   199→            byStatus.put((JobCardStatus) row[0], toLong(row[1]));
+   200→        }
+   201→        long jcOpen = sumByStatus(byStatus, OPEN_JOB_STATUSES);
+   202→        long jcPending = sumByStatus(byStatus, PENDING_JOB_STATUSES);
+   203→        long jobsToday = em.createQuery(
+   204→                "SELECT COUNT(j) FROM JobCard j WHERE j.deletedAt IS NULL AND j.createdAt >= :from AND j.createdAt < :to",
+   205→                Long.class)
+   206→                .setParameter("from", dayStart).setParameter("to", dayEnd)
+   207→                .getSingleResult();
+   208→        long completedToday = em.createQuery(
+   209→                "SELECT COUNT(j) FROM JobCard j WHERE j.deletedAt IS NULL AND "
+   210→                        + "((j.completedAt >= :from AND j.completedAt < :to) "
+   211→                        + "OR (j.deliveredAt >= :from AND j.deliveredAt < :to))", Long.class)
+   212→                .setParameter("from", dayStart).setParameter("to", dayEnd)
+   213→                .getSingleResult();
+   214→        long jobsOverdue = em.createQuery(
+   215→                "SELECT COUNT(j) FROM JobCard j WHERE j.deletedAt IS NULL AND j.status IN :open AND j.createdAt < :cutoff",
+   216→                Long.class)
+   217→                .setParameter("open", OPEN_JOB_STATUSES).setParameter("cutoff", overdueCutoff)
+   218→                .getSingleResult();
+   219→
+   220→        // ---- recent sales + outstanding list (needs customer names) ----
+   221→        List<Sale> recentSaleEntities = em.createQuery(
+   222→                "SELECT s FROM Sale s WHERE s.deletedAt IS NULL AND s.status IN :counted "
+   223→                        + "ORDER BY COALESCE(s.invoicedAt, s.createdAt) DESC", Sale.class)
+   224→                .setParameter("counted", COUNTED_SALE_STATUSES)
+   225→                .setMaxResults(8)
+   226→                .getResultList();
+   227→        List<Sale> outstandingEntities = em.createQuery(
+   228→                "SELECT s FROM Sale s WHERE s.deletedAt IS NULL AND s.status IN :outstanding "
+   229→                        + "AND s.grandTotal > s.paidAmount ORDER BY COALESCE(s.invoicedAt, s.createdAt) ASC", Sale.class)
+   230→                .setParameter("outstanding", OUTSTANDING_SALE_STATUSES)
+   231→                .setMaxResults(10)
+   232→                .getResultList();
+   233→        Map<UUID, String> customerNames = loadCustomerNames(recentSaleEntities, outstandingEntities);
+   234→
+   235→        // ---- movements ----
+   236→        List<StockMovement> movements = em.createQuery(
+   237→                "SELECT m FROM StockMovement m ORDER BY m.createdAt DESC", StockMovement.class)
+   238→                .setMaxResults(10)
+   239→                .getResultList();
+   240→
+   241→        // ---- job card lists ----
+   242→        List<JobCard> recentJobs = em.createQuery(
+   243→                "SELECT j FROM JobCard j WHERE j.deletedAt IS NULL ORDER BY j.createdAt DESC", JobCard.class)
+   244→                .setMaxResults(8)
+   245→                .getResultList();
+   246→        List<JobCard> activeJobs = em.createQuery(
+   247→                "SELECT j FROM JobCard j WHERE j.deletedAt IS NULL AND j.status IN :open "
+   248→                        + "ORDER BY j.createdAt DESC", JobCard.class)
+   249→                .setParameter("open", OPEN_JOB_STATUSES)
+   250→                .setMaxResults(10)
+   251→                .getResultList();
+   252→
+   253→        // ---- recent purchases ----
+   254→        List<PurchaseOrder> purchases = em.createQuery(
+   255→                "SELECT p FROM PurchaseOrder p WHERE p.deletedAt IS NULL ORDER BY p.poDate DESC", PurchaseOrder.class)
+   256→                .setMaxResults(6)
+   257→                .getResultList();
+   258→
+   259→        // ---- charts from fetched rows (grouped in Java: dialect-free) ----
+   260→        List<Object[]> saleMoneyRows = em.createQuery(
+   261→                "SELECT s.invoicedAt, s.createdAt, s.grandTotal FROM Sale s WHERE s.deletedAt IS NULL "
+   262→                        + "AND s.status IN :counted AND COALESCE(s.invoicedAt, s.createdAt) >= :from", Object[].class)
+   263→                .setParameter("counted", COUNTED_SALE_STATUSES)
+   264→                .setParameter("from", twelveMonthsAgo)
+   265→                .getResultList();
+   266→        List<DashboardDtos.MonthTotal> monthlySales = groupMoneyByMonth(saleMoneyRows, 12, tz);
+   267→
+   268→        List<Object[]> jobDateRows = em.createQuery(
+   269→                "SELECT j.createdAt, j.status FROM JobCard j WHERE j.deletedAt IS NULL AND j.createdAt >= :from",
+   270→                Object[].class)
+   271→                .setParameter("from", sixMonthsAgo)
+   272→                .getResultList();
+   273→        List<DashboardDtos.MonthCount> serviceJobsMonthly = groupJobCountsByMonth(jobDateRows, 6, tz);
+   274→
+   275→        List<Object[]> itemRows = em.createQuery(
+   276→                "SELECT si.motorcycleId, i.itemType, si.description, si.qty, si.lineTotal FROM SaleItem si "
+   277→                        + "JOIN si.sale s LEFT JOIN si.inventoryItem i WHERE s.deletedAt IS NULL "
+   278→                        + "AND s.status IN :counted AND COALESCE(s.invoicedAt, s.createdAt) >= :from", Object[].class)
+   279→                .setParameter("counted", COUNTED_SALE_STATUSES)
+   280→                .setParameter("from", thirtyDaysAgo)
+   281→                .getResultList();
+   282→        List<DashboardDtos.CategoryTotal> salesByCategory = groupSalesByCategory(itemRows);
+   283→        List<DashboardDtos.TopProduct> topProducts = groupTopProducts(itemRows, 5);
+   284→
+   285→        // ---- my sales today (salesperson view) ----
+   286→        DashboardDtos.MySalesToday mySalesToday;
+   287→        if (actor == null) {
+   288→            mySalesToday = new DashboardDtos.MySalesToday(0, BigDecimal.ZERO);
+   289→        } else {
+   290→            Object[] mine = em.createQuery(
+   291→                    "SELECT COUNT(s), COALESCE(SUM(s.grandTotal), 0) FROM Sale s WHERE s.salespersonId = :uid "
+   292→                            + "AND s.deletedAt IS NULL AND s.status IN :counted "
+   293→                            + "AND COALESCE(s.invoicedAt, s.createdAt) >= :from AND COALESCE(s.invoicedAt, s.createdAt) < :to",
+   294→                    Object[].class)
+   295→                    .setParameter("uid", actor.getId())
+   296→                    .setParameter("counted", COUNTED_SALE_STATUSES)
+   297→                    .setParameter("from", dayStart).setParameter("to", dayEnd)
+   298→                    .getSingleResult();
+   299→            mySalesToday = new DashboardDtos.MySalesToday(toLong(mine[0]), toMoney(mine[1]));
+   300→        }
+   301→
+   302→        // ---- assemble ----
+   303→        return new DashboardDtos.DashboardPayload(
+   304→                salesToday,
+   305→                salesMonth,
+   306→                pendingPayments,
+   307→                new DashboardDtos.PendingApprovals(0, BigDecimal.ZERO), // no approval workflow yet
+   308→                customersTotal,
+   309→                customersNewMonth,
+   310→                suppliersActive,
+   311→                toLowStockItems(lowStock),
+   312→                lowStockCount,
+   313→                outOfStockCount,
+   314→                new DashboardDtos.MotorcyclesStat(mcInStock, mcReserved, mcSold, mcInTransit, mcTotal),
+   315→                new DashboardDtos.ProductsCount(partsCount, accessoriesCount),
+   316→                new DashboardDtos.JobCardsStat(jobsToday, jcPending, completedToday, jobsOverdue,
+   317→                        jcOpen, byStatus.getOrDefault(JobCardStatus.IN_PROGRESS, 0L),
+   318→                        0L, // no "waiting for parts" concept in the MVP model
+   319→                        byStatus.getOrDefault(JobCardStatus.READY_FOR_DELIVERY, 0L)),
+   320→                toSaleRows(recentSaleEntities, customerNames),
+   321→                toMovementRows(movements),
+   322→                toJobRows(recentJobs),
+   323→                toJobRows(activeJobs),
+   324→                toPurchaseRows(purchases),
+   325→                salesByCategory,
+   326→                monthlySales,
+   327→                serviceJobsMonthly,
+   328→                distribution,
+   329→                toSaleRows(recentSaleEntities, customerNames), // recentTransactions = same list
+   330→                mySalesToday,
+   331→                topProducts,
+   332→                topProducts, // topSellingProducts = same data, sales view
+   333→                mcAvailable,
+   334→                toOutstandingRows(outstandingEntities, customerNames));
+   335→    }
+   336→
+   337→    // ------------------------------------------------------------- helpers
+   338→
+   339→    private BigDecimal sumSales(Instant from, Instant to) {
+   340→        return toMoney(em.createQuery(
+   341→                "SELECT COALESCE(SUM(s.grandTotal), 0) FROM Sale s WHERE s.deletedAt IS NULL "
+   342→                        + "AND s.status IN :counted AND COALESCE(s.invoicedAt, s.createdAt) >= :from "
+   343→                        + "AND COALESCE(s.invoicedAt, s.createdAt) < :to", Object.class)
+   344→                .setParameter("counted", COUNTED_SALE_STATUSES)
+   345→                .setParameter("from", from).setParameter("to", to)
+   346→                .getSingleResult());
+   347→    }
+   348→
+   349→    private BigDecimal sumOutstanding() {
+   350→        return toMoney(em.createQuery(
+   351→                "SELECT COALESCE(SUM(s.grandTotal - s.paidAmount), 0) FROM Sale s WHERE s.deletedAt IS NULL "
+   352→                        + "AND s.status IN :outstanding AND s.grandTotal > s.paidAmount", Object.class)
+   353→                .setParameter("outstanding", OUTSTANDING_SALE_STATUSES)
+   354→                .getSingleResult());
+   355→    }
+   356→
+   357→    private long countSimple(String ql) {
+   358→        return em.createQuery(ql, Long.class).getSingleResult();
+   359→    }
+   360→
+   361→    private long sumByStatus(Map<JobCardStatus, Long> byStatus, Set<JobCardStatus> statuses) {
+   362→        long total = 0;
+   363→        for (JobCardStatus s : statuses) {
+   364→            total += byStatus.getOrDefault(s, 0L);
+   365→        }
+   366→        return total;
+   367→    }
+   368→
+   369→    /** Customer names for sale rows, in ONE query (Sales carry only customerId). */
+   370→    private Map<UUID, String> loadCustomerNames(List<Sale> recent, List<Sale> outstanding) {
+   371→        Set<UUID> ids = new HashSet<UUID>();
+   372→        for (Sale s : recent) ids.add(s.getCustomerId());
+   373→        for (Sale s : outstanding) ids.add(s.getCustomerId());
+   374→        Map<UUID, String> names = new HashMap<UUID, String>();
+   375→        if (ids.isEmpty()) return names;
+   376→        List<Object[]> rows = em.createQuery(
+   377→                "SELECT c.id, c.name FROM Customer c WHERE c.id IN :ids", Object[].class)
+   378→                .setParameter("ids", ids)
+   379→                .getResultList();
+   380→        for (Object[] row : rows) {
+   381→            names.put((UUID) row[0], (String) row[1]);
+   382→        }
+   383→        return names;
+   384→    }
+   385→
+   386→    private List<DashboardDtos.LowStockItem> toLowStockItems(List<InventoryItem> items) {
+   387→        List<DashboardDtos.LowStockItem> list = new ArrayList<>();
+   388→        for (InventoryItem i : items) {
+   389→            int qty = i.getQtyOnHand() == null ? 0 : i.getQtyOnHand();
+   390→            int min = i.getMinStock() == null ? 0 : i.getMinStock();
+   391→            list.add(new DashboardDtos.LowStockItem(i.getId(), i.getName(), i.getSku(),
+   392→                    qty, min, i.getItemType() == null ? "" : i.getItemType().name()));
+   393→        }
+   394→        return list;
+   395→    }
+   396→
+   397→    private List<DashboardDtos.SaleRow> toSaleRows(List<Sale> sales, Map<UUID, String> customerNames) {
+   398→        List<DashboardDtos.SaleRow> list = new ArrayList<>();
+   399→        for (Sale s : sales) {
+   400→            list.add(new DashboardDtos.SaleRow(
+   401→                    s.getId(),
+   402→                    s.getInvoiceNo(),
+   403→                    effectiveDate(s),
+   404→                    s.getGrandTotal() == null ? BigDecimal.ZERO : s.getGrandTotal(),
+   405→                    paymentStatusOf(s),
+   406→                    s.getStatus() == null ? "" : s.getStatus().name(),
+   407→                    customerNames.getOrDefault(s.getCustomerId(), ""),
+   408→                    null));
+   409→        }
+   410→        return list;
+   411→    }
+   412→
+   413→    private List<DashboardDtos.MovementRow> toMovementRows(List<StockMovement> movements) {
+   414→        List<DashboardDtos.MovementRow> list = new ArrayList<>();
+   415→        for (StockMovement m : movements) {
+   416→            DashboardDtos.ProductRef product = null;
+   417→            if (m.getItem() != null) {
+   418→                product = new DashboardDtos.ProductRef(m.getItem().getId(),
+   419→                        m.getItem().getName(), m.getItem().getSku());
+   420→            }
+   421→            list.add(new DashboardDtos.MovementRow(
+   422→                    m.getId(),
+   423→                    m.getQtyDelta() == null ? 0 : m.getQtyDelta(),
+   424→                    displayMovementType(m.getMovementType()),
+   425→                    m.getRefDisplay(),
+   426→                    null,
+   427→                    m.getCreatedAt(),
+   428→                    product));
+   429→        }
+   430→        return list;
+   431→    }
+   432→
+   433→    private List<DashboardDtos.JobRow> toJobRows(List<JobCard> jobs) {
+   434→        List<DashboardDtos.JobRow> list = new ArrayList<>();
+   435→
+   436→        for (JobCard j : jobs) {
+   437→            list.add(new DashboardDtos.JobRow(
+   438→                    j.getId(),
+   439→                    j.getJobCardNo(),
+   440→                    j.getCreatedAt(),
+   441→                    j.getStatus() == null ? "" : j.getStatus().name(),
+   442→                    j.getServiceType() == null ? "" : j.getServiceType().name(),
+   443→                    j.getTotal() == null ? BigDecimal.ZERO : j.getTotal(),
+   444→                    j.getCustomer() == null ? "" : j.getCustomer().getName(),
+   445→                    bikeLabel(j),
+   446→                    j.getTechnician() != null
+   447→                            ? j.getTechnician().getFullName()
+   448→                            : null
+   449→            ));
+   450→        }
+   451→
+   452→        return list;
+   453→    }
+   454→
+   455→    private List<DashboardDtos.PurchaseRow> toPurchaseRows(List<PurchaseOrder> purchases) {
+   456→        List<DashboardDtos.PurchaseRow> list = new ArrayList<>();
+   457→        for (PurchaseOrder p : purchases) {
+   458→            String supplierName = p.getSupplier() == null ? "" : p.getSupplier().getName();
+   459→            list.add(new DashboardDtos.PurchaseRow(
+   460→                    p.getId(),
+   461→                    p.getPoNo(),
+   462→                    p.getPoDate(),
+   463→                    p.getStatus(),
+   464→                    purchasePaymentStatus(p),
+   465→                    p.getGrandTotal() == null ? BigDecimal.ZERO : p.getGrandTotal(),
+   466→                    supplierName));
+   467→        }
+   468→        return list;
+   469→    }
+   470→
+   471→    private List<DashboardDtos.OutstandingRow> toOutstandingRows(List<Sale> sales, Map<UUID, String> names) {
+   472→        List<DashboardDtos.OutstandingRow> list = new ArrayList<>();
+   473→        for (Sale s : sales) {
+   474→            BigDecimal balance = nz(s.getGrandTotal()).subtract(nz(s.getPaidAmount()));
+   475→            list.add(new DashboardDtos.OutstandingRow(
+   476→                    s.getId(), s.getInvoiceNo(),
+   477→                    names.getOrDefault(s.getCustomerId(), ""),
+   478→                    balance, effectiveDate(s)));
+   479→        }
+   480→        return list;
+   481→    }
+   482→
+   483→    private List<DashboardDtos.MonthTotal> groupMoneyByMonth(List<Object[]> rows, int months, ZoneId tz) {
+   484→        LinkedHashMap<String, BigDecimal> buckets = new LinkedHashMap<String, BigDecimal>();
+   485→        YearMonth start = YearMonth.now(tz).minusMonths(months - 1);
+   486→        for (int i = 0; i < months; i++) {
+   487→            buckets.put(monthKey(start.plusMonths(i)), BigDecimal.ZERO);
+   488→        }
+   489→        for (Object[] row : rows) {
+   490→            Instant effective = row[0] != null ? (Instant) row[0] : (Instant) row[1];
+   491→            if (effective == null) continue;
+   492→            String key = monthKey(YearMonth.from(LocalDate.ofInstant(effective, tz)));
+   493→            buckets.put(key, buckets.getOrDefault(key, BigDecimal.ZERO).add(toMoney(row[2])));
+   494→        }
+   495→        List<DashboardDtos.MonthTotal> list = new ArrayList<>();
+   496→        for (Map.Entry<String, BigDecimal> e : buckets.entrySet()) {
+   497→            list.add(new DashboardDtos.MonthTotal(e.getKey(), e.getValue()));
+   498→        }
+   499→        return list;
+   500→    }
+   501→
+   502→    private List<DashboardDtos.MonthCount> groupJobCountsByMonth(List<Object[]> rows, int months, ZoneId tz) {
+   503→        LinkedHashMap<String, Long> buckets = new LinkedHashMap<String, Long>();
+   504→        YearMonth start = YearMonth.now(tz).minusMonths(months - 1);
+   505→        for (int i = 0; i < months; i++) {
+   506→            buckets.put(monthKey(start.plusMonths(i)), 0L);
+   507→        }
+   508→        for (Object[] row : rows) {
+   509→            Instant createdAt = (Instant) row[0];
+   510→            if (createdAt == null) continue;
+   511→            String key = monthKey(YearMonth.from(LocalDate.ofInstant(createdAt, tz)));
+   512→            buckets.put(key, buckets.getOrDefault(key, 0L) + 1L);
+   513→        }
+   514→        List<DashboardDtos.MonthCount> list = new ArrayList<>();
+   515→        for (Map.Entry<String, Long> e : buckets.entrySet()) {
+   516→            list.add(new DashboardDtos.MonthCount(e.getKey(), e.getValue()));
+   517→        }
+   518→        return list;
+   519→    }
+   520→
+   521→    private List<DashboardDtos.CategoryTotal> groupSalesByCategory(List<Object[]> itemRows) {
+   522→        LinkedHashMap<String, BigDecimal> totals = new LinkedHashMap<String, BigDecimal>();
+   523→        for (Object[] row : itemRows) {
+   524→            String category;
+   525→            if (row[0] != null) {
+   526→                category = "MOTORCYCLE";
+   527→            } else if (row[1] != null) {
+   528→                category = categoryOf((InventoryItemType) row[1]);
+   529→            } else {
+   530→                category = "MIXED";
+   531→            }
+   532→            totals.put(category, totals.getOrDefault(category, BigDecimal.ZERO).add(toMoney(row[4])));
+   533→        }
+   534→        List<DashboardDtos.CategoryTotal> list = new ArrayList<>();
+   535→        for (Map.Entry<String, BigDecimal> e : totals.entrySet()) {
+   536→            list.add(new DashboardDtos.CategoryTotal(e.getKey(), e.getValue()));
+   537→        }
+   538→        return list;
+   539→    }
+   540→
+   541→    private List<DashboardDtos.TopProduct> groupTopProducts(List<Object[]> itemRows, int limit) {
+   542→        LinkedHashMap<String, long[]> qtyByName = new LinkedHashMap<String, long[]>();
+   543→        Map<String, BigDecimal> revenueByName = new HashMap<String, BigDecimal>();
+   544→        for (Object[] row : itemRows) {
+   545→            String name = row[2] == null ? "Unknown item" : (String) row[2];
+   546→            long qty = row[3] == null ? 0 : ((Number) row[3]).longValue();
+   547→            long[] agg = qtyByName.get(name);
+   548→            if (agg == null) {
+   549→                qtyByName.put(name, new long[]{qty});
+   550→                revenueByName.put(name, toMoney(row[4]));
+   551→            } else {
+   552→                agg[0] += qty;
+   553→                revenueByName.put(name, revenueByName.get(name).add(toMoney(row[4])));
+   554→            }
+   555→        }
+   556→        List<DashboardDtos.TopProduct> list = new ArrayList<>();
+   557→        for (Map.Entry<String, long[]> e : qtyByName.entrySet()) {
+   558→            list.add(new DashboardDtos.TopProduct(e.getKey(), e.getValue()[0], revenueByName.get(e.getKey())));
+   559→        }
+   560→        list.sort((a, b) -> b.revenue().compareTo(a.revenue()));
+   561→        return list.size() > limit ? new ArrayList<>(list.subList(0, limit)) : list;
+   562→    }
+   563→
+   564→    // ------------------------------------------------------------- scalars
+   565→
+   566→    private String categoryOf(InventoryItemType type) {
+   567→        if (type == InventoryItemType.SPARE_PART) return "PARTS";
+   568→        if (type == InventoryItemType.ACCESSORY) return "ACCESSORIES";
+   569→        return "MIXED";
+   570→    }
+   571→
+   572→    /** Frontend shim: Service dashboard filters receipts on "PURCHASE_IN". */
+   573→    private String displayMovementType(StockMovementType type) {
+   574→        if (type == StockMovementType.RECEIVE) return "PURCHASE_IN";
+   575→        return type == null ? "" : type.name();
+   576→    }
+   577→
+   578→    private Instant effectiveDate(Sale s) {
+   579→        return s.getInvoicedAt() != null ? s.getInvoicedAt() : s.getCreatedAt();
+   580→    }
+   581→
+   582→    private String paymentStatusOf(Sale s) {
+   583→        if (s.getStatus() == SaleStatus.PAID) return "PAID";
+   584→        if (s.getStatus() == SaleStatus.PARTIAL) return "PARTIAL";
+   585→        BigDecimal paid = nz(s.getPaidAmount());
+   586→        BigDecimal total = nz(s.getGrandTotal());
+   587→        if (paid.compareTo(total) >= 0 && total.signum() > 0) return "PAID";
+   588→        if (paid.signum() > 0) return "PARTIAL";
+   589→        return "UNPAID";
+   590→    }
+   591→
+   592→    private String purchasePaymentStatus(PurchaseOrder p) {
+   593→        BigDecimal paid = nz(p.getPaidAmount());
+   594→        BigDecimal total = nz(p.getGrandTotal());
+   595→        if (total.signum() > 0 && paid.compareTo(total) >= 0) return "PAID";
+   596→        if (paid.signum() > 0) return "PARTIAL";
+   597→        return "UNPAID";
+   598→    }
+   599→
+   600→    private String bikeLabel(JobCard j) {
+   601→        if (j == null || j.getMotorcycle() == null) {
+   602→            return "No motorcycle assigned";
+   603→        }
+   604→
+   605→        Motorcycle motorcycle = j.getMotorcycle();
+   606→        StringBuilder sb = new StringBuilder();
+   607→
+   608→        if (motorcycle.getVariant() != null) {
+   609→            var variant = motorcycle.getVariant();
+   610→
+   611→            if (variant.getModel() != null) {
+   612→                var model = variant.getModel();
+   613→
+   614→                if (model.getBrand() != null) {
+   615→                    sb.append(model.getBrand().getName());
+   616→                }
+   617→
+   618→                if (model.getName() != null) {
+   619→                    if (sb.length() > 0) sb.append(' ');
+   620→                    sb.append(model.getName());
+   621→                }
+   622→            }
+   623→
+   624→            if (variant.getName() != null) {
+   625→                if (sb.length() > 0) sb.append(' ');
+   626→                sb.append(variant.getName());
+   627→            }
+   628→        }
+   629→
+   630→        if (motorcycle.getRegNo() != null && !motorcycle.getRegNo().isBlank()) {
+   631→            if (sb.length() > 0) sb.append(' ');
+   632→            sb.append('(').append(motorcycle.getRegNo()).append(')');
+   633→        }
+   634→
+   635→        return sb.length() > 0 ? sb.toString() : "Unknown motorcycle";
+   636→    }
+   637→
+   638→    private String monthKey(YearMonth ym) {
+   639→        return String.format("%04d-%02d", ym.getYear(), ym.getMonthValue());
+   640→    }
+   641→
+   642→    private BigDecimal nz(BigDecimal v) {
+   643→        return v == null ? BigDecimal.ZERO : v;
+   644→    }
+   645→
+   646→    /** JPQL aggregates come back as BigDecimal / Long / Integer depending on the expression. */
+   647→    private BigDecimal toMoney(Object o) {
+   648→        if (o == null) return BigDecimal.ZERO;
+   649→        if (o instanceof BigDecimal) return (BigDecimal) o;
+   650→        if (o instanceof Number) return BigDecimal.valueOf(((Number) o).longValue());
+   651→        return BigDecimal.ZERO;
+   652→    }
+   653→
+   654→    private long toLong(Object o) {
+   655→        if (o == null) return 0L;
+   656→        if (o instanceof Number) return ((Number) o).longValue();
+   657→        return 0L;
+   658→    }
+   659→}
+   660→

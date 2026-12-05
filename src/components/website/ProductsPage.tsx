@@ -1,21 +1,46 @@
 'use client';
 
 // Accessories / spare parts listing — the DISCOVER target of the dark
-// selector panels. A dark band carries the category chips + title (matching
-// the Models listing), followed by the matching products as picture cards.
-// Categories are derived live from published inventory, never hardcoded.
+// selector panels. A dark band carries the mono uppercase title, the live
+// count and category chips (derived from distinct categorySlug values on the
+// backend items), plus a client-side search. There is NO public detail
+// endpoint for products, so each card opens a QuickView dialog instead.
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { SearchX, Star, TriangleAlert } from 'lucide-react';
-import { apiGet } from '@/lib/client-api';
-import type { PublicProduct } from '@/lib/types';
+import { Phone, Search, SearchX, Send, TriangleAlert } from 'lucide-react';
+import { publicService } from '@/lib/backend/services';
+import type { PublicInventoryItem } from '@/lib/backend/types';
+import { SHOWROOM } from '@/lib/site-identity';
 import { formatNpr } from '@/lib/format';
+import { assetUrl } from '@/lib/backend/client';
 import { useApp } from '@/components/providers/AppProvider';
 import { SafeImage } from '@/components/SafeImage';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ProductCard } from '@/components/website/ProductCard';
 import { cn } from '@/lib/utils';
+
+/**
+ * The backend `attributes` column is a raw JSON string. If it parses to an
+ * object carrying `.product` or `.description`, surface that as the blurb —
+ * otherwise omit the paragraph entirely.
+ */
+function describeAttributes(raw: string | null): string | null {
+  if (!raw) return null;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object') {
+      const obj = parsed as Record<string, unknown>;
+      const candidate = obj.product ?? obj.description;
+      if (typeof candidate === 'string' && candidate.trim()) return candidate.trim();
+    }
+  } catch {
+    // Not valid JSON — omit per contract.
+  }
+  return null;
+}
 
 export function ProductsPage({
   kind,
@@ -25,19 +50,21 @@ export function ProductsPage({
   initialCategory?: string;
 }) {
   const { navigate } = useApp();
-  const [products, setProducts] = useState<PublicProduct[]>([]);
+  const [items, setItems] = useState<PublicInventoryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [retry, setRetry] = useState(0);
-  const [category, setCategory] = useState(initialCategory ?? 'ALL');
+  /** User-picked chip (null = follow the deep-link pre-filter). */
+  const [picked, setPicked] = useState<string | null>(null);
   const [query, setQuery] = useState('');
+  const [quickView, setQuickView] = useState<PublicInventoryItem | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await apiGet<{ products: PublicProduct[] }>(`/api/public/products?kind=${kind}`);
-      setProducts(res.products ?? []);
+      const res = kind === 'ACCESSORY' ? await publicService.accessories() : await publicService.spares();
+      setItems(Array.isArray(res) ? res : []);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load products.');
     } finally {
@@ -49,74 +76,92 @@ export function ProductsPage({
     void load();
   }, [load, retry]);
 
-  // Note: filters no longer need a reset effect — the page is remounted with
-  // a fresh key whenever the route's kind/category changes (see WebsiteApp).
+  // Distinct categories (slug → display name) in encounter order.
+  const categories = useMemo(() => {
+    const seen = new Map<string, string>();
+    for (const item of items) {
+      if (!item.categorySlug) continue;
+      if (!seen.has(item.categorySlug)) {
+        seen.set(item.categorySlug, item.categoryName ?? item.categorySlug);
+      }
+    }
+    return Array.from(seen.entries()).map(([slug, name]) => ({ slug, name }));
+  }, [items]);
 
-  const categories = useMemo(
-    () => Array.from(new Set(products.map((p) => p.category))),
-    [products],
-  );
+  // Active chip: the user's pick wins; otherwise the deep-link category
+  // pre-filter (a categorySlug) applies once the items are known.
+  const category =
+    picked ??
+    (initialCategory && categories.some((c) => c.slug === initialCategory) ? initialCategory : 'ALL');
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return products.filter((p) => {
-      if (category !== 'ALL' && p.category !== category) return false;
-      if (q && !`${p.name} ${p.category} ${p.sku}`.toLowerCase().includes(q)) return false;
+    return items.filter((p) => {
+      if (category !== 'ALL' && p.categorySlug !== category) return false;
+      if (q && !`${p.name} ${p.sku} ${p.brandName ?? ''} ${p.categoryName ?? ''}`.toLowerCase().includes(q)) {
+        return false;
+      }
       return true;
     });
-  }, [products, category, query]);
+  }, [items, category, query]);
 
   const clearFilters = useCallback(() => {
-    setCategory('ALL');
+    setPicked('ALL');
     setQuery('');
   }, []);
 
-  const openProduct = useCallback(
-    (slug: string) => navigate({ page: 'product-detail', slug }),
-    [navigate],
-  );
-
-  const title = kind === 'ACCESSORY' ? 'Accessories' : 'Spare parts';
-  const countText = loading
-    ? 'Loading…'
-    : kind === 'ACCESSORY'
-      ? `${filtered.length} accessory${filtered.length === 1 ? '' : 'ries'} available at Buddha Chowk`
-      : `${filtered.length} part${filtered.length === 1 ? '' : 's'} available at Buddha Chowk`;
+  const noun = kind === 'ACCESSORY' ? 'accessory' : 'part';
+  const nounPlural = kind === 'ACCESSORY' ? 'accessories' : 'parts';
 
   return (
     <article>
       {/* ── Dark category band ─────────────────────────────────────────── */}
       <section className="bg-ink text-white">
         <div className="mx-auto w-full max-w-7xl px-4 pb-12 pt-10 md:px-6 md:pb-14 md:pt-14">
-          {!error ? (
-            <div className="flex gap-2 overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              <Chip label="All" active={category === 'ALL'} onClick={() => setCategory('ALL')} />
-              {categories.map((c) => (
-                <Chip
-                  key={c}
-                  label={c}
-                  active={category === c}
-                  onClick={() => setCategory(c)}
-                />
-              ))}
-            </div>
-          ) : null}
-
-          <h1 className="mt-10 font-mono text-4xl font-bold uppercase leading-[0.95] tracking-tight break-words sm:text-5xl md:text-6xl">
-            {title}
+          <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-accent-brand md:text-xs">
+            Buddha Chowk · Pokhara
+          </p>
+          <h1 className="mt-3 font-mono text-4xl font-bold uppercase leading-[0.95] tracking-tight break-words sm:text-5xl md:text-6xl">
+            {kind === 'ACCESSORY' ? 'Accessories' : 'Spare parts'}
           </h1>
           <p className="mt-4 font-mono text-xs uppercase tracking-[0.25em] text-white/55">
-            {error ? 'Genuine parts & gear' : countText}
+            {loading
+              ? 'Loading the showroom…'
+              : error
+                ? 'Genuine CFMoto gear & parts'
+                : `${filtered.length} ${filtered.length === 1 ? noun : nounPlural} available at Buddha Chowk`}
           </p>
 
-          <Input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={kind === 'ACCESSORY' ? 'Search gear…' : 'Search parts or SKU…'}
-            aria-label="Search products"
-            className="mt-8 min-h-11 w-full max-w-md border-white/25 bg-white/10 text-white placeholder:text-white/40 focus-visible:ring-accent-brand"
-          />
+          {!error ? (
+            <>
+              <div className="mt-8 flex gap-2 overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                <Chip label="All" active={category === 'ALL'} onClick={() => setPicked('ALL')} />
+                {categories.map((c) => (
+                  <Chip
+                    key={c.slug}
+                    label={c.name}
+                    active={category === c.slug}
+                    onClick={() => setPicked(c.slug)}
+                  />
+                ))}
+              </div>
+
+              <div className="relative mt-6 max-w-md">
+                <Search
+                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40"
+                  aria-hidden
+                />
+                <Input
+                  type="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder={kind === 'ACCESSORY' ? 'Search gear…' : 'Search parts or SKU…'}
+                  aria-label="Search products"
+                  className="min-h-11 border-white/25 bg-white/10 pl-9 text-white placeholder:text-white/40 focus-visible:ring-accent-brand"
+                />
+              </div>
+            </>
+          ) : null}
         </div>
       </section>
 
@@ -133,7 +178,7 @@ export function ProductsPage({
             <div className="flex flex-col items-center rounded-lg border border-line bg-mist px-6 py-14 text-center">
               <TriangleAlert className="h-8 w-8 text-warn" aria-hidden />
               <h2 className="mt-3 font-serif text-xl font-semibold text-ink">
-                We couldn&apos;t load the {kind === 'ACCESSORY' ? 'accessories' : 'spare parts'}
+                We couldn&apos;t load the {nounPlural}
               </h2>
               <p className="mt-1 text-sm text-[#6f7578]">{error} — please try again.</p>
               <Button
@@ -144,20 +189,18 @@ export function ProductsPage({
               </Button>
             </div>
           ) : filtered.length === 0 ? (
-            <div className="flex flex-col items-center rounded-lg border border-line bg-mist px-6 py-14 text-center">
-              <SearchX className="h-8 w-8 text-[#6f7578]" aria-hidden />
-              <h2 className="mt-3 font-serif text-xl font-semibold text-ink">
-                {products.length === 0
-                  ? `No ${kind === 'ACCESSORY' ? 'accessories' : 'spare parts'} are listed right now`
-                  : 'No products match these filters'}
-              </h2>
-              <p className="mt-1 text-sm text-[#6f7578]">
-                {products.length === 0
+            <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-line bg-mist/60 px-6 py-14 text-center">
+              <SearchX className="h-8 w-8 text-[#8a9095]" aria-hidden />
+              <p className="font-medium text-ink">
+                {items.length === 0 ? `No ${nounPlural} are listed right now` : 'No products match these filters'}
+              </p>
+              <p className="max-w-sm text-sm text-[#6f7578]">
+                {items.length === 0
                   ? 'Please check back soon — new stock arrives regularly.'
                   : 'Try a different category or search term.'}
               </p>
-              {products.length > 0 ? (
-                <Button variant="outline" onClick={clearFilters} className="mt-5 min-h-11">
+              {items.length > 0 ? (
+                <Button variant="outline" onClick={clearFilters} className="mt-3 min-h-11">
                   Clear filters
                 </Button>
               ) : null}
@@ -165,12 +208,92 @@ export function ProductsPage({
           ) : (
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {filtered.map((p) => (
-                <ProductCard key={p.id} product={p} onOpen={openProduct} />
+                <ProductCard key={p.id} item={p} onOpen={setQuickView} />
               ))}
             </div>
           )}
         </div>
       </section>
+
+      {/* ── QuickView dialog (no public detail endpoint exists) ────────── */}
+      <Dialog open={quickView !== null} onOpenChange={(open) => !open && setQuickView(null)}>
+        {quickView ? (
+          <DialogContent className="max-w-3xl gap-0 overflow-hidden rounded-lg p-0">
+            <DialogDescription className="sr-only">
+              Quick view for {quickView.name} — reserve via inquiry or call the showroom.
+            </DialogDescription>
+            <div className="grid sm:grid-cols-2">
+              <div className="bg-mist p-4 sm:p-6">
+                <SafeImage
+                  src={assetUrl(quickView.imageUrl)}
+                  alt={quickView.name}
+                  loading="eager"
+                  className={cn(
+                    'aspect-square w-full rounded-md border border-line object-cover',
+                    !quickView.inStock && 'grayscale',
+                  )}
+                />
+              </div>
+              <div className="flex flex-col gap-3 p-5 sm:p-6">
+                <div className="flex items-start justify-between gap-3">
+                  <DialogTitle asChild>
+                    <h2 className="font-serif text-xl font-semibold leading-snug text-ink">
+                      {quickView.name}
+                    </h2>
+                  </DialogTitle>
+                  <span
+                    className={cn(
+                      'mt-1 shrink-0 rounded-full px-2.5 py-1 text-xs font-medium',
+                      quickView.inStock
+                        ? 'bg-[#46875c]/10 text-[#38704c]'
+                        : 'bg-black/5 text-[#6f7578]',
+                    )}
+                  >
+                    {quickView.inStock ? `In stock — ${quickView.qtyOnHand} units` : 'Out of stock'}
+                  </span>
+                </div>
+
+                <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-[#6f7578]">
+                  {quickView.brandName ?? 'Generic'} · SKU {quickView.sku}
+                </p>
+
+                <p className="font-mono text-lg font-semibold text-ink">
+                  {quickView.sellingPrice !== null ? formatNpr(quickView.sellingPrice) : 'Price on request'}
+                </p>
+
+                {quickView.categoryName || quickView.subcategoryName ? (
+                  <p className="text-xs text-[#6f7578]">
+                    {[quickView.categoryName, quickView.subcategoryName].filter(Boolean).join(' / ')}
+                  </p>
+                ) : null}
+
+                {describeAttributes(quickView.attributes) ? (
+                  <p className="text-sm leading-relaxed text-[#4b5257]">
+                    {describeAttributes(quickView.attributes)}
+                  </p>
+                ) : null}
+
+                <div className="mt-auto flex flex-wrap gap-3 pt-4">
+                  <Button
+                    onClick={() => {
+                      setQuickView(null);
+                      navigate({ page: 'contact' });
+                    }}
+                    className="min-h-11 bg-accent-brand px-5 text-white hover:bg-accent-deep"
+                  >
+                    <Send className="h-4 w-4" aria-hidden /> Reserve via inquiry
+                  </Button>
+                  <Button asChild variant="outline" className="min-h-11 border-line px-5">
+                    <a href={SHOWROOM.phoneHref}>
+                      <Phone className="h-4 w-4" aria-hidden /> Call the showroom
+                    </a>
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </DialogContent>
+        ) : null}
+      </Dialog>
     </article>
   );
 }
@@ -190,72 +313,5 @@ function Chip({ label, active, onClick }: { label: string; active: boolean; onCl
     >
       {label}
     </button>
-  );
-}
-
-function ProductCard({ product, onOpen }: { product: PublicProduct; onOpen: (slug: string) => void }) {
-  const stockTone = !product.inStock
-    ? 'bg-black/5 text-[#6f7578]'
-    : product.stockLabel === 'In stock'
-      ? 'bg-[#46875c]/10 text-[#38704c]'
-      : 'bg-[#a18347]/12 text-[#7c6434]';
-
-  return (
-    <article
-      role="button"
-      tabIndex={0}
-      aria-label={`View details for ${product.name}`}
-      onClick={() => onOpen(product.slug)}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          onOpen(product.slug);
-        }
-      }}
-      className="group flex cursor-pointer flex-col overflow-hidden rounded-lg border border-line bg-white transition duration-200 hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-brand focus-visible:ring-offset-2"
-    >
-      <div className="relative overflow-hidden">
-        <SafeImage
-          src={product.image}
-          alt={product.name}
-          className={cn(
-            'aspect-square w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]',
-            !product.inStock && 'grayscale',
-          )}
-        />
-        {!product.inStock ? (
-          <span className="absolute left-3 top-3 rounded-full bg-ink/85 px-2.5 py-1 text-xs font-medium text-white">
-            Out of stock
-          </span>
-        ) : null}
-        {product.featured ? (
-          <span className="absolute right-3 top-3 text-[#a18347]" title="Featured product">
-            <Star className="h-4 w-4 fill-[#a18347]" aria-hidden />
-            <span className="sr-only">Featured product</span>
-          </span>
-        ) : null}
-      </div>
-      <div className="flex flex-1 flex-col gap-1.5 p-4">
-        <span className="text-xs uppercase tracking-wide text-[#6f7578]">{product.category}</span>
-        <h3 className="font-medium text-ink">{product.name}</h3>
-        <p className="font-mono font-semibold text-ink">{formatNpr(product.priceNpr)}</p>
-        <div className="mt-auto flex items-center justify-between gap-2 pt-2">
-          <span className={cn('rounded-full px-2.5 py-1 text-xs font-medium', stockTone)}>
-            {product.stockLabel}
-          </span>
-          <Button
-            size="sm"
-            variant="outline"
-            className="min-h-9"
-            onClick={(e) => {
-              e.stopPropagation();
-              onOpen(product.slug);
-            }}
-          >
-            View details
-          </Button>
-        </div>
-      </div>
-    </article>
   );
 }

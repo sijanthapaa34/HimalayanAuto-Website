@@ -1,48 +1,55 @@
 'use client';
 
-// Shared inquiry form used on motorcycle detail, product detail and the contact
-// page. Client-side validation with inline errors, posts to the public
-// inquiries API and shows an inline success state (plus a sonner toast).
+// Shared public inquiry form — the one entry point into the backend's CRM.
+// Posts to `publicService.createInquiry` (POST /api/public/inquiries) with
+// subjectType/motorcycleId/variantId supplied by the host page. Works on both
+// dark ink sections and light sections via the `tone` prop; shows inline
+// validation errors, a branded success card and any ApiError message inline.
 
-import { useId, useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { CheckCircle2, Loader2, TriangleAlert } from 'lucide-react';
-import { toast } from 'sonner';
-import { apiSend } from '@/lib/client-api';
-import { isValidNepalPhone } from '@/lib/format';
+import { publicService } from '@/lib/backend/services';
+import { isValidNepalPhone, normalizePhone } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 
-export type InquiryFormType = 'MOTORCYCLE' | 'ACCESSORY' | 'PART' | 'GENERAL' | 'CALLBACK';
+export interface InquiryFormProps {
+  /** CRM subject bucket — e.g. 'general' | 'service' | 'test-ride'. */
+  subjectType?: string;
+  /** Motorcycle unit id when the inquiry is about a specific stock bike. */
+  motorcycleId?: string;
+  /** Variant id when the inquiry is about a specific model variant. */
+  variantId?: string;
+  /** Serif heading above the fields (omit to keep just the kicker). */
+  heading?: string;
+  /** One-line blurb under the heading. */
+  blurb?: string;
+  /** Denser layout for panels / sidebars. */
+  compact?: boolean;
+  /** 'dark' for ink sections, 'light' for white sections. Default 'dark'. */
+  tone?: 'dark' | 'light';
+}
 
-const TYPE_LABELS: Record<InquiryFormType, string> = {
-  MOTORCYCLE: 'motorcycle',
-  ACCESSORY: 'accessory',
-  PART: 'spare part',
-  GENERAL: 'message',
-  CALLBACK: 'callback',
-};
+const MESSAGE_MAX = 2000;
 
-interface InquiryFormProps {
-  type: InquiryFormType;
-  refSlug?: string;
-  refLabel?: string;
-  title?: string;
-  submitLabel?: string;
-  className?: string;
+function FieldError({ dark, children }: { dark: boolean; children: ReactNode }) {
+  return <p className={cn('text-[13px] leading-snug', dark ? 'text-[#e2b0a8]' : 'text-bad')}>{children}</p>;
 }
 
 export function InquiryForm({
-  type,
-  refSlug,
-  refLabel,
-  title,
-  submitLabel = 'Send inquiry',
-  className,
+  subjectType = 'general',
+  motorcycleId,
+  variantId,
+  heading,
+  blurb,
+  compact = false,
+  tone = 'dark',
 }: InquiryFormProps) {
   const id = useId();
+  const dark = tone === 'dark';
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
@@ -50,20 +57,20 @@ export function InquiryForm({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [done, setDone] = useState<{ firstName: string; phone: string; label: string } | null>(null);
+  const [done, setDone] = useState(false);
 
   function validate(): Record<string, string> {
     const errs: Record<string, string> = {};
-    if (!name.trim()) errs.name = 'Please enter your full name.';
+    if (name.trim().length < 2) errs.name = 'Please enter your full name (at least 2 characters).';
     if (!isValidNepalPhone(phone)) {
       errs.phone = 'Enter a valid Nepali phone number, e.g. +977 98X XXXX XXXX.';
     }
     if (email.trim() && !/^\S+@\S+\.\S+$/.test(email.trim())) {
       errs.email = 'Enter a valid email address, or leave this empty.';
     }
-    if (type === 'GENERAL' && message.trim().length < 10) {
-      errs.message = 'Please tell us a little more (at least 10 characters).';
-    }
+    const msg = message.trim();
+    if (!msg) errs.message = 'Please include a short message.';
+    else if (msg.length > MESSAGE_MAX) errs.message = `Message is too long — ${MESSAGE_MAX} characters max.`;
     return errs;
   }
 
@@ -75,22 +82,18 @@ export function InquiryForm({
     if (Object.keys(errs).length > 0) return;
     setSubmitting(true);
     try {
-      await apiSend('/api/public/inquiries', 'POST', {
-        type,
-        name: name.trim(),
-        phone: phone.trim(),
-        email: email.trim() || undefined,
-        message: message.trim() || undefined,
-        refSlug,
-        refLabel,
+      await publicService.createInquiry({
+        customerName: name.trim(),
+        customerPhone: normalizePhone(phone),
+        customerEmail: email.trim() || undefined,
+        message: message.trim(),
+        subjectType,
+        motorcycleId: motorcycleId || undefined,
+        variantId: variantId || undefined,
       });
-      const firstName = name.trim().split(/\s+/)[0] ?? 'there';
-      setDone({ firstName, phone: phone.trim(), label: TYPE_LABELS[type] });
-      toast.success(`Thanks ${firstName}! We received your ${TYPE_LABELS[type]} request.`);
+      setDone(true);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Something went wrong. Please try again.';
-      setFormError(msg);
-      toast.error(msg);
+      setFormError(err instanceof Error && err.message ? err.message : 'Something went wrong. Please try again.');
     } finally {
       setSubmitting(false);
     }
@@ -103,20 +106,44 @@ export function InquiryForm({
     setMessage('');
     setErrors({});
     setFormError(null);
-    setDone(null);
+    setDone(false);
   }
 
   if (done) {
     return (
-      <div role="status" className={cn('rounded-lg border border-[#46875c]/30 bg-[#46875c]/5 p-6', className)}>
+      <div
+        role="status"
+        className={cn('rounded-lg border p-6', dark ? 'border-ok/40 bg-ok/10' : 'border-ok/30 bg-ok/5')}
+      >
         <div className="flex items-start gap-3">
-          <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-[#46875c]" aria-hidden />
-          <div>
-            <p className="font-serif text-lg font-semibold leading-snug text-ink">
-              Thanks {done.firstName}! We received your {done.label} request and will call you on{' '}
-              <span className="font-mono">{done.phone}</span> shortly.
+          <CheckCircle2
+            className={cn('mt-0.5 h-6 w-6 shrink-0', dark ? 'text-[#7fb394]' : 'text-ok')}
+            aria-hidden
+          />
+          <div className="min-w-0">
+            <p
+              className={cn(
+                'font-serif text-lg font-semibold leading-snug',
+                dark ? 'text-white' : 'text-ink',
+              )}
+            >
+              Thank you — the showroom will call you shortly.
             </p>
-            <Button type="button" variant="outline" className="mt-4 min-h-11" onClick={reset}>
+            <p className={cn('mt-1.5 text-sm', dark ? 'text-white/60' : 'text-[#6f7578]')}>
+              We received your inquiry{phone ? ' and will reach you on' : '.'}{' '}
+              {phone ? <span className="font-mono">{normalizePhone(phone)}</span> : null}
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={reset}
+              className={cn(
+                'mt-4 min-h-11',
+                dark
+                  ? 'border-white/25 bg-transparent text-white hover:bg-white/10 hover:text-white'
+                  : 'border-[#b8c8cf] bg-transparent text-ink hover:bg-mist hover:text-ink',
+              )}
+            >
               Send another
             </Button>
           </div>
@@ -125,13 +152,42 @@ export function InquiryForm({
     );
   }
 
+  const fieldClasses = dark
+    ? 'min-h-11 border-white/15 bg-white/5 text-white placeholder:text-white/40'
+    : 'min-h-11 border-[#b8c8cf] bg-white text-[#1a1b1c] placeholder:text-[#6f7578]';
+  const labelClasses = dark ? 'text-white/80' : 'text-ink';
+  const hintClasses = dark ? 'text-white/40' : 'text-[#6f7578]';
+
   return (
-    <form onSubmit={handleSubmit} noValidate className={cn('space-y-4', className)}>
-      {title ? <h3 className="font-serif text-xl font-semibold text-ink">{title}</h3> : null}
+    <form onSubmit={handleSubmit} noValidate className={cn(compact ? 'space-y-3' : 'space-y-4')}>
+      <div className="space-y-1.5">
+        <p
+          className={cn(
+            'font-mono text-xs uppercase tracking-[0.25em]',
+            dark ? 'text-accent-brand' : 'text-accent-deep',
+          )}
+        >
+          SEND AN INQUIRY
+        </p>
+        {heading ? (
+          <h3
+            className={cn(
+              'font-serif font-semibold leading-snug',
+              compact ? 'text-lg' : 'text-2xl',
+              dark ? 'text-white' : 'text-ink',
+            )}
+          >
+            {heading}
+          </h3>
+        ) : null}
+        {blurb ? (
+          <p className={cn('text-sm leading-relaxed', dark ? 'text-white/60' : 'text-[#6f7578]')}>{blurb}</p>
+        ) : null}
+      </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
-          <Label htmlFor={`${id}-name`}>
+          <Label htmlFor={`${id}-name`} className={labelClasses}>
             Full name <span className="text-bad" aria-hidden>*</span>
           </Label>
           <Input
@@ -143,13 +199,13 @@ export function InquiryForm({
             onChange={(e) => setName(e.target.value)}
             aria-required="true"
             aria-invalid={Boolean(errors.name)}
-            className="min-h-11"
+            className={fieldClasses}
           />
-          {errors.name ? <p className="text-sm text-bad">{errors.name}</p> : null}
+          {errors.name ? <FieldError dark={dark}>{errors.name}</FieldError> : null}
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor={`${id}-phone`}>
+          <Label htmlFor={`${id}-phone`} className={labelClasses}>
             Phone <span className="text-bad" aria-hidden>*</span>
           </Label>
           <Input
@@ -162,19 +218,21 @@ export function InquiryForm({
             onChange={(e) => setPhone(e.target.value)}
             aria-required="true"
             aria-invalid={Boolean(errors.phone)}
-            className="min-h-11"
+            className={fieldClasses}
           />
           {errors.phone ? (
-            <p className="text-sm text-bad">{errors.phone}</p>
+            <FieldError dark={dark}>{errors.phone}</FieldError>
           ) : (
-            <p className="text-xs text-[#6f7578]">Mobile or landline — we call you back.</p>
+            <p className={cn('text-xs', dark ? 'text-white/50' : 'text-[#6f7578]')}>
+              Mobile or landline — we call you back.
+            </p>
           )}
         </div>
       </div>
 
       <div className="space-y-1.5">
-        <Label htmlFor={`${id}-email`}>
-          Email <span className="text-xs font-normal text-[#6f7578]">(optional)</span>
+        <Label htmlFor={`${id}-email`} className={labelClasses}>
+          Email <span className={cn('text-xs font-normal', hintClasses)}>(optional)</span>
         </Label>
         <Input
           id={`${id}-email`}
@@ -185,37 +243,39 @@ export function InquiryForm({
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           aria-invalid={Boolean(errors.email)}
-          className="min-h-11"
+          className={fieldClasses}
         />
-        {errors.email ? <p className="text-sm text-bad">{errors.email}</p> : null}
+        {errors.email ? <FieldError dark={dark}>{errors.email}</FieldError> : null}
       </div>
 
       <div className="space-y-1.5">
-        <Label htmlFor={`${id}-message`}>
-          Message{' '}
-          {type === 'GENERAL' ? (
-            <span className="text-bad" aria-hidden>*</span>
-          ) : (
-            <span className="text-xs font-normal text-[#6f7578]">(optional)</span>
-          )}
+        <Label htmlFor={`${id}-message`} className={labelClasses}>
+          Message <span className="text-bad" aria-hidden>*</span>
         </Label>
         <Textarea
           id={`${id}-message`}
           name="message"
-          rows={4}
-          placeholder={type === 'GENERAL' ? 'How can we help?' : 'Anything you would like to ask?'}
+          rows={compact ? 3 : 5}
+          maxLength={MESSAGE_MAX}
+          placeholder="How can we help?"
           value={message}
           onChange={(e) => setMessage(e.target.value)}
-          aria-required={type === 'GENERAL' ? 'true' : undefined}
+          aria-required="true"
           aria-invalid={Boolean(errors.message)}
+          className={cn(dark ? 'border-white/15 bg-white/5 text-white placeholder:text-white/40' : 'border-[#b8c8cf] bg-white text-[#1a1b1c] placeholder:text-[#6f7578]')}
         />
-        {errors.message ? <p className="text-sm text-bad">{errors.message}</p> : null}
+        {errors.message ? <FieldError dark={dark}>{errors.message}</FieldError> : null}
       </div>
 
       {formError ? (
         <p
           role="alert"
-          className="flex items-start gap-2 rounded-md border border-[#92453e]/30 bg-[#92453e]/5 px-3 py-2 text-sm text-[#7a3a35]"
+          className={cn(
+            'flex items-start gap-2 rounded-md border px-3 py-2 text-sm',
+            dark
+              ? 'border-bad/40 bg-bad/15 text-[#eec4be]'
+              : 'border-bad/25 bg-bad/5 text-[#7a3a35]',
+          )}
         >
           <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
           {formError}
@@ -228,8 +288,10 @@ export function InquiryForm({
         className="min-h-11 bg-accent-brand px-6 text-white hover:bg-accent-deep"
       >
         {submitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
-        {submitting ? 'Sending…' : submitLabel}
+        {submitting ? 'Sending…' : 'Send inquiry'}
       </Button>
     </form>
   );
 }
+
+export default InquiryForm;
