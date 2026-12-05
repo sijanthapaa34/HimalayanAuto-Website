@@ -699,6 +699,7 @@ export interface WebsiteSpecRow { label: string; value: string }
 export interface WebsiteFeatureItem { title: string; description: string }
 export interface WebsiteColorOption { name: string; hex: string; image?: string }
 export interface WebsiteGroupedSpecRow { group: string; label: string; value: string }
+export interface WebsiteAttributeRow { name: string; value: string }
 
 /** One published motorcycle listing (a physical unit) as shown publicly. */
 export interface PublicMotorcycleCard {
@@ -749,7 +750,10 @@ export interface PublicProductCard {
   featured: boolean;
 }
 
-export type PublicProductDetail = PublicProductCard;
+/** Detail = card + the staff-curated Product Attributes table. */
+export interface PublicProductDetail extends PublicProductCard {
+  attributes: WebsiteAttributeRow[];
+}
 
 export interface PublicWebsiteHome {
   settings: PublicWebsiteSettings;

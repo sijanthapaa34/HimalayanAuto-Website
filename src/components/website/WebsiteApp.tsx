@@ -23,6 +23,7 @@ import { MotorcycleDetailPage } from '@/components/website/MotorcycleDetailPage'
 import { MotorcyclesPage } from '@/components/website/MotorcyclesPage';
 import { CatalogMenu, type MenuVariant } from '@/components/website/CatalogMenu';
 import { ProductsPage } from '@/components/website/ProductsPage';
+import { ProductDetailPage } from '@/components/website/ProductDetailPage';
 import { TestRidePage } from '@/components/website/TestRidePage';
 import { AfterSalesPage } from '@/components/website/AfterSalesPage';
 import { OwnersManualPage } from '@/components/website/OwnersManualPage';
@@ -57,6 +58,7 @@ const DEFAULT_TITLES: Record<string, string> = {
   'motorcycle-detail': 'Models — Himalayan Auto Nexus',
   accessories: 'Accessories — Himalayan Auto Nexus',
   parts: 'Spare Parts — Himalayan Auto Nexus',
+  'product-detail': 'Product — Himalayan Auto Nexus',
   'after-sales': 'After Sales — Himalayan Auto Nexus',
   'owners-manual': "Owner's Manual — Himalayan Auto Nexus",
   about: 'About us — Himalayan Auto Nexus',
@@ -163,6 +165,8 @@ function renderPage(route: WebsiteRoute) {
       return <ProductsPage key={`acc-${route.category ?? 'all'}`} kind="ACCESSORY" initialCategory={route.category} />;
     case 'parts':
       return <ProductsPage key={`part-${route.category ?? 'all'}`} kind="PART" initialCategory={route.category} />;
+    case 'product-detail':
+      return <ProductDetailPage slug={route.slug ?? ''} />;
     case 'after-sales':
       return <AfterSalesPage />;
     case 'owners-manual':

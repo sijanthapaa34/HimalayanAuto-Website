@@ -2,8 +2,8 @@
 
 // Catalog product card (accessories & spare parts) — renders one staff-
 // visible product from the website module (GET /api/public/website/products).
-// Square image, mono price, brand sub-line and a category pill. The parent
-// opens a QuickView dialog via `onOpen`.
+// Square image, mono price, brand sub-line and a category pill. Selecting
+// the card navigates to the product DETAIL page via `onOpen`.
 
 import { PackageX } from 'lucide-react';
 import type { PublicProductCard as ProductCardData } from '@/lib/backend/types';
@@ -25,7 +25,7 @@ export function ProductCard({
     <article
       role="button"
       tabIndex={0}
-      aria-label={`Quick view for ${item.name}`}
+      aria-label={`View details for ${item.name}`}
       onClick={open}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {

@@ -1,0 +1,923 @@
+     1→'use client';
+     2→
+     3→// Motorcycle LISTING DETAIL page — CFMOTO-style dark editorial presentation.
+     4→//
+     5→// Data source (the contract, see src/lib/backend/types.ts):
+     6→// - websiteService.motorcycleDetail(id) → PublicMotorcycleDetail: one staff-
+     7→//   published listing with the full editorial content curated in the staff
+     8→//   Website Management module (hero image, tagline, overview, design gallery,
+     9→//   engine specs, features, lifestyle photos, colours, tech specs).
+    10→// - websiteService.motorcycles() → sibling listings of the same model for the
+    11→//   "On the floor today" availability rows, and related listings for the rail.
+    12→//
+    13→// Structure: sticky full-viewport hero that the ink cover slides up over,
+    14→// chapter rail with scroll-spy on the left edge, topo-band facts strip,
+    15→// overview chapter with CTA strip, staff content chapters (design / engine /
+    16→// features / lifestyle / colours / specifications), sibling unit rows,
+    17→// inquiry chapter (shared InquiryForm) and a related-listings rail.
+    18→
+    19→import { useEffect, useMemo, useState } from 'react';
+    20→import {
+    21→  ArrowRight,
+    22→  CalendarClock,
+    23→  MessagesSquare,
+    24→  Phone,
+    25→  SearchX,
+    26→  TriangleAlert,
+    27→} from 'lucide-react';
+    28→import { websiteService } from '@/lib/backend/services';
+    29→import { ApiError, assetUrl } from '@/lib/backend/client';
+    30→import type {
+    31→  PublicMotorcycleCard,
+    32→  PublicMotorcycleDetail,
+    33→  WebsiteColorOption,
+    34→  WebsiteFeatureItem,
+    35→  WebsiteGroupedSpecRow,
+    36→  WebsiteSpecRow,
+    37→} from '@/lib/backend/types';
+    38→import { formatNpr } from '@/lib/format';
+    39→import { SHOWROOM } from '@/lib/site-identity';
+    40→import { useApp } from '@/components/providers/AppProvider';
+    41→import { SafeImage } from '@/components/SafeImage';
+    42→import { Button } from '@/components/ui/button';
+    43→import { Skeleton } from '@/components/ui/skeleton';
+    44→import { cn } from '@/lib/utils';
+    45→import { InquiryForm } from '@/components/website/InquiryForm';
+    46→import { Reveal } from '@/components/website/Reveal';
+    47→
+    48→type LoadState = 'loading' | 'ready' | 'error' | 'not-found';
+    49→
+    50→interface Chapter {
+    51→  id: string;
+    52→  label: string;
+    53→}
+    54→
+    55→function chaptersFor(d: PublicMotorcycleDetail): Chapter[] {
+    56→  const chapters: Chapter[] = [{ id: 'hero', label: 'Top' }];
+    57→  if (d.overview || d.description) chapters.push({ id: 'overview', label: 'Overview' });
+    58→  if (d.designGallery.length > 0) chapters.push({ id: 'design', label: 'Design' });
+    59→  if (d.engineSpecs.length > 0) chapters.push({ id: 'engine', label: 'Engine' });
+    60→  if (d.features.length > 0) chapters.push({ id: 'features', label: 'Features' });
+    61→  if (d.lifestyleImages.length > 0) chapters.push({ id: 'lifestyle', label: 'Lifestyle' });
+    62→  if (d.colors.length > 0) chapters.push({ id: 'colors', label: 'Colours' });
+    63→  if (d.techSpecs.length > 0) chapters.push({ id: 'specs', label: 'Specs' });
+    64→  chapters.push({ id: 'units', label: 'Availability' });
+    65→  return chapters;
+    66→}
+    67→
+    68→function swatchFor(color: WebsiteColorOption): string {
+    69→  return color.hex && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(color.hex) ? color.hex : '#8a9296';
+    70→}
+    71→
+    72→function availabilityPill(availability: string): { label: string; tone: string } {
+    73→  return availability === 'RESERVED'
+    74→    ? { label: 'Reserved', tone: 'bg-amber-400/15 text-amber-300' }
+    75→    : { label: 'Available now', tone: 'bg-emerald-400/15 text-emerald-300' };
+    76→}
+    77→
+    78→function ChapterRail({ brand, chapters, active }: { brand: string; chapters: Chapter[]; active: string }) {
+    79→  return (
+    80→    <nav
+    81→      aria-label="Page chapters"
+    82→      className="pointer-events-none fixed left-3 top-1/2 z-20 hidden -translate-y-1/2 flex-col gap-4 xl:flex"
+    83→    >
+    84→      <span className="font-mono text-[9px] font-bold tracking-[0.4em] text-white/35 [writing-mode:vertical-rl]">
+    85→        {brand}
+    86→      </span>
+    87→      <span aria-hidden className="mx-auto h-8 w-px bg-white/20" />
+    88→      <ul className="pointer-events-auto flex flex-col gap-3">
+    89→        {chapters.map((c) => (
+    90→          <li key={c.id}>
+    91→            <a
+    92→              href={`#mc-${c.id}`}
+    93→              aria-current={active === c.id ? 'true' : undefined}
+    94→              className={cn(
+    95→                'group flex items-center gap-2 font-mono text-[9px] uppercase tracking-[0.25em] transition-colors',
+    96→                active === c.id ? 'text-accent-brand' : 'text-white/35 hover:text-white/70',
+    97→              )}
+    98→            >
+    99→              <span
+   100→                aria-hidden
+   101→                className={cn(
+   102→                  'h-px transition-all duration-300',
+   103→                  active === c.id ? 'w-5 bg-accent-brand' : 'w-3 bg-white/30 group-hover:w-5',
+   104→                )}
+   105→              />
+   106→              {c.label}
+   107→            </a>
+   108→          </li>
+   109→        ))}
+   110→      </ul>
+   111→    </nav>
+   112→  );
+   113→}
+   114→
+   115→export function MotorcycleDetailPage({ slug }: { slug: string }) {
+   116→  const { navigate } = useApp();
+   117→  const [status, setStatus] = useState<LoadState>('loading');
+   118→  const [detail, setDetail] = useState<PublicMotorcycleDetail | null>(null);
+   119→  const [allListings, setAllListings] = useState<PublicMotorcycleCard[]>([]);
+   120→  const [loadError, setLoadError] = useState<string | null>(null);
+   121→  const [retry, setRetry] = useState(0);
+   122→  const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
+   123→  const [activeChapter, setActiveChapter] = useState('hero');
+   124→
+   125→  // Parallel fetch: this listing + the full published list (siblings + related).
+   126→  useEffect(() => {
+   127→    let alive = true;
+   128→    (async () => {
+   129→      setStatus('loading');
+   130→      setDetail(null);
+   131→      setAllListings([]);
+   132→      setSelectedUnitId(null);
+   133→      setActiveChapter('hero');
+   134→      window.scrollTo({ top: 0 });
+   135→      try {
+   136→        const [d, listings] = await Promise.all([
+   137→          websiteService.motorcycleDetail(slug),
+   138→          websiteService.motorcycles(),
+   139→        ]);
+   140→        if (!alive) return;
+   141→        setDetail(d);
+   142→        setAllListings(Array.isArray(listings) ? listings : []);
+   143→        document.title = `${d.model ?? 'Motorcycle'} — ${SHOWROOM.name}`;
+   144→        setStatus('ready');
+   145→      } catch (err) {
+   146→        if (!alive) return;
+   147→        if (err instanceof ApiError && err.status === 404) {
+   148→          setStatus('not-found');
+   149→        } else {
+   150→          setLoadError(err instanceof Error ? err.message : 'Failed to load this motorcycle.');
+   151→          setStatus('error');
+   152→        }
+   153→      }
+   154→    })();
+   155→    return () => {
+   156→      alive = false;
+   157→    };
+   158→  }, [slug, retry]);
+   159→
+   160→  const chapters = useMemo(() => (detail ? chaptersFor(detail) : []), [detail]);
+   161→
+   162→  // Scroll-spy: active chapter = last one whose top rose above the spy line.
+   163→  useEffect(() => {
+   164→    if (status !== 'ready' || !detail) return;
+   165→    let frame = 0;
+   166→    const check = () => {
+   167→      frame = 0;
+   168→      const line = window.innerHeight * 0.42;
+   169→      let current = chapters[0]?.id ?? 'hero';
+   170→      for (const chapter of chapters) {
+   171→        const el = document.getElementById(`mc-${chapter.id}`);
+   172→        if (el && el.getBoundingClientRect().top <= line) current = chapter.id;
+   173→      }
+   174→      setActiveChapter((prev) => (prev === current ? prev : current));
+   175→    };
+   176→    const onScroll = () => {
+   177→      if (!frame) frame = requestAnimationFrame(check);
+   178→    };
+   179→    check();
+   180→    window.addEventListener('scroll', onScroll, { passive: true });
+   181→    return () => {
+   182→      window.removeEventListener('scroll', onScroll);
+   183→      if (frame) cancelAnimationFrame(frame);
+   184→    };
+   185→  }, [status, detail, chapters]);
+   186→
+   187→  const scrollToInquiry = (unitId?: string) => {
+   188→    if (unitId) setSelectedUnitId(unitId);
+   189→    document.getElementById('inquiry')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+   190→  };
+   191→
+   192→  // ── States: loading / not found / error ────────────────────────────────
+   193→  if (status === 'loading') return <DetailSkeleton />;
+   194→
+   195→  if (status === 'not-found') {
+   196→    return (
+   197→      <section className="bg-ink py-24 text-white">
+   198→        <div className="mx-auto w-full max-w-7xl px-4 md:px-6">
+   199→          <div className="mx-auto flex max-w-md flex-col items-center rounded-lg border border-white/15 bg-white/5 p-8 text-center">
+   200→            <SearchX className="h-8 w-8 text-white/50" aria-hidden />
+   201→            <h1 className="mt-3 font-serif text-2xl font-semibold">Listing not found</h1>
+   202→            <p className="mt-2 text-sm text-white/60">
+   203→              No listing lives at this address. It may have been unpublished by the showroom.
+   204→            </p>
+   205→            <Button
+   206→              onClick={() => navigate({ page: 'motorcycles' })}
+   207→              className="mt-6 min-h-11 bg-accent-brand px-6 text-white hover:bg-accent-deep"
+   208→            >
+   209→              Back to the lineup
+   210→            </Button>
+   211→          </div>
+   212→        </div>
+   213→      </section>
+   214→    );
+   215→  }
+   216→
+   217→  if (status === 'error' || !detail) {
+   218→    return (
+   219→      <section className="bg-ink py-24 text-white">
+   220→        <div className="mx-auto w-full max-w-7xl px-4 md:px-6">
+   221→          <div className="mx-auto flex max-w-md flex-col items-center rounded-lg border border-white/15 bg-white/5 p-8 text-center">
+   222→            <TriangleAlert className="h-8 w-8 text-warn" aria-hidden />
+   223→            <h1 className="mt-3 font-serif text-xl font-semibold">We couldn&apos;t load this motorcycle.</h1>
+   224→            <p className="mt-1 text-sm text-white/60">{loadError ?? 'Please try again.'}</p>
+   225→            <div className="mt-5 flex flex-wrap justify-center gap-3">
+   226→              <Button
+   227→                onClick={() => setRetry((r) => r + 1)}
+   228→                className="min-h-11 bg-accent-brand px-5 text-white hover:bg-accent-deep"
+   229→              >
+   230→                Try again
+   231→              </Button>
+   232→              <Button
+   233→                variant="outline"
+   234→                onClick={() => navigate({ page: 'motorcycles' })}
+   235→                className="min-h-11 border-white/25 bg-transparent text-white hover:bg-white/10 hover:text-white"
+   236→              >
+   237→                Back to the lineup
+   238→              </Button>
+   239→            </div>
+   240→          </div>
+   241→        </div>
+   242→      </section>
+   243→    );
+   244→  }
+   245→
+   246→  // ── Ready: derive everything from the staff-curated listing ────────────
+   247→  const name = detail.model ?? 'CFMoto motorcycle';
+   248→  const priceLine =
+   249→    detail.price !== null ? formatNpr(detail.price) : null;
+   250→  const basePriceLine =
+   251→    detail.discountPercent > 0 && detail.basePrice !== null && detail.basePrice > (detail.price ?? 0)
+   252→      ? formatNpr(detail.basePrice)
+   253→      : null;
+   254→  const kicker = [detail.brand ?? 'CFMoto', detail.year ? `MY${detail.year}` : null, detail.variant]
+   255→    .filter(Boolean)
+   256→    .join(' · ');
+   257→  const heroUrl = assetUrl(detail.heroImage) ?? assetUrl(detail.images[0] ?? null);
+   258→  const gallery = detail.designGallery.length > 0 ? detail.designGallery : detail.images.slice(1);
+   259→  const paragraphs = (detail.overview ?? detail.description ?? '')
+   260→    .split('\n\n')
+   261→    .map((p) => p.trim())
+   262→    .filter(Boolean);
+   263→  const lead = paragraphs[0] ?? null;
+   264→  const rest = paragraphs.slice(1);
+   265→
+   266→  // Siblings: other published listings of the same model.
+   267→  const siblings = allListings
+   268→    .filter((l) => l.id !== detail.id && l.brand === detail.brand && l.model === detail.model)
+   269→    .slice(0, 4);
+   270→  const related = allListings
+   271→    .filter((l) => l.id !== detail.id && !(l.brand === detail.brand && l.model === detail.model))
+   272→    .slice(0, 3);
+   273→
+   274→  const facts: { label: string; value: string }[] = [];
+   275→  facts.push({
+   276→    label: 'Availability',
+   277→    value: detail.availability === 'AVAILABLE' ? 'On the floor' : 'Reserved',
+   278→  });
+   279→  if (detail.year) facts.push({ label: 'Model year', value: String(detail.year) });
+   280→  if (detail.color) facts.push({ label: 'Colour', value: detail.color });
+   281→  if (priceLine) facts.push({ label: detail.discountPercent > 0 ? 'Offer price' : 'Price', value: priceLine });
+   282→
+   283→  return (
+   284→    <article className="bg-ink text-white">
+   285→      <ChapterRail brand={(detail.brand ?? 'CFMOTO').toUpperCase()} chapters={chapters} active={activeChapter} />
+   286→
+   287→      {/* ── Sticky hero — the photo stays pinned while the ink cover below
+   288→          slides up over it. Only a bottom scrim touches the photo. ──────── */}
+   289→      <header id="mc-hero" className="sticky top-0 z-0 h-svh w-full overflow-hidden">
+   290→        {heroUrl ? (
+   291→          <SafeImage
+   292→            src={heroUrl}
+   293→            alt={`${name} — hero`}
+   294→            className="kenburns-loop h-full w-full object-cover object-center"
+   295→            loading="eager"
+   296→          />
+   297→        ) : (
+   298→          <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#334650] via-[#24313a] to-[#1a1b1c]">
+   299→            <span className="scale-125 opacity-30 md:scale-150" aria-hidden>
+   300→              <BrandMarkWatermark />
+   301→            </span>
+   302→          </div>
+   303→        )}
+   304→        <div
+   305→          aria-hidden
+   306→          className="pointer-events-none absolute inset-x-0 bottom-0 h-36 bg-gradient-to-t from-ink/80 via-ink/35 to-transparent"
+   307→        />
+   308→        <div
+   309→          aria-hidden
+   310→          className="pointer-events-none absolute bottom-24 left-1/2 hidden -translate-x-1/2 flex-col items-center gap-2 drop-shadow-[0_1px_10px_rgba(0,0,0,0.65)] lg:flex"
+   311→        >
+   312→          <span className="font-mono text-[10px] tracking-[0.35em] text-white uppercase">Scroll</span>
+   313→          <span className="flex h-9 w-5 items-start justify-center rounded-full border border-white/60 p-1.5">
+   314→            <span className="scroll-dot h-2 w-1 rounded-full bg-white" />
+   315→          </span>
+   316→        </div>
+   317→      </header>
+   318→
+   319→      {/* ── Ink cover — title block slides up over the pinned hero ───────── */}
+   320→      <div className="relative z-10 bg-ink">
+   321→        <section aria-label={`${name} title`} className="border-t border-white/10 bg-ink">
+   322→          <Reveal className="mx-auto w-full max-w-7xl px-4 pt-16 pb-10 md:px-6 md:pt-20 md:pb-12">
+   323→            {kicker ? (
+   324→              <p className="flex items-center gap-3 font-mono text-[11px] tracking-[0.3em] text-white/70 uppercase md:text-xs">
+   325→                <span className="h-px w-8 bg-accent-brand" aria-hidden />
+   326→                {kicker}
+   327→              </p>
+   328→            ) : null}
+   329→            <h1 className="mt-4 font-serif text-5xl leading-[0.95] font-bold tracking-tight break-words md:text-7xl">
+   330→              {name}
+   331→            </h1>
+   332→            {detail.tagline ? (
+   333→              <p className="mt-3 max-w-xl font-serif text-lg italic text-white/75 md:text-xl">
+   334→                &ldquo;{detail.tagline}&rdquo;
+   335→              </p>
+   336→            ) : null}
+   337→            <div className="mt-6 flex flex-wrap items-center gap-x-8 gap-y-3">
+   338→              <span
+   339→                className={cn(
+   340→                  'inline-flex items-center rounded-full px-3 py-1 text-xs font-medium',
+   341→                  availabilityPill(detail.availability).tone,
+   342→                )}
+   343→              >
+   344→                <span className="dot mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-current" aria-hidden />
+   345→                {availabilityPill(detail.availability).label}
+   346→              </span>
+   347→              {basePriceLine ? (
+   348→                <p className="font-mono text-sm text-white/50 line-through">{basePriceLine}</p>
+   349→              ) : null}
+   350→              {priceLine ? (
+   351→                <p className="font-mono text-sm font-semibold text-accent-brand md:text-base">{priceLine}</p>
+   352→              ) : (
+   353→                <p className="font-mono text-sm text-white/60">Price on request</p>
+   354→              )}
+   355→              {detail.discountPercent > 0 ? (
+   356→                <span className="rounded bg-accent-brand px-2 py-1 font-mono text-[10px] font-bold tracking-[0.15em] text-white uppercase">
+   357→                  {detail.discountPercent}% off
+   358→                </span>
+   359→              ) : null}
+   360→            </div>
+   361→          </Reveal>
+   362→        </section>
+   363→
+   364→        {/* ── Facts strip — topo contour band, real backend data only ────── */}
+   365→        <section aria-label="Key facts" className="topo-band border-y border-ink/10">
+   366→          <div className="mx-auto flex w-full max-w-7xl flex-col divide-y divide-ink/10 px-4 md:px-6 sm:flex-row sm:divide-y-0">
+   367→            {facts.map((fact, i) => (
+   368→              <div
+   369→                key={fact.label}
+   370→                className={cn('group relative flex-1 overflow-hidden px-1 py-6 md:py-9', i > 0 && 'sm:border-l sm:border-ink/10 sm:pl-6')}
+   371→              >
+   372→                <Reveal delay={i * 70}>
+   373→                  <p className="font-mono text-xl leading-tight font-bold text-ink transition-colors duration-300 group-hover:text-accent-deep md:text-2xl">
+   374→                    {fact.value}
+   375→                  </p>
+   376→                  <p className="mt-1.5 font-mono text-[10px] tracking-[0.25em] text-ink/50 uppercase">
+   377→                    {fact.label}
+   378→                  </p>
+   379→                  <span
+   380→                    aria-hidden
+   381→                    className="absolute bottom-0 left-0 h-[2px] w-0 bg-accent-brand transition-[width] duration-500 ease-out group-hover:w-full sm:left-6"
+   382→                  />
+   383→                </Reveal>
+   384→              </div>
+   385→            ))}
+   386→          </div>
+   387→        </section>
+   388→
+   389→        {/* ── Chapter · Overview — serif lead + CTA strip ─────────────────── */}
+   390→        {lead || rest.length > 0 ? (
+   391→          <section id="mc-overview" aria-label="Overview" className="scroll-mt-16 bg-white text-ink">
+   392→            <div className="mx-auto w-full max-w-7xl px-4 py-16 md:px-6 md:py-24">
+   393→              <Reveal className="max-w-3xl">
+   394→                <p className="flex items-center gap-3 font-mono text-xs tracking-[0.35em] text-ink/45 uppercase">
+   395→                  <span className="h-px w-8 bg-accent-brand" aria-hidden />
+   396→                  Overview
+   397→                </p>
+   398→                {lead ? (
+   399→                  <p className="mt-6 font-serif text-2xl leading-snug font-medium text-ink md:text-[1.75rem]">
+   400→                    {lead}
+   401→                  </p>
+   402→                ) : null}
+   403→                {rest.length > 0 ? (
+   404→                  <div className="mt-6 space-y-4">
+   405→                    {rest.map((p, i) => (
+   406→                      <p key={i} className="text-[15px] leading-relaxed text-ink/70">
+   407→                        {p}
+   408→                      </p>
+   409→                    ))}
+   410→                  </div>
+   411→                ) : null}
+   412→                {detail.highlights.length > 0 ? (
+   413→                  <ul className="mt-8 grid gap-2.5 sm:grid-cols-2">
+   414→                    {detail.highlights.map((h, i) => (
+   415→                      <li key={i} className="flex items-start gap-2.5 text-sm text-ink/80">
+   416→                        <span aria-hidden className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-accent-brand" />
+   417→                        {h}
+   418→                      </li>
+   419→                    ))}
+   420→                  </ul>
+   421→                ) : null}
+   422→              </Reveal>
+   423→
+   424→              <Reveal
+   425→                delay={120}
+   426→                className="mt-10 flex flex-wrap items-center gap-3 border-t border-ink/10 pt-8"
+   427→              >
+   428→                <button
+   429→                  type="button"
+   430→                  onClick={() => navigate({ page: 'test-ride', prefillUnitId: detail.id })}
+   431→                  className="group inline-flex min-h-12 items-center gap-3 rounded-full bg-ink px-7 text-sm font-semibold text-white transition-colors duration-300 hover:bg-accent-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-brand focus-visible:ring-offset-2 focus-visible:ring-offset-white"
+   432→                >
+   433→                  Book a test ride
+   434→                  <ArrowRight
+   435→                    className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1.5"
+   436→                    aria-hidden
+   437→                  />
+   438→                </button>
+   439→                <a
+   440→                  href={SHOWROOM.phoneHref}
+   441→                  className="group inline-flex min-h-12 items-center gap-2.5 rounded-full border border-ink/20 px-6 text-sm font-semibold text-ink transition-colors duration-300 hover:border-ink hover:bg-ink hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-brand focus-visible:ring-offset-2 focus-visible:ring-offset-white"
+   442→                >
+   443→                  <Phone className="h-4 w-4" aria-hidden />
+   444→                  Call the showroom
+   445→                </a>
+   446→                <button
+   447→                  type="button"
+   448→                  onClick={() => scrollToInquiry()}
+   449→                  className="group inline-flex min-h-12 items-center gap-2.5 rounded-full border border-ink/20 px-6 text-sm font-semibold text-ink transition-colors duration-300 hover:border-ink hover:bg-ink hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-brand focus-visible:ring-offset-2 focus-visible:ring-offset-white"
+   450→                >
+   451→                  <MessagesSquare className="h-4 w-4" aria-hidden />
+   452→                  Ask a question
+   453→                </button>
+   454→              </Reveal>
+   455→            </div>
+   456→          </section>
+   457→        ) : null}
+   458→
+   459→        {/* ── Chapter · Design & styling gallery ──────────────────────────── */}
+   460→        {gallery.length > 0 ? (
+   461→          <section id="mc-design" aria-label="Design and styling" className="scroll-mt-16 border-t border-white/10 bg-ink">
+   462→            <div className="mx-auto w-full max-w-7xl px-4 py-16 md:px-6 md:py-24">
+   463→              <Reveal>
+   464→                <p className="flex items-center gap-3 font-mono text-xs tracking-[0.35em] text-white/45 uppercase">
+   465→                  <span className="h-px w-8 bg-accent-brand" aria-hidden />
+   466→                  Design &amp; styling
+   467→                </p>
+   468→                <h2 className="mt-3 font-serif text-3xl font-bold tracking-tight md:text-5xl">
+   469→                  Every angle, considered.
+   470→                </h2>
+   471→              </Reveal>
+   472→              <div className="mt-10 grid gap-4 md:grid-cols-2">
+   473→                {gallery.map((img, i) => (
+   474→                  <Reveal key={`${img}-${i}`} delay={Math.min(i, 4) * 70} className={cn(i === 0 && 'md:col-span-2')}>
+   475→                    <div className="overflow-hidden rounded-xl border border-white/10">
+   476→                      <SafeImage
+   477→                        src={assetUrl(img)}
+   478→                        alt={`${name} — design photo ${i + 1}`}
+   479→                        className={cn('w-full object-cover', i === 0 ? 'aspect-[21/9]' : 'aspect-[16/10]')}
+   480→                      />
+   481→                    </div>
+   482→                  </Reveal>
+   483→                ))}
+   484→              </div>
+   485→            </div>
+   486→          </section>
+   487→        ) : null}
+   488→
+   489→        {/* ── Chapter · Engine & performance ──────────────────────────────── */}
+   490→        {detail.engineSpecs.length > 0 ? (
+   491→          <section id="mc-engine" aria-label="Engine and performance" className="scroll-mt-16 border-t border-white/10 bg-white/[0.02] text-white">
+   492→            <div className="mx-auto w-full max-w-7xl px-4 py-16 md:px-6 md:py-24">
+   493→              <Reveal>
+   494→                <p className="flex items-center gap-3 font-mono text-xs tracking-[0.35em] text-white/45 uppercase">
+   495→                  <span className="h-px w-8 bg-accent-brand" aria-hidden />
+   496→                  Engine &amp; performance
+   497→                </p>
+   498→                <h2 className="mt-3 font-serif text-3xl font-bold tracking-tight md:text-5xl">
+   499→                  Numbers that matter.
+   500→                </h2>
+   501→              </Reveal>
+   502→              <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+   503→                {detail.engineSpecs.map((row, i) => (
+   504→                  <Reveal key={`${row.label}-${i}`} delay={Math.min(i, 5) * 60}>
+   505→                    <div className="group h-full rounded-xl border border-white/10 bg-white/[0.03] p-6 transition-colors duration-300 hover:border-accent-brand/60">
+   506→                      <p className="font-mono text-[10px] uppercase tracking-[0.25em] text-white/45">
+   507→                        {row.label}
+   508→                      </p>
+   509→                      <p className="mt-3 font-mono text-2xl font-bold text-white transition-colors group-hover:text-accent-brand">
+   510→                        {row.value}
+   511→                      </p>
+   512→                    </div>
+   513→                  </Reveal>
+   514→                ))}
+   515→              </div>
+   516→            </div>
+   517→          </section>
+   518→        ) : null}
+   519→
+   520→        {/* ── Chapter · Features & technology ─────────────────────────────── */}
+   521→        {detail.features.length > 0 ? (
+   522→          <section id="mc-features" aria-label="Features and technology" className="scroll-mt-16 bg-white text-ink">
+   523→            <div className="mx-auto w-full max-w-7xl px-4 py-16 md:px-6 md:py-24">
+   524→              <Reveal className="max-w-2xl">
+   525→                <p className="flex items-center gap-3 font-mono text-xs tracking-[0.35em] text-ink/45 uppercase">
+   526→                  <span className="h-px w-8 bg-accent-brand" aria-hidden />
+   527→                  Features &amp; technology
+   528→                </p>
+   529→                <h2 className="mt-3 font-serif text-3xl font-bold tracking-tight md:text-5xl">
+   530→                  Built around the rider.
+   531→                </h2>
+   532→              </Reveal>
+   533→              <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+   534→                {detail.features.map((f, i) => (
+   535→                  <Reveal key={`${f.title}-${i}`} delay={Math.min(i, 5) * 70}>
+   536→                    <div className="h-full rounded-xl border border-line bg-mist p-6">
+   537→                      <h3 className="font-mono text-sm font-bold uppercase tracking-[0.15em] text-ink">
+   538→                        {f.title}
+   539→                      </h3>
+   540→                      <p className="mt-3 text-sm leading-relaxed text-ink/70">{f.description}</p>
+   541→                    </div>
+   542→                  </Reveal>
+   543→                ))}
+   544→              </div>
+   545→            </div>
+   546→          </section>
+   547→        ) : null}
+   548→
+   549→        {/* ── Chapter · Lifestyle gallery ─────────────────────────────────── */}
+   550→        {detail.lifestyleImages.length > 0 ? (
+   551→          <section id="mc-lifestyle" aria-label="Lifestyle photography" className="scroll-mt-16 border-t border-white/10 bg-ink">
+   552→            <div className="mx-auto w-full max-w-7xl px-4 py-16 md:px-6 md:py-24">
+   553→              <Reveal>
+   554→                <p className="flex items-center gap-3 font-mono text-xs tracking-[0.35em] text-white/45 uppercase">
+   555→                  <span className="h-px w-8 bg-accent-brand" aria-hidden />
+   556→                  Lifestyle
+   557→                </p>
+   558→                <h2 className="mt-3 font-serif text-3xl font-bold tracking-tight md:text-5xl">
+   559→                  Made for the long road.
+   560→                </h2>
+   561→              </Reveal>
+   562→              <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+   563→                {detail.lifestyleImages.map((img, i) => (
+   564→                  <Reveal key={`${img}-${i}`} delay={Math.min(i, 5) * 70}>
+   565→                    <div className="overflow-hidden rounded-xl border border-white/10">
+   566→                      <SafeImage
+   567→                        src={assetUrl(img)}
+   568→                        alt={`${name} — lifestyle photo ${i + 1}`}
+   569→                        className="aspect-[4/3] w-full object-cover transition-transform duration-300 hover:scale-[1.03]"
+   570→                      />
+   571→                    </div>
+   572→                  </Reveal>
+   573→                ))}
+   574→              </div>
+   575→            </div>
+   576→          </section>
+   577→        ) : null}
+   578→
+   579→        {/* ── Chapter · Colours ───────────────────────────────────────────── */}
+   580→        {detail.colors.length > 0 ? (
+   581→          <section id="mc-colors" aria-label="Colours" className="scroll-mt-16 border-t border-white/10 bg-ink">
+   582→            <div className="mx-auto w-full max-w-7xl px-4 py-14 md:px-6 md:py-20">
+   583→              <Reveal className="flex flex-wrap items-end justify-between gap-4">
+   584→                <div>
+   585→                  <p className="flex items-center gap-3 font-mono text-xs tracking-[0.35em] text-white/45 uppercase">
+   586→                    <span className="h-px w-8 bg-accent-brand" aria-hidden />
+   587→                    Colours
+   588→                  </p>
+   589→                  <h2 className="mt-3 font-serif text-2xl font-bold tracking-tight md:text-4xl">
+   590→                    Pick your shade.
+   591→                  </h2>
+   592→                </div>
+   593→                <p className="font-mono text-xs tracking-[0.25em] text-white/40 uppercase">
+   594→                  {detail.colors.length} option{detail.colors.length === 1 ? '' : 's'}
+   595→                </p>
+   596→              </Reveal>
+   597→              <div className="mt-8 flex flex-wrap gap-5">
+   598→                {detail.colors.map((c, i) => (
+   599→                  <Reveal key={`${c.name}-${i}`} delay={i * 60}>
+   600→                    <div className="flex items-center gap-3 rounded-full border border-white/15 bg-white/[0.04] py-2 pl-3 pr-5">
+   601→                      <span
+   602→                        aria-hidden
+   603→                        style={{ backgroundColor: swatchFor(c) }}
+   604→                        className="inline-block h-7 w-7 rounded-full border border-white/40 shadow-[inset_0_0_0_1px_rgba(0,0,0,0.25)]"
+   605→                      />
+   606→                      <span className="font-mono text-sm text-white/85">{c.name}</span>
+   607→                    </div>
+   608→                  </Reveal>
+   609→                ))}
+   610→              </div>
+   611→            </div>
+   612→          </section>
+   613→        ) : null}
+   614→
+   615→        {/* ── Chapter · Full specifications (grouped rows) ────────────────── */}
+   616→        {detail.techSpecs.length > 0 ? (
+   617→          <section id="mc-specs" aria-label="Technical specifications" className="scroll-mt-16 bg-white text-ink">
+   618→            <div className="mx-auto w-full max-w-7xl px-4 py-16 md:px-6 md:py-24">
+   619→              <Reveal className="max-w-2xl">
+   620→                <p className="flex items-center gap-3 font-mono text-xs tracking-[0.35em] text-ink/45 uppercase">
+   621→                  <span className="h-px w-8 bg-accent-brand" aria-hidden />
+   622→                  Specifications
+   623→                </p>
+   624→                <h2 className="mt-3 font-serif text-3xl font-bold tracking-tight md:text-5xl">
+   625→                  The fine print, front and centre.
+   626→                </h2>
+   627→              </Reveal>
+   628→              <div className="mt-10 space-y-10">
+   629→                {specGroups(detail.techSpecs).map(([group, rows]) => (
+   630→                  <Reveal key={group}>
+   631→                    <h3 className="font-mono text-sm font-bold uppercase tracking-[0.2em] text-ink/60">
+   632→                      {group}
+   633→                    </h3>
+   634→                    <dl className="mt-4 divide-y divide-ink/10 border-t border-ink/10">
+   635→                      {rows.map((row, i) => (
+   636→                        <div key={`${row.label}-${i}`} className="grid grid-cols-1 gap-1 py-3.5 sm:grid-cols-[minmax(0,14rem)_1fr] sm:gap-6">
+   637→                          <dt className="font-mono text-xs uppercase tracking-[0.15em] text-ink/55">
+   638→                            {row.label}
+   639→                          </dt>
+   640→                          <dd className="text-sm font-medium text-ink">{row.value}</dd>
+   641→                        </div>
+   642→                      ))}
+   643→                    </dl>
+   644→                  </Reveal>
+   645→                ))}
+   646→              </div>
+   647→            </div>
+   648→          </section>
+   649→        ) : null}
+   650→
+   651→        {/* ── Chapter · Availability — sibling listings of the same model ─── */}
+   652→        <section id="mc-units" aria-label="Availability" className="scroll-mt-16 border-t border-white/10 bg-ink">
+   653→          <div className="mx-auto w-full max-w-7xl px-4 py-16 md:px-6 md:py-24">
+   654→            <Reveal className="flex flex-wrap items-end justify-between gap-4">
+   655→              <div className="max-w-xl">
+   656→                <p className="flex items-center gap-3 font-mono text-xs tracking-[0.35em] text-white/45 uppercase">
+   657→                  <span className="h-px w-8 bg-accent-brand" aria-hidden />
+   658→                  Availability
+   659→                </p>
+   660→                <h2 className="mt-3 font-serif text-3xl font-bold tracking-tight md:text-5xl">
+   661→                  On the floor today
+   662→                </h2>
+   663→              </div>
+   664→              <p className="font-mono text-xs tracking-[0.25em] text-white/40 uppercase">
+   665→                Live stock · Buddha Chowk
+   666→              </p>
+   667→            </Reveal>
+   668→
+   669→            {siblings.length === 0 ? (
+   670→              <Reveal delay={100} className="mt-10">
+   671→                <div className="flex flex-col items-start gap-4 rounded-xl border border-white/10 bg-white/[0.03] p-6 md:flex-row md:items-center md:justify-between md:p-8">
+   672→                  <div>
+   673→                    <p className="font-serif text-xl font-semibold text-white">
+   674→                      This is the only listed unit of this model right now.
+   675→                    </p>
+   676→                    <p className="mt-1 text-sm text-white/60">
+   677→                      New stock arrives regularly — call us and we&apos;ll tell you what&apos;s coming next.
+   678→                    </p>
+   679→                  </div>
+   680→                  <a
+   681→                    href={SHOWROOM.phoneHref}
+   682→                    className="inline-flex min-h-11 shrink-0 items-center gap-2.5 rounded-none border border-white/25 px-5 font-mono text-xs font-bold tracking-[0.2em] text-white uppercase transition-colors hover:bg-white/10"
+   683→                  >
+   684→                    <Phone className="h-4 w-4" aria-hidden />
+   685→                    {SHOWROOM.phone}
+   686→                  </a>
+   687→                </div>
+   688→              </Reveal>
+   689→            ) : (
+   690→              <div className="mt-10 space-y-4">
+   691→                {siblings.map((unit, i) => (
+   692→                  <Reveal key={unit.id} delay={Math.min(i, 4) * 70}>
+   693→                    <SiblingRow
+   694→                      unit={unit}
+   695→                      onBook={() => navigate({ page: 'test-ride', prefillUnitId: unit.id })}
+   696→                      onOpen={() => navigate({ page: 'motorcycle-detail', slug: unit.id })}
+   697→                    />
+   698→                  </Reveal>
+   699→                ))}
+   700→              </div>
+   701→            )}
+   702→          </div>
+   703→        </section>
+   704→
+   705→        {/* ── Chapter · Inquiry — shared form, pre-selects the chosen unit ── */}
+   706→        <section id="inquiry" aria-label="Enquire" className="scroll-mt-16 border-t border-white/10 bg-ink">
+   707→          <div className="mx-auto w-full max-w-7xl px-4 py-16 md:px-6 md:py-24">
+   708→            <Reveal className="max-w-2xl">
+   709→              <p className="flex items-center gap-3 font-mono text-xs tracking-[0.35em] text-white/45 uppercase">
+   710→                <span className="h-px w-8 bg-accent-brand" aria-hidden />
+   711→                Enquiries
+   712→              </p>
+   713→              <div className="mt-6 rounded-xl bg-mist p-6 text-ink md:p-8">
+   714→                <InquiryForm
+   715→                  subjectType="PRICE_QUOTE"
+   716→                  motorcycleId={selectedUnitId ?? detail.id}
+   717→                  heading={`Enquire about ${name}`}
+   718→                  blurb="Leave your number — our sales team calls back within working hours."
+   719→                  tone="light"
+   720→                />
+   721→              </div>
+   722→            </Reveal>
+   723→          </div>
+   724→        </section>
+   725→
+   726→        {/* ── Chapter · Related — other listings from the live list ───────── */}
+   727→        {related.length > 0 ? (
+   728→          <section
+   729→            id="mc-related"
+   730→            aria-label="More from the lineup"
+   731→            className="scroll-mt-16 border-t border-white/10 bg-white/[0.02]"
+   732→          >
+   733→            <div className="mx-auto w-full max-w-7xl px-4 py-14 md:px-6 md:py-20">
+   734→              <div className="flex flex-wrap items-end justify-between gap-4">
+   735→                <h2 className="font-serif text-2xl font-bold md:text-3xl">More from the lineup</h2>
+   736→                <Button
+   737→                  onClick={() => navigate({ page: 'motorcycles' })}
+   738→                  variant="outline"
+   739→                  className="min-h-11 rounded-none border-white/25 bg-transparent font-mono text-xs font-bold tracking-[0.2em] text-white uppercase hover:bg-white/10 hover:text-white"
+   740→                >
+   741→                  View all models
+   742→                </Button>
+   743→              </div>
+   744→              <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+   745→                {related.map((l, i) => (
+   746→                  <Reveal key={l.id} delay={i * 90} className="h-full">
+   747→                    <RelatedCard listing={l} onOpen={() => navigate({ page: 'motorcycle-detail', slug: l.id })} />
+   748→                  </Reveal>
+   749→                ))}
+   750→              </div>
+   751→            </div>
+   752→          </section>
+   753→        ) : null}
+   754→      </div>
+   755→    </article>
+   756→  );
+   757→}
+   758→
+   759→/** Group {group, label, value} rows by group, preserving encounter order. */
+   760→function specGroups(rows: WebsiteGroupedSpecRow[]): [string, WebsiteGroupedSpecRow[]][] {
+   761→  const map = new Map<string, WebsiteGroupedSpecRow[]>();
+   762→  for (const row of rows) {
+   763→    const key = row.group?.trim() || 'General';
+   764→    const list = map.get(key);
+   765→    if (list) list.push(row);
+   766→    else map.set(key, [row]);
+   767→  }
+   768→  return Array.from(map.entries());
+   769→}
+   770→
+   771→// ─── Sibling row — another listed unit of the same model ──────────────────
+   772→
+   773→function SiblingRow({
+   774→  unit,
+   775→  onBook,
+   776→  onOpen,
+   777→}: {
+   778→  unit: PublicMotorcycleCard;
+   779→  onBook: () => void;
+   780→  onOpen: () => void;
+   781→}) {
+   782→  const pill = availabilityPill(unit.availability);
+   783→  const priceLine =
+   784→    unit.price !== null ? formatNpr(unit.price) : 'Price on request';
+   785→  const cover = assetUrl(unit.images[0] ?? null);
+   786→  return (
+   787→    <article
+   788→      role="button"
+   789→      tabIndex={0}
+   790→      aria-label={`View listing for ${unit.variant ?? unit.model}`}
+   791→      onClick={onOpen}
+   792→      onKeyDown={(e) => {
+   793→        if (e.key === 'Enter' || e.key === ' ') {
+   794→          e.preventDefault();
+   795→          onOpen();
+   796→        }
+   797→      }}
+   798→      className="flex cursor-pointer flex-col gap-5 rounded-xl border border-white/10 bg-white/[0.03] p-4 transition-colors duration-300 hover:border-accent-brand/50 md:flex-row md:items-center md:gap-7 md:p-5"
+   799→    >
+   800→      <div className="shrink-0 overflow-hidden rounded-lg border border-white/10 md:w-44">
+   801→        <SafeImage
+   802→          src={cover}
+   803→          alt={`${unit.model ?? ''} ${unit.variant ?? ''}`}
+   804→          className="aspect-[16/10] w-full object-cover"
+   805→        />
+   806→      </div>
+   807→
+   808→      <div className="min-w-0 flex-1">
+   809→        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+   810→          <h3 className="font-mono text-base font-bold tracking-tight text-white uppercase md:text-lg">
+   811→            {unit.variant ?? unit.model}
+   812→          </h3>
+   813→          <span className={cn('inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium whitespace-nowrap', pill.tone)}>
+   814→            <span className="dot mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-current" aria-hidden />
+   815→            {pill.label}
+   816→          </span>
+   817→        </div>
+   818→        {unit.color ? (
+   819→          <p className="mt-2 text-sm text-white/70">{unit.color}</p>
+   820→        ) : null}
+   821→        {unit.highlights.length > 0 ? (
+   822→          <p className="mt-1 line-clamp-1 text-xs text-white/45">{unit.highlights.join(' · ')}</p>
+   823→        ) : null}
+   824→      </div>
+   825→
+   826→      <div className="flex flex-col items-start gap-3 md:items-end">
+   827→        <p className="font-mono text-lg font-semibold text-white md:text-xl">{priceLine}</p>
+   828→        <Button
+   829→          onClick={(e) => {
+   830→            e.stopPropagation();
+   831→            onBook();
+   832→          }}
+   833→          size="sm"
+   834→          className="min-h-10 rounded-none bg-accent-brand px-4 font-mono text-[11px] font-bold tracking-[0.18em] text-white uppercase hover:bg-accent-deep"
+   835→        >
+   836→          <CalendarClock className="h-4 w-4" aria-hidden />
+   837→          Book test ride
+   838→        </Button>
+   839→      </div>
+   840→    </article>
+   841→  );
+   842→}
+   843→
+   844→// ─── Related card — other listings from the published list ────────────────
+   845→
+   846→function RelatedCard({ listing, onOpen }: { listing: PublicMotorcycleCard; onOpen: () => void }) {
+   847→  const name = [listing.brand, listing.model].filter(Boolean).join(' ');
+   848→  return (
+   849→    <article
+   850→      role="button"
+   851→      tabIndex={0}
+   852→      aria-label={`View details for ${name}`}
+   853→      onClick={onOpen}
+   854→      onKeyDown={(e) => {
+   855→        if (e.key === 'Enter' || e.key === ' ') {
+   856→          e.preventDefault();
+   857→          onOpen();
+   858→        }
+   859→      }}
+   860→      className="group flex h-full cursor-pointer flex-col overflow-hidden rounded-lg border border-white/10 bg-white/[0.03] transition duration-200 hover:-translate-y-0.5 hover:border-accent-brand/60 hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-brand focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+   861→    >
+   862→      <div className="overflow-hidden">
+   863→        <SafeImage
+   864→          src={assetUrl(listing.images[0] ?? null)}
+   865→          alt={name}
+   866→          className="aspect-[16/10] w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+   867→        />
+   868→      </div>
+   869→      <div className="flex flex-1 flex-col gap-2 p-4">
+   870→        <p className="text-[10px] tracking-[0.25em] text-white/45 uppercase">
+   871→          {listing.brand ?? 'CFMoto'} · {listing.year ?? ''}
+   872→        </p>
+   873→        <h3 className="font-mono text-base font-bold tracking-tight text-white uppercase">
+   874→          {(listing.model ?? '').toUpperCase()}
+   875→        </h3>
+   876→        <p className="font-mono text-sm font-semibold text-white/90">
+   877→          {listing.price !== null ? formatNpr(listing.price) : 'Price on request'}
+   878→        </p>
+   879→      </div>
+   880→    </article>
+   881→  );
+   882→}
+   883→
+   884→/** Large decorative brand lockup for the photo-less hero fallback. */
+   885→function BrandMarkWatermark() {
+   886→  return (
+   887→    <span className="flex flex-col items-center gap-6">
+   888→      <svg viewBox="0 0 28 28" aria-hidden className="h-24 w-24 text-white/40">
+   889→        <rect x="1.25" y="1.25" width="25.5" height="25.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
+   890→        <path d="M4.5 21.75 L11.5 9 L15.75 15.5 L18.25 12 L23.5 21.75 Z" fill="currentColor" />
+   891→      </svg>
+   892→      <span className="font-mono text-sm font-bold tracking-[0.5em] text-white/40 uppercase">
+   893→        {SHOWROOM.name}
+   894→      </span>
+   895→    </span>
+   896→  );
+   897→}
+   898→
+   899→function DetailSkeleton() {
+   900→  return (
+   901→    <div aria-hidden className="bg-ink text-white">
+   902→      <div className="h-svh w-full bg-white/5" />
+   903→      <div className="mx-auto w-full max-w-7xl px-4 pt-16 md:px-6">
+   904→        <Skeleton className="h-4 w-52 bg-white/10" />
+   905→        <Skeleton className="mt-5 h-14 w-80 max-w-full bg-white/10 md:h-20" />
+   906→        <Skeleton className="mt-6 h-4 w-64 bg-white/10" />
+   907→      </div>
+   908→      <div className="mx-auto mt-12 w-full max-w-7xl px-4 md:px-6">
+   909→        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+   910→          {[0, 1, 2, 3].map((i) => (
+   911→            <Skeleton key={i} className="h-24 rounded-none bg-white/10" />
+   912→          ))}
+   913→        </div>
+   914→        <div className="mt-12 space-y-4">
+   915→          {[0, 1].map((i) => (
+   916→            <Skeleton key={i} className="h-32 rounded-xl bg-white/[0.07]" />
+   917→          ))}
+   918→        </div>
+   919→      </div>
+   920→    </div>
+   921→  );
+   922→}
+   923→

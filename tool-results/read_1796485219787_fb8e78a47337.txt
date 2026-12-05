@@ -1,0 +1,761 @@
+     1→/**
+     2→ * TypeScript contracts for the HimalayanAuto Spring Boot backend
+     3→ * (source of truth: backend DTO records + enums — see /home/z/HimalayanAuto).
+     4→ * Field names mirror the Jackson-serialized JSON exactly.
+     5→ */
+     6→
+     7→// ─── Envelope & pagination ────────────────────────────────────────────────
+     8→export interface ApiEnvelope<T> {
+     9→  success: boolean;
+    10→  data?: T;
+    11→  error?: { status: number; code: string; message: string; field?: string; details?: string };
+    12→  timestamp?: string;
+    13→}
+    14→
+    15→/** Backend custom page wrapper (`PagedResponse`). */
+    16→export interface PagedResponse<T> {
+    17→  content: T[];
+    18→  page: number;
+    19→  size: number;
+    20→  totalElements: number;
+    21→  totalPages: number;
+    22→  last: boolean;
+    23→}
+    24→
+    25→/** Raw Spring `Page` JSON (job cards, technicians, suppliers list). */
+    26→export interface SpringPage<T> {
+    27→  content: T[];
+    28→  pageable: Record<string, unknown>;
+    29→  totalElements: number;
+    30→  totalPages: number;
+    31→  last: boolean;
+    32→  size: number;
+    33→  number: number;
+    34→  numberOfElements: number;
+    35→  first: boolean;
+    36→  empty: boolean;
+    37→}
+    38→
+    39→export type AnyPage<T> = PagedResponse<T> | SpringPage<T>;
+    40→
+    41→// ─── Enums (serialized as exact names) ────────────────────────────────────
+    42→export type RoleSlug = 'ADMIN' | 'SERVICE' | 'SALES';
+    43→
+    44→export type MotorcycleStatus =
+    45→  | 'ORDERED' | 'IN_TRANSIT' | 'RECEIVED' | 'INSPECTED' | 'AVAILABLE' | 'RESERVED'
+    46→  | 'SOLD' | 'DELIVERED' | 'DAMAGED' | 'RETURNED' | 'OUTSIDER' | 'DISCONTINUED' | 'WRITTEN_OFF';
+    47→
+    48→export type SaleStatus = 'DRAFT' | 'INVOICED' | 'PAID' | 'PARTIAL' | 'REFUNDED' | 'CANCELLED';
+    49→
+    50→export type PaymentStatus = 'UNPAID' | 'PENDING' | 'CLEARED' | 'BOUNCED' | 'REFUNDED';
+    51→
+    52→export type PaymentMethod =
+    53→  | 'CASH' | 'BANK_TRANSFER' | 'CHEQUE' | 'ESEWA' | 'KHALTI' | 'FONEPAY'
+    54→  | 'FINANCE_COMPANY_DISBURSEMENT';
+    55→
+    56→export type JobCardStatus =
+    57→  | 'CREATED' | 'DIAGNOSING' | 'AWAITING_APPROVAL' | 'APPROVED' | 'IN_PROGRESS'
+    58→  | 'QUALITY_CHECK' | 'READY_FOR_DELIVERY' | 'DELIVERED'
+    59→  | 'CANCELLED_BY_CUSTOMER' | 'CANCELLED_BY_SHOWROOM';
+    60→
+    61→export type ServiceType =
+    62→  | 'REGULAR_SERVICE' | 'REPAIR' | 'WARRANTY_SERVICE' | 'ACCIDENT_REPAIR'
+    63→  | 'PRE_DELIVERY_INSPECTION' | 'PARTS_FITTING' | 'ELECTRICAL_WORK' | 'OTHER';
+    64→
+    65→export type TestRideStatus =
+    66→  | 'REQUESTED' | 'CONFIRMED' | 'NO_SHOW' | 'IN_PROGRESS' | 'COMPLETED'
+    67→  | 'CANCELLED_BY_CUSTOMER' | 'CANCELLED_BY_SHOWROOM';
+    68→
+    69→export type InquiryStatus =
+    70→  | 'NEW' | 'ACKNOWLEDGED' | 'IN_PROGRESS' | 'TEST_RIDE_BOOKED' | 'CONVERTED'
+    71→  | 'LOST' | 'LOST_TO_COMPETITOR' | 'NURTURING' | 'DUPLICATE' | 'INVALID';
+    72→
+    73→export type InquiryChannel =
+    74→  | 'WEBSITE_FORM' | 'WHATSAPP' | 'PHONE_CALL' | 'WALK_IN' | 'FACEBOOK' | 'INSTAGRAM'
+    75→  | 'REFERRAL' | 'PORTAL' | 'EMAIL';
+    76→
+    77→export type CustomerType = 'INDIVIDUAL' | 'CORPORATE' | 'FOREIGN_TOURIST';
+    78→
+    79→export type InventoryItemType = 'SPARE_PART' | 'ACCESSORY';
+    80→
+    81→export type StockMovementType = 'RECEIVE' | 'ISSUE' | 'SALE' | 'ADJUST' | 'TRANSFER' | 'RETURN' | 'DAMAGE';
+    82→
+    83→/** Purchase order status is a plain string lifecycle in the backend. */
+    84→export type PurchaseOrderStatus = 'DRAFT' | 'SUBMITTED' | 'APPROVED' | 'ORDERED' | 'PARTIAL_RECEIVED' | 'RECEIVED' | 'CLOSED' | 'CANCELLED';
+    85→
+    86→/** Purchase-order payment status is computed: PAID | PARTIAL | UNPAID. */
+    87→export type ComputedPaymentStatus = 'PAID' | 'PARTIAL' | 'UNPAID';
+    88→
+    89→/** Inventory list row status bucket. */
+    90→export type StockBucket = 'IN_STOCK' | 'LOW_STOCK' | 'OUT_OF_STOCK';
+    91→
+    92→// ─── Auth ─────────────────────────────────────────────────────────────────
+    93→export interface UserResponse {
+    94→  id: string;
+    95→  email: string;
+    96→  fullName: string;
+    97→  phone: string | null;
+    98→  roles: RoleSlug[];
+    99→  permissions: string[];
+   100→  lastLoginAt: string | null;
+   101→}
+   102→
+   103→export interface LoginResponse {
+   104→  accessToken: string;
+   105→  refreshToken: string;
+   106→  user: UserResponse;
+   107→}
+   108→
+   109→// ─── Dashboard (`GET /api/dashboard`) ─────────────────────────────────────
+   110→export interface DashboardSaleRow {
+   111→  id: string;
+   112→  number: string | null;
+   113→  date: string | null;
+   114→  total: number;
+   115→  paymentStatus: ComputedPaymentStatus;
+   116→  status: string;
+   117→  customerName: string;
+   118→  userName: string | null;
+   119→}
+   120→
+   121→export interface DashboardMovementRow {
+   122→  id: string;
+   123→  quantity: number;
+   124→  type: string; // RECEIVE is emitted as "PURCHASE_IN"
+   125→  reference: string | null;
+   126→  userName: string | null;
+   127→  createdAt: string;
+   128→  product: { id: string; name: string; sku: string } | null;
+   129→}
+   130→
+   131→export interface DashboardJobRow {
+   132→  id: string;
+   133→  number: string;
+   134→  date: string | null;
+   135→  status: JobCardStatus;
+   136→  serviceType: ServiceType;
+   137→  total: number;
+   138→  customerName: string;
+   139→  bike: string;
+   140→  technicianName: string | null;
+   141→}
+   142→
+   143→export interface DashboardPurchaseRow {
+   144→  id: string;
+   145→  number: string;
+   146→  date: string | null;
+   147→  status: string;
+   148→  paymentStatus: ComputedPaymentStatus;
+   149→  total: number;
+   150→  supplierName: string;
+   151→}
+   152→
+   153→export interface DashboardLowStockItem {
+   154→  id: string;
+   155→  name: string;
+   156→  sku: string;
+   157→  stock: number;
+   158→  minStock: number;
+   159→  category: 'SPARE_PART' | 'ACCESSORY';
+   160→}
+   161→
+   162→export interface DashboardPayload {
+   163→  salesToday: number;
+   164→  salesMonth: number;
+   165→  pendingPayments: number;
+   166→  pendingApprovals: { count: number; total: number };
+   167→  customersTotal: number;
+   168→  customersNewMonth: number;
+   169→  suppliersActive: number;
+   170→  lowStockItems: DashboardLowStockItem[];
+   171→  lowStockCount: number;
+   172→  outOfStockCount: number;
+   173→  motorcycles: { inStock: number; reserved: number; sold: number; inTransit: number; total: number };
+   174→  productsCount: { parts: number; accessories: number };
+   175→  jobCards: {
+   176→    today: number; pending: number; completedToday: number; overdue: number;
+   177→    open: number; inProgress: number; waitingParts: number; ready: number;
+   178→  };
+   179→  recentSales: DashboardSaleRow[];
+   180→  recentMovements: DashboardMovementRow[];
+   181→  recentJobCards: DashboardJobRow[];
+   182→  activeJobCards: DashboardJobRow[];
+   183→  recentPurchases: DashboardPurchaseRow[];
+   184→  salesByCategory30d: { category: 'MOTORCYCLE' | 'PARTS' | 'ACCESSORIES' | 'MIXED'; total: number }[];
+   185→  monthlySales: { month: string; total: number }[];
+   186→  serviceJobsMonthly: { month: string; count: number }[];
+   187→  inventoryDistribution: { category: string; count: number; stockValue: number }[];
+   188→  recentTransactions: DashboardSaleRow[];
+   189→  mySalesToday: { count: number; total: number };
+   190→  topProducts: { name: string; qty: number; revenue: number }[];
+   191→  topSellingProducts: { name: string; qty: number; revenue: number }[];
+   192→  motorcyclesAvailable: number;
+   193→  pendingPaymentsList: { id: string; number: string | null; customerName: string; balance: number; date: string | null }[];
+   194→}
+   195→
+   196→// ─── Motorcycles ──────────────────────────────────────────────────────────
+   197→export interface MotorcycleListResponse {
+   198→  id: string;
+   199→  stockId: string;
+   200→  modelName: string;
+   201→  color: string | null;
+   202→  vin: string;
+   203→  engineNo: string;
+   204→  regNo: string | null;
+   205→  status: MotorcycleStatus;
+   206→  sellingPrice: number | null;
+   207→  costPrice: number;
+   208→}
+   209→
+   210→export interface MotorcycleEventResponse {
+   211→  id: string;
+   212→  eventType: MotorcycleStatus;
+   213→  occurredAt: string;
+   214→  userId: string | null;
+   215→  reason: string | null;
+   216→}
+   217→
+   218→export interface MotorcycleResponse {
+   219→  id: string;
+   220→  stockId: string;
+   221→  variantId: string;
+   222→  modelName: string;
+   223→  variantName: string | null;
+   224→  brandName: string | null;
+   225→  engineNo: string;
+   226→  vin: string;
+   227→  regNo: string | null;
+   228→  modelYear: number;
+   229→  color: string | null;
+   230→  colorHex: string | null;
+   231→  purchaseDate: string;
+   232→  costPrice: number;
+   233→  displacement: number | null;
+   234→  warranty: string | null;
+   235→  sellingPrice: number | null;
+   236→  description: string | null;
+   237→  isPricePublished: boolean;
+   238→  status: MotorcycleStatus;
+   239→  notes: string | null;
+   240→  customerId: string | null;
+   241→  salespersonId: string | null;
+   242→  deliveredAt: string | null;
+   243→  createdAt: string;
+   244→  events: MotorcycleEventResponse[];
+   245→}
+   246→
+   247→export interface BrandRequest { name: string; logoUrl?: string; description?: string; displayOrder?: number }
+   248→export interface ModelRequest {
+   249→  name: string; modelYear?: number; displacement?: number; category?: string;
+   250→  warranty?: string; description?: string; websiteDescription?: string; isActive?: boolean; isPublished?: boolean;
+   251→}
+   252→export interface CreateSpecificationRequest { key: string; value: string; unit?: string; group?: string; displayOrder?: number }
+   253→export interface VariantRequest {
+   254→  name: string; color?: string; colorHex?: string; priceNpr?: number;
+   255→  isPublished?: boolean; displayOrder?: number; specifications?: CreateSpecificationRequest[];
+   256→}
+   257→export interface MotorcycleStockRequest {
+   258→  engineNo: string; vin: string; regNo?: string; modelYear: number;
+   259→  purchaseDate: string; costPrice: number; sellingPrice?: number; isPricePublished?: boolean; notes?: string;
+   260→}
+   261→export interface CreateMotorcycleRequest {
+   262→  brand: BrandRequest;
+   263→  model: ModelRequest;
+   264→  variant: VariantRequest;
+   265→  motorcycle: MotorcycleStockRequest;
+   266→}
+   267→export interface UpdateMotorcycleRequest { color?: string; regNo?: string; location?: string; notes?: string; isPricePublished?: boolean }
+   268→export interface UpdateSellPriceRequest { sellPrice: number; reason?: string }
+   269→export interface MotorcycleStatusUpdateRequest { newStatus: MotorcycleStatus; reason?: string }
+   270→export interface ReserveMotorcycleRequest {
+   271→  customerId: string; salespersonId?: string; depositAmount?: number;
+   272→  depositMethod?: string; depositReference?: string; holdHours?: number;
+   273→}
+   274→
+   275→// ─── Inventory ────────────────────────────────────────────────────────────
+   276→export interface InventoryItemListResponse {
+   277→  id: string;
+   278→  name: string;
+   279→  size: string | null;
+   280→  sku: string;
+   281→  brandName: string | null;
+   282→  qtyOnHand: number;
+   283→  sellingPrice: number;
+   284→  costPrice: number;
+   285→  stockValue: number;
+   286→  location: string | null;
+   287→  minStock: number;
+   288→  maxStock: number | null;
+   289→  statusCategories: StockBucket[];
+   290→}
+   291→
+   292→export interface CompatibilityResponse { modelId: string; modelName: string; modelSlug: string; notes: string | null; isOem: boolean }
+   293→
+   294→export interface InventoryItemResponse {
+   295→  id: string;
+   296→  itemType: InventoryItemType;
+   297→  categorySlug: string;
+   298→  categoryName: string;
+   299→  subcategorySlug: string | null;
+   300→  subcategoryName: string | null;
+   301→  sku: string;
+   302→  barcode: string | null;
+   303→  name: string;
+   304→  size: string | null;
+   305→  brandName: string | null;
+   306→  manufacturerPartNo: string | null;
+   307→  costPrice: number;
+   308→  sellingPrice: number;
+   309→  minPrice: number | null;
+   310→  qtyOnHand: number;
+   311→  minStock: number;
+   312→  maxStock: number | null;
+   313→  location: string | null;
+   314→  secondaryLocation: string | null;
+   315→  warrantyMonths: number | null;
+   316→  imageUrl: string | null;
+   317→  description: string | null;
+   318→  isPublished: boolean;
+   319→  attributes: string | null;
+   320→  defaultSupplierId: string | null;
+   321→  defaultSupplierName: string | null;
+   322→  createdAt: string;
+   323→  updatedAt: string;
+   324→  compatibilities: CompatibilityResponse[];
+   325→}
+   326→
+   327→export interface InventoryBrandRequest { name: string; logoUrl?: string; description?: string; displayOrder?: number }
+   328→export interface InventoryCategoryRequest { itemType: InventoryItemType; slug: string }
+   329→export interface InventorySubcategoryRequest { slug: string }
+   330→export interface InventoryProductRequest {
+   331→  name: string; manufacturerPartNo?: string; minStock?: number; maxStock?: number;
+   332→  skuPrefix: string; location?: string; secondaryLocation?: string; warrantyMonths?: number;
+   333→  description?: string; attributes?: Record<string, unknown>; defaultSupplierId?: string; isPublished?: boolean;
+   334→}
+   335→export interface InventoryVariantRequest {
+   336→  color: string; colorHex?: string; size?: string; barcode?: string;
+   337→  initialQuantity: number; costPrice: number; sellingPrice: number; minPrice?: number;
+   338→}
+   339→export interface CompatibilityRequest { modelId: string; notes?: string; isOem?: boolean }
+   340→export interface CreateInventoryVariantsRequest {
+   341→  brand: InventoryBrandRequest;
+   342→  category: InventoryCategoryRequest;
+   343→  subcategory: InventorySubcategoryRequest;
+   344→  product: InventoryProductRequest;
+   345→  variants: InventoryVariantRequest[];
+   346→  compatibilities?: CompatibilityRequest[];
+   347→}
+   348→export interface UpdateInventoryItemRequest {
+   349→  categoryId?: string; name?: string; manufacturerPartNo?: string; barcode?: string;
+   350→  minStock?: number; maxStock?: number; location?: string; secondaryLocation?: string;
+   351→  warrantyMonths?: number; description?: string; attributes?: string;
+   352→  defaultSupplierId?: string; isPublished?: boolean;
+   353→  costPrice?: number; sellingPrice?: number; minPrice?: number; clearMinPrice?: boolean;
+   354→  qtyOnHand?: number; stockAdjustmentReason?: string;
+   355→}
+   356→export interface StockAdjustmentRequest { qtyOnHand: number; location?: string; reason: string }
+   357→export interface UpdatePricingRequest { sellingPrice: number; minPrice?: number; reason?: string }
+   358→export interface UpdateCostPriceRequest { costPrice: number; reason?: string }
+   359→
+   360→export interface LowStockAlert {
+   361→  id: string; sku: string; name: string; qtyOnHand: number; minStock: number; maxStock: number | null; suggestedReorderQty: number;
+   362→}
+   363→
+   364→export interface StockMovementResponse {
+   365→  id: string;
+   366→  itemId: string;
+   367→  itemSku: string;
+   368→  itemName: string;
+   369→  movementType: StockMovementType;
+   370→  qtyDelta: number;
+   371→  qtyAfter: number;
+   372→  refType: string | null;
+   373→  refDisplay: string | null;
+   374→  reason: string | null;
+   375→  unitCost: number | null;
+   376→  userId: string | null;
+   377→  userName: string | null;
+   378→  createdAt: string;
+   379→}
+   380→export interface StockMovementCreateRequest {
+   381→  itemId: string; movementType: StockMovementType; qty: number;
+   382→  reason?: string; toLocation?: string; refId?: string; refType?: string; refDisplay?: string;
+   383→}
+   384→
+   385→// ─── Public catalog ───────────────────────────────────────────────────────
+   386→export interface PublicMotorcycle {
+   387→  id: string;
+   388→  stockId: string;
+   389→  modelName: string;
+   390→  variantName: string;
+   391→  brandName: string;
+   392→  modelSlug: string;
+   393→  variantSlug: string;
+   394→  color: string | null;
+   395→  modelYear: number;
+   396→  sellingPrice: number | null;
+   397→  status: MotorcycleStatus;
+   398→  imageUrl: string | null;
+   399→}
+   400→
+   401→export interface PublicSpecification { key: string; value: string; unit: string | null; group: string }
+   402→export interface PublicVariant {
+   403→  id: string;
+   404→  name: string;
+   405→  color: string | null;
+   406→  colorHex: string | null;
+   407→  priceNpr: number | null;
+   408→  specifications: PublicSpecification[] | null;
+   409→}
+   410→export interface PublicModelDetail {
+   411→  id: string;
+   412→  name: string;
+   413→  slug: string;
+   414→  category: string | null;
+   415→  displacement: number | null;
+   416→  brandName: string;
+   417→  brandSlug: string;
+   418→  heroImageUrl: string | null;
+   419→  description: string | null;
+   420→  variants: PublicVariant[] | null;
+   421→  specifications: PublicSpecification[] | null;
+   422→}
+   423→
+   424→export interface PublicInventoryItem {
+   425→  id: string;
+   426→  sku: string;
+   427→  name: string;
+   428→  brandName: string | null;
+   429→  imageUrl: string | null;
+   430→  sellingPrice: number | null;
+   431→  itemType: InventoryItemType;
+   432→  categoryName: string | null;
+   433→  categorySlug: string | null;
+   434→  subcategoryName: string | null;
+   435→  subcategorySlug: string | null;
+   436→  attributes: string | null;
+   437→  qtyOnHand: number;
+   438→  inStock: boolean;
+   439→}
+   440→
+   441→// ─── Purchasing ───────────────────────────────────────────────────────────
+   442→export interface SupplierListResponse {
+   443→  id: string; name: string; phone: string | null; email: string | null;
+   444→  contactPerson: string | null; isActive: boolean; purchaseCount: number; createdAt: string;
+   445→}
+   446→export interface SupplierResponse {
+   447→  id: string; name: string; pan: string | null; phone: string | null; email: string | null;
+   448→  address: string | null; contactPerson: string | null; contactPhone: string | null;
+   449→  isActive: boolean; notes: string | null; createdAt: string;
+   450→}
+   451→export interface CreateSupplierRequest {
+   452→  name: string; pan?: string; phone: string; email?: string; address?: string;
+   453→  contactPerson?: string; contactPhone?: string; notes?: string;
+   454→}
+   455→export interface UpdateSupplierRequest extends Partial<CreateSupplierRequest> { isActive?: boolean }
+   456→
+   457→export interface PurchaseOrderItemResponse {
+   458→  id: string; inventoryItemId: string | null; itemSku: string | null; itemName: string | null;
+   459→  isMotorcycle: boolean; variantId: string | null; description: string | null;
+   460→  qty: number; qtyReceived: number; unitCost: number; lineTotal: number; supplierPartNo: string | null;
+   461→}
+   462→export interface PurchaseOrderListResponse {
+   463→  id: string; poNo: string; supplierName: string; poDate: string; invoiceNo: string | null;
+   464→  itemCount: number; grandTotal: number; paymentStatus: ComputedPaymentStatus; status: string;
+   465→}
+   466→export interface PurchaseOrderResponse {
+   467→  id: string; poNo: string; supplierId: string; supplierName: string;
+   468→  createdBy: string | null; createdByName: string | null; approvedBy: string | null;
+   469→  poDate: string; expectedDelivery: string | null; orderedAt: string | null;
+   470→  receivedAt: string | null; closedAt: string | null;
+   471→  status: PurchaseOrderStatus; paymentStatus: ComputedPaymentStatus;
+   472→  subtotal: number; taxAmount: number; shippingCost: number; grandTotal: number;
+   473→  paidAmount: number; notes: string | null; items: PurchaseOrderItemResponse[]; createdAt: string;
+   474→}
+   475→export interface CreatePurchaseOrderItemRequest {
+   476→  inventoryItemId?: string; isMotorcycle?: boolean; motorcycleId?: string;
+   477→  qty: number; unitCost: number; supplierPartNo?: string;
+   478→}
+   479→export interface CreatePurchaseOrderRequest {
+   480→  supplierId: string; invoiceNo?: string; expectedDelivery?: string; notes?: string;
+   481→  items: CreatePurchaseOrderItemRequest[];
+   482→}
+   483→export interface ReceiveGoodsRequest { poItemId: string; qtyReceived: number }
+   484→
+   485→// ─── Customers ────────────────────────────────────────────────────────────
+   486→export interface CustomerResponse {
+   487→  id: string; name: string; phone: string; email: string | null; address: string | null;
+   488→  wardNo: string | null; city: string | null; district: string | null; province: string | null;
+   489→  type: CustomerType; panOrVat: string | null; consentSms: boolean; consentEmail: boolean;
+   490→  notes: string | null; acquisitionSource: string | null; createdAt: string;
+   491→}
+   492→export interface CreateCustomerRequest {
+   493→  name: string; phone: string; email?: string; address?: string; wardNo?: string;
+   494→  city?: string; district?: string; province?: string; type?: CustomerType;
+   495→  panOrVat?: string; consentSms?: boolean; consentEmail?: boolean; notes?: string; acquisitionSource?: string;
+   496→}
+   497→export type UpdateCustomerRequest = Partial<Omit<CreateCustomerRequest, 'phone'>>;
+   498→
+   499→// ─── Sales & payments ─────────────────────────────────────────────────────
+   500→export interface SaleSummary {
+   501→  id: string; invoiceNo: string | null; customerName: string; salespersonName: string | null;
+   502→  subtotal: number; discount: number | null; grandTotal: number; paidAmount: number;
+   503→  outstanding: number; status: SaleStatus; invoicedAt: string | null; createdAt: string;
+   504→}
+   505→export interface SaleItemResponse {
+   506→  id: string; motorcycleId: string | null; inventoryItemId: string | null; itemSku: string | null;
+   507→  description: string; qty: number; unitPrice: number; lineDiscount: number | null; lineTotal: number;
+   508→}
+   509→export interface PaymentResponse {
+   510→  id: string; method: PaymentMethod; amount: number; status: PaymentStatus;
+   511→  reference: string | null; bankOrPayer: string | null; instrumentDate: string | null;
+   512→  clearedAt: string | null; recordedBy: string | null; createdAt: string;
+   513→}
+   514→export interface SaleResponse {
+   515→  id: string; invoiceNo: string | null; customerId: string | null; customerName: string;
+   516→  salespersonId: string | null; salespersonName: string | null;
+   517→  subtotal: number; discount: number | null; taxableAmount: number; vatAmount: number; grandTotal: number;
+   518→  paidAmount: number; outstanding: number; status: SaleStatus; invoicedAt: string | null; paidAt: string | null;
+   519→  items: SaleItemResponse[]; payments: PaymentResponse[]; createdAt: string;
+   520→}
+   521→export interface CreateSaleItemRequest {
+   522→  motorcycleId?: string; inventoryItemId?: string; description: string; itemSku?: string;
+   523→  qty: number; unitPrice: number; lineDiscount?: number;
+   524→}
+   525→export interface CreateSaleRequest {
+   526→  customerId?: string; customerName?: string; salespersonId?: string; discount?: number;
+   527→  notes?: string; items: CreateSaleItemRequest[];
+   528→}
+   529→export interface PosCheckoutRequest {
+   530→  customerId?: string; customerName?: string; items: CreateSaleItemRequest[];
+   531→  paymentMethod: PaymentMethod; amountPaid: number;
+   532→}
+   533→export interface PosCheckoutResponse { sale: SaleResponse; payment: PaymentResponse }
+   534→export interface RecordPaymentRequest {
+   535→  method: PaymentMethod; amount: number; reference?: string;
+   536→  bankOrPayer?: string; instrumentDate?: string;
+   537→}
+   538→export interface PaymentListItem {
+   539→  id: string; saleId: string; invoiceNo: string | null; customerName: string;
+   540→  method: PaymentMethod; amount: number; status: PaymentStatus; reference: string | null;
+   541→  bankOrPayer: string | null; instrumentDate: string | null; clearedAt: string | null;
+   542→  recordedBy: string | null; createdAt: string;
+   543→}
+   544→
+   545→// ─── Service / workshop ───────────────────────────────────────────────────
+   546→export interface JobCardSummaryResponse {
+   547→  id: string; jobCardNo: string; status: JobCardStatus; customerName: string; customerPhone: string;
+   548→  bikeBrand: string | null; bikeModel: string | null; bikeRegNo: string | null;
+   549→  technicianName: string | null; createdAt: string; serviceType: ServiceType; total: number;
+   550→}
+   551→export interface JobCardPartResponse {
+   552→  id: string; inventoryItemId: string | null; partNo: string | null; description: string;
+   553→  qty: number; unitPrice: number; lineTotal: number; stockDeducted: boolean; isWarrantyPart: boolean; addedBy: string | null;
+   554→}
+   555→export interface JobCardResponse {
+   556→  id: string; jobCardNo: string; status: JobCardStatus; serviceType: ServiceType;
+   557→  customerId: string; customerName: string; customerPhone: string;
+   558→  motorcycleId: string | null; bikeBrand: string | null; bikeModel: string | null;
+   559→  bikeRegNo: string | null; bikeEngineNo: string | null; bikeColor: string | null;
+   560→  serviceAdvisorId: string | null; serviceAdvisorName: string | null;
+   561→  technicianId: string | null; technicianName: string | null;
+   562→  odometerKm: number | null; complaints: string[] | null; diagnosis: string | null;
+   563→  laborDescription: string | null; timeSpentMinutes: number | null; warrantyClaim: boolean;
+   564→  internalNotes: string | null; laborCharge: number; partsTotal: number; total: number;
+   565→  paidAmount: number; saleId: string | null; parts: JobCardPartResponse[];
+   566→  assignedAt: string | null; completedAt: string | null; deliveredAt: string | null; createdAt: string;
+   567→}
+   568→export interface BikeDetailsRequest { brand: string; model: string; regNo?: string; engineNo?: string; color?: string }
+   569→export interface CreateJobCardRequest {
+   570→  customerId: string; motorcycleId?: string; bikeDetails?: BikeDetailsRequest;
+   571→  technicianId?: string; odometerKm?: number; serviceType: ServiceType;
+   572→  complaints?: string[]; warrantyClaim?: boolean; laborDescription?: string;
+   573→  laborCharge?: number; internalNotes?: string;
+   574→}
+   575→export interface UpdateJobCardRequest {
+   576→  technicianId?: string; serviceType?: ServiceType; odometerKm?: number; complaints?: string;
+   577→  diagnosis?: string; laborDescription?: string; laborCharge?: number; timeSpentMinutes?: number;
+   578→  warrantyClaim?: boolean; internalNotes?: string;
+   579→}
+   580→export interface AdvanceJobCardStatusRequest { newStatus: JobCardStatus; reason?: string; collectedAmount?: number }
+   581→export interface AddJobCardPartRequest { inventoryItemId: string; qty: number; unitPrice?: number; isWarrantyPart?: boolean; reason?: string }
+   582→export interface AddJobCardLabourRequest { operation: string; rate: number; hoursSpent?: number; rateType?: string; technicianId?: string; notes?: string }
+   583→export interface TechnicianResponse { id: string; fullName: string; phone: string | null; createdAt: string }
+   584→
+   585→// ─── CRM ──────────────────────────────────────────────────────────────────
+   586→export interface InquiryResponse {
+   587→  id: string; customerId: string | null; customerName: string; customerPhone: string;
+   588→  assignedTo: string | null; assignedToName: string | null; channel: InquiryChannel;
+   589→  subjectType: string; variantId: string | null; variantName: string | null;
+   590→  motorcycleId: string | null; motorcycleStockId: string | null; message: string;
+   591→  status: InquiryStatus; acknowledgedAt: string | null; followUpAt: string | null;
+   592→  outcomeNotes: string | null; createdAt: string;
+   593→}
+   594→export interface InquirySummary {
+   595→  id: string; customerName: string; customerPhone: string; subjectType: string;
+   596→  status: InquiryStatus; createdAt: string; followUpAt: string | null;
+   597→}
+   598→export interface UpdateInquiryRequest { status?: InquiryStatus; outcomeNotes?: string; followUpAt?: string }
+   599→export interface AssignInquiryRequest { assignedTo: string }
+   600→export interface PublicInquiryRequest {
+   601→  customerName: string; customerPhone: string; customerEmail?: string; message: string;
+   602→  subjectType?: string; variantId?: string; motorcycleId?: string; productId?: string;
+   603→}
+   604→
+   605→export interface TestRideResponse {
+   606→  id: string; customerId: string | null; customerName: string; customerPhone: string;
+   607→  motorcycleId: string | null; motorcycleStockId: string | null;
+   608→  interestedVariantId: string | null; interestedVariantName: string | null;
+   609→  salespersonId: string | null; salespersonName: string | null;
+   610→  scheduledAt: string; durationMinutes: number | null; status: TestRideStatus;
+   611→  licenseNo: string | null; agreementUrl: string | null; feedbackNotes: string | null;
+   612→  customerRating: number | null; completedAt: string | null; cancelledAt: string | null;
+   613→  cancellationReason: string | null; createdAt: string;
+   614→}
+   615→export interface PublicTestRideRequest {
+   616→  customerName: string; customerPhone: string; customerEmail?: string;
+   617→  motorcycleId: string; interestedVariantId?: string; scheduledAt: string;
+   618→  durationMinutes?: number; notes?: string;
+   619→}
+   620→export interface UpdateTestRideRequest {
+   621→  salespersonId?: string; status?: TestRideStatus; licenseNo?: string; agreementUrl?: string;
+   622→  feedbackNotes?: string; customerRating?: number; cancellationReason?: string;
+   623→}
+   624→
+   625→// ─── Users / team (ADMIN) ─────────────────────────────────────────────────
+   626→export interface UserManagementSummary { id: string; fullName: string; isActive: boolean; roles: RoleSlug[] }
+   627→export interface RoleResponse { id: string; slug: RoleSlug; name: string; description: string | null; isSystem: boolean; permissions: string[] }
+   628→export interface UserManagementResponse {
+   629→  id: string; email: string; fullName: string; phone: string | null; isActive: boolean;
+   630→  roles: RoleSlug[]; lastLoginAt: string | null; createdAt: string;
+   631→}
+   632→export interface CreateUserRequest { email: string; password: string; fullName: string; phone?: string; roleIds: string[] }
+   633→export interface UpdateUserRequest { fullName?: string; phone?: string; roleIds?: string[] }
+   634→
+   635→// ─── Reports ──────────────────────────────────────────────────────────────
+   636→export interface SalesReport {
+   637→  periodStart: string; periodEnd: string;
+   638→  totalSales: number; totalRevenue: number; totalGrossProfit: number;
+   639→  byBrand: { brand: string; units: number; revenue: number; grossProfit: number }[];
+   640→  byModel: { model: string; units: number; revenue: number; grossProfit: number }[];
+   641→  bySalesperson: { salespersonId: string | null; salespersonName: string | null; units: number; revenue: number }[];
+   642→  dailyRevenue: { date: string; units: number; revenue: number }[];
+   643→}
+   644→export interface ServicePerformanceReport {
+   645→  totalJobCards: number; completedJobCards: number; cancelledJobCards: number;
+   646→  totalServiceRevenue: number;
+   647→  byAdvisor: { advisorId: string | null; advisorName: string | null; jobCards: number; revenue: number }[];
+   648→  byTechnician: { technicianId: string | null; technicianName: string | null; jobCards: number; labourRevenue: number }[];
+   649→}
+   650→export interface CustomerAcquisitionReport {
+   651→  newCustomersThisMonth: number; totalCustomers: number;
+   652→  bySource: { source: string | null; count: number; percentage: number }[];
+   653→}
+   654→
+   655→// ─── Uploads ──────────────────────────────────────────────────────────────
+   656→export interface UploadResponse { urls: string[] }
+   657→
+   658→// ─── CMS (read-only) ──────────────────────────────────────────────────────
+   659→export interface CmsPageResponse { id: string; slug: string; title: string; bodyHtml: string; seoTitle: string | null; seoDescription: string | null }
+   660→
+   661→// ─── Website Management (public reads; managed by staff via /api/website/**) ──
+   662→
+   663→export interface PublicWebsiteSettings {
+   664→  siteTitle: string;
+   665→  tagline: string | null;
+   666→  phone: string | null;
+   667→  email: string | null;
+   668→  address: string | null;
+   669→  whatsapp: string | null;
+   670→  facebook: string | null;
+   671→  instagram: string | null;
+   672→  youtube: string | null;
+   673→  tiktok: string | null;
+   674→  sitePublished: boolean;
+   675→}
+   676→
+   677→export interface PublicBanner {
+   678→  id: string;
+   679→  title: string;
+   680→  subtitle: string | null;
+   681→  imageUrl: string | null;
+   682→  ctaLabel: string | null;
+   683→  ctaView: string | null;
+   684→  sortOrder: number;
+   685→}
+   686→
+   687→export interface PublicSection {
+   688→  id: string;
+   689→  key: string;
+   690→  title: string;
+   691→  body: string | null;
+   692→  imageUrl: string | null;
+   693→  ctaLabel: string | null;
+   694→  ctaView: string | null;
+   695→  sortOrder: number;
+   696→}
+   697→
+   698→export interface WebsiteSpecRow { label: string; value: string }
+   699→export interface WebsiteFeatureItem { title: string; description: string }
+   700→export interface WebsiteColorOption { name: string; hex: string; image?: string }
+   701→export interface WebsiteGroupedSpecRow { group: string; label: string; value: string }
+   702→
+   703→/** One published motorcycle listing (a physical unit) as shown publicly. */
+   704→export interface PublicMotorcycleCard {
+   705→  id: string;
+   706→  brand: string | null;
+   707→  model: string | null;
+   708→  variant: string | null;
+   709→  year: number | null;
+   710→  color: string | null;
+   711→  price: number | null;
+   712→  basePrice: number | null;
+   713→  discountPercent: number;
+   714→  images: string[];
+   715→  highlights: string[];
+   716→  tagline: string | null;
+   717→  description: string | null;
+   718→  /** AVAILABLE or RESERVED (the only statuses eligible for publication). */
+   719→  availability: 'AVAILABLE' | 'RESERVED';
+   720→  featured: boolean;
+   721→}
+   722→
+   723→export interface PublicMotorcycleDetail extends PublicMotorcycleCard {
+   724→  heroImage: string | null;
+   725→  overview: string | null;
+   726→  designGallery: string[];
+   727→  engineSpecs: WebsiteSpecRow[];
+   728→  features: WebsiteFeatureItem[];
+   729→  lifestyleImages: string[];
+   730→  colors: WebsiteColorOption[];
+   731→  techSpecs: WebsiteGroupedSpecRow[];
+   732→}
+   733→
+   734→/** One visible product (spare part / accessory) as shown publicly. */
+   735→export interface PublicProductCard {
+   736→  id: string;
+   737→  name: string;
+   738→  sku: string;
+   739→  itemType: 'SPARE_PART' | 'ACCESSORY';
+   740→  brand: string | null;
+   741→  categoryName: string | null;
+   742→  subcategoryName: string | null;
+   743→  price: number | null;
+   744→  basePrice: number | null;
+   745→  images: string[];
+   746→  description: string | null;
+   747→  inStock: boolean;
+   748→  warrantyMonths: number | null;
+   749→  featured: boolean;
+   750→}
+   751→
+   752→export type PublicProductDetail = PublicProductCard;
+   753→
+   754→export interface PublicWebsiteHome {
+   755→  settings: PublicWebsiteSettings;
+   756→  banners: PublicBanner[];
+   757→  featuredMotorcycles: PublicMotorcycleCard[];
+   758→  featuredProducts: PublicProductCard[];
+   759→  sections: PublicSection[];
+   760→}
+   761→

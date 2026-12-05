@@ -2,21 +2,16 @@
 
 // Accessories / spare parts listing — the DISCOVER target of the dark
 // selector panels. A dark band carries the mono uppercase title, the live
-// count and category chips (derived from distinct categorySlug values on the
-// backend items), plus a client-side search. There is NO public detail
-// endpoint for products, so each card opens a QuickView dialog instead.
+// count and category chips (derived from distinct categoryName values on the
+// backend items), plus a client-side search. Selecting a card opens the
+// product DETAIL page (photos, description, price, Product Attributes).
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Phone, Search, SearchX, Send, TriangleAlert } from 'lucide-react';
+import { Search, SearchX, TriangleAlert } from 'lucide-react';
 import { websiteService } from '@/lib/backend/services';
 import type { PublicProductCard } from '@/lib/backend/types';
-import { SHOWROOM } from '@/lib/site-identity';
-import { formatNpr } from '@/lib/format';
-import { assetUrl } from '@/lib/backend/client';
 import { useApp } from '@/components/providers/AppProvider';
-import { SafeImage } from '@/components/SafeImage';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ProductCard } from '@/components/website/ProductCard';
@@ -37,7 +32,6 @@ export function ProductsPage({
   /** User-picked chip (null = follow the deep-link pre-filter). */
   const [picked, setPicked] = useState<string | null>(null);
   const [query, setQuery] = useState('');
-  const [quickView, setQuickView] = useState<PublicProductCard | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -188,95 +182,16 @@ export function ProductsPage({
           ) : (
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {filtered.map((p) => (
-                <ProductCard key={p.id} item={p} onOpen={setQuickView} />
+                <ProductCard
+                  key={p.id}
+                  item={p}
+                  onOpen={(item) => navigate({ page: 'product-detail', slug: item.id })}
+                />
               ))}
             </div>
           )}
         </div>
       </section>
-
-      {/* ── QuickView dialog (no public detail endpoint exists) ────────── */}
-      <Dialog open={quickView !== null} onOpenChange={(open) => !open && setQuickView(null)}>
-        {quickView ? (
-          <DialogContent className="max-w-3xl gap-0 overflow-hidden rounded-lg p-0">
-            <DialogDescription className="sr-only">
-              Quick view for {quickView.name} — reserve via inquiry or call the showroom.
-            </DialogDescription>
-            <div className="grid sm:grid-cols-2">
-              <div className="bg-mist p-4 sm:p-6">
-                <SafeImage
-                  src={assetUrl(quickView.images[0] ?? null)}
-                  alt={quickView.name}
-                  loading="eager"
-                  className={cn(
-                    'aspect-square w-full rounded-md border border-line object-cover',
-                    !quickView.inStock && 'grayscale',
-                  )}
-                />
-              </div>
-              <div className="flex flex-col gap-3 p-5 sm:p-6">
-                <div className="flex items-start justify-between gap-3">
-                  <DialogTitle asChild>
-                    <h2 className="font-serif text-xl font-semibold leading-snug text-ink">
-                      {quickView.name}
-                    </h2>
-                  </DialogTitle>
-                  <span
-                    className={cn(
-                      'mt-1 shrink-0 rounded-full px-2.5 py-1 text-xs font-medium',
-                      quickView.inStock
-                        ? 'bg-[#46875c]/10 text-[#38704c]'
-                        : 'bg-black/5 text-[#6f7578]',
-                    )}
-                  >
-                    {quickView.inStock ? 'In stock' : 'Out of stock'}
-                  </span>
-                </div>
-
-                <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-[#6f7578]">
-                  {quickView.brand ?? 'Generic'} · SKU {quickView.sku}
-                </p>
-
-                <p className="font-mono text-lg font-semibold text-ink">
-                  {quickView.price !== null ? formatNpr(quickView.price) : 'Price on request'}
-                </p>
-
-                {quickView.categoryName || quickView.subcategoryName ? (
-                  <p className="text-xs text-[#6f7578]">
-                    {[quickView.categoryName, quickView.subcategoryName].filter(Boolean).join(' / ')}
-                  </p>
-                ) : null}
-
-                {quickView.description ? (
-                  <p className="whitespace-pre-line text-sm leading-relaxed text-[#4b5257]">
-                    {quickView.description}
-                  </p>
-                ) : null}
-                {quickView.warrantyMonths ? (
-                  <p className="text-xs text-[#6f7578]">{quickView.warrantyMonths} months warranty</p>
-                ) : null}
-
-                <div className="mt-auto flex flex-wrap gap-3 pt-4">
-                  <Button
-                    onClick={() => {
-                      setQuickView(null);
-                      navigate({ page: 'contact', productId: quickView.id });
-                    }}
-                    className="min-h-11 bg-accent-brand px-5 text-white hover:bg-accent-deep"
-                  >
-                    <Send className="h-4 w-4" aria-hidden /> Reserve via inquiry
-                  </Button>
-                  <Button asChild variant="outline" className="min-h-11 border-line px-5">
-                    <a href={SHOWROOM.phoneHref}>
-                      <Phone className="h-4 w-4" aria-hidden /> Call the showroom
-                    </a>
-                  </Button>
-                </div>
-              </div>
-            </div>
-          </DialogContent>
-        ) : null}
-      </Dialog>
     </article>
   );
 }

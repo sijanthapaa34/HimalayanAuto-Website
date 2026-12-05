@@ -9,6 +9,7 @@ export type WebsitePage =
   | 'motorcycle-detail'
   | 'accessories'
   | 'parts'
+  | 'product-detail'
   | 'after-sales'
   | 'owners-manual'
   | 'about'

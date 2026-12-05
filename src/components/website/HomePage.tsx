@@ -411,6 +411,7 @@ function productSlides(products: PublicProductCard[], navigate: (r: WebsiteRoute
       p.inStock ? 'In stock' : 'Out of stock',
     ].join(' · '),
     actions: [
+      { label: 'View details', onSelect: () => navigate({ page: 'product-detail', slug: p.id }) },
       { label: 'Enquire now', onSelect: () => navigate({ page: 'contact', productId: p.id }) },
       {
         label: p.itemType === 'SPARE_PART' ? 'Shop spare parts' : 'Shop accessories',
