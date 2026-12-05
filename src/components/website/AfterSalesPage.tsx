@@ -177,7 +177,7 @@ export function AfterSalesPage() {
           <div className="rounded-lg border border-white/15 bg-white/[0.03] p-6 md:p-8">
             <InquiryForm
               tone="dark"
-              subjectType="service"
+              subjectType="SERVICE_BOOKING"
               heading="Book a service visit"
               blurb="Describe the bike and the issue — the service desk will confirm your slot."
             />

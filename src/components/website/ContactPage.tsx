@@ -24,7 +24,7 @@ function InfoTile({ icon, title, children }: { icon: ReactNode; title: string; c
   );
 }
 
-export function ContactPage() {
+export function ContactPage({ prefillProductId }: { prefillProductId?: string }) {
   return (
     <section className="py-14 md:py-20">
       <div className="mx-auto w-full max-w-7xl px-4 md:px-6">
@@ -39,7 +39,8 @@ export function ContactPage() {
           <div className="rounded-lg border border-line bg-white p-6 md:p-8 lg:col-span-3">
             <InquiryForm
               tone="light"
-              subjectType="general"
+              subjectType="GENERAL"
+              productId={prefillProductId}
               heading="Send the showroom a message"
               blurb="Tell us what you're looking for — a member of the sales team will call you back."
             />

@@ -8,8 +8,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Phone, Search, SearchX, Send, TriangleAlert } from 'lucide-react';
-import { publicService } from '@/lib/backend/services';
-import type { PublicInventoryItem } from '@/lib/backend/types';
+import { websiteService } from '@/lib/backend/services';
+import type { PublicProductCard } from '@/lib/backend/types';
 import { SHOWROOM } from '@/lib/site-identity';
 import { formatNpr } from '@/lib/format';
 import { assetUrl } from '@/lib/backend/client';
@@ -22,26 +22,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ProductCard } from '@/components/website/ProductCard';
 import { cn } from '@/lib/utils';
 
-/**
- * The backend `attributes` column is a raw JSON string. If it parses to an
- * object carrying `.product` or `.description`, surface that as the blurb —
- * otherwise omit the paragraph entirely.
- */
-function describeAttributes(raw: string | null): string | null {
-  if (!raw) return null;
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (parsed && typeof parsed === 'object') {
-      const obj = parsed as Record<string, unknown>;
-      const candidate = obj.product ?? obj.description;
-      if (typeof candidate === 'string' && candidate.trim()) return candidate.trim();
-    }
-  } catch {
-    // Not valid JSON — omit per contract.
-  }
-  return null;
-}
-
 export function ProductsPage({
   kind,
   initialCategory,
@@ -50,20 +30,20 @@ export function ProductsPage({
   initialCategory?: string;
 }) {
   const { navigate } = useApp();
-  const [items, setItems] = useState<PublicInventoryItem[]>([]);
+  const [items, setItems] = useState<PublicProductCard[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [retry, setRetry] = useState(0);
   /** User-picked chip (null = follow the deep-link pre-filter). */
   const [picked, setPicked] = useState<string | null>(null);
   const [query, setQuery] = useState('');
-  const [quickView, setQuickView] = useState<PublicInventoryItem | null>(null);
+  const [quickView, setQuickView] = useState<PublicProductCard | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const res = kind === 'ACCESSORY' ? await publicService.accessories() : await publicService.spares();
+      const res = await websiteService.products(kind === 'ACCESSORY' ? 'ACCESSORY' : 'SPARE_PART');
       setItems(Array.isArray(res) ? res : []);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load products.');
@@ -76,13 +56,13 @@ export function ProductsPage({
     void load();
   }, [load, retry]);
 
-  // Distinct categories (slug → display name) in encounter order.
+  // Distinct categories (name → name) in encounter order.
   const categories = useMemo(() => {
     const seen = new Map<string, string>();
     for (const item of items) {
-      if (!item.categorySlug) continue;
-      if (!seen.has(item.categorySlug)) {
-        seen.set(item.categorySlug, item.categoryName ?? item.categorySlug);
+      if (!item.categoryName) continue;
+      if (!seen.has(item.categoryName)) {
+        seen.set(item.categoryName, item.categoryName);
       }
     }
     return Array.from(seen.entries()).map(([slug, name]) => ({ slug, name }));
@@ -97,8 +77,8 @@ export function ProductsPage({
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return items.filter((p) => {
-      if (category !== 'ALL' && p.categorySlug !== category) return false;
-      if (q && !`${p.name} ${p.sku} ${p.brandName ?? ''} ${p.categoryName ?? ''}`.toLowerCase().includes(q)) {
+      if (category !== 'ALL' && p.categoryName !== category) return false;
+      if (q && !`${p.name} ${p.sku} ${p.brand ?? ''} ${p.categoryName ?? ''}`.toLowerCase().includes(q)) {
         return false;
       }
       return true;
@@ -225,7 +205,7 @@ export function ProductsPage({
             <div className="grid sm:grid-cols-2">
               <div className="bg-mist p-4 sm:p-6">
                 <SafeImage
-                  src={assetUrl(quickView.imageUrl)}
+                  src={assetUrl(quickView.images[0] ?? null)}
                   alt={quickView.name}
                   loading="eager"
                   className={cn(
@@ -249,16 +229,16 @@ export function ProductsPage({
                         : 'bg-black/5 text-[#6f7578]',
                     )}
                   >
-                    {quickView.inStock ? `In stock — ${quickView.qtyOnHand} units` : 'Out of stock'}
+                    {quickView.inStock ? 'In stock' : 'Out of stock'}
                   </span>
                 </div>
 
                 <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-[#6f7578]">
-                  {quickView.brandName ?? 'Generic'} · SKU {quickView.sku}
+                  {quickView.brand ?? 'Generic'} · SKU {quickView.sku}
                 </p>
 
                 <p className="font-mono text-lg font-semibold text-ink">
-                  {quickView.sellingPrice !== null ? formatNpr(quickView.sellingPrice) : 'Price on request'}
+                  {quickView.price !== null ? formatNpr(quickView.price) : 'Price on request'}
                 </p>
 
                 {quickView.categoryName || quickView.subcategoryName ? (
@@ -267,17 +247,20 @@ export function ProductsPage({
                   </p>
                 ) : null}
 
-                {describeAttributes(quickView.attributes) ? (
-                  <p className="text-sm leading-relaxed text-[#4b5257]">
-                    {describeAttributes(quickView.attributes)}
+                {quickView.description ? (
+                  <p className="whitespace-pre-line text-sm leading-relaxed text-[#4b5257]">
+                    {quickView.description}
                   </p>
+                ) : null}
+                {quickView.warrantyMonths ? (
+                  <p className="text-xs text-[#6f7578]">{quickView.warrantyMonths} months warranty</p>
                 ) : null}
 
                 <div className="mt-auto flex flex-wrap gap-3 pt-4">
                   <Button
                     onClick={() => {
                       setQuickView(null);
-                      navigate({ page: 'contact' });
+                      navigate({ page: 'contact', productId: quickView.id });
                     }}
                     className="min-h-11 bg-accent-brand px-5 text-white hover:bg-accent-deep"
                   >

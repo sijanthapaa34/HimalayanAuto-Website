@@ -1,29 +1,26 @@
 'use client';
 
 // Models listing page — the DISCOVER target from the Models selector panel.
-// Fetches AVAILABLE motorcycle UNITS from the Spring backend and groups them
-// by model into picture cards. A dark band carries the mono "THE LINEUP"
-// header, the live unit/model count and a client-side search field.
-//
-// Note: `initialCategory` is kept for route-compatibility only — the public
-// backend does not expose model categories on units, so it is treated as a
-// no-op (the page always renders the full lineup).
+// Fetches staff-PUBLISHED motorcycle listings from the website module
+// (GET /api/public/website/motorcycles). Only units the staff published are
+// shown — publication is controlled entirely from the staff management app.
+// A dark band carries the mono "THE LINEUP" header, live counts and a
+// client-side search field.
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Bike, Search, SearchX, TriangleAlert } from 'lucide-react';
-import { publicService } from '@/lib/backend/services';
-import type { PublicMotorcycle } from '@/lib/backend/types';
-import { groupUnitsByModel } from '@/components/website/MotorcycleCard';
-import { MotorcycleCard } from '@/components/website/MotorcycleCard';
+import { websiteService } from '@/lib/backend/services';
+import type { PublicMotorcycleCard } from '@/lib/backend/types';
+import { MotorcycleListingCard } from '@/components/website/MotorcycleCard';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 
 export function MotorcyclesPage({ initialCategory: _initialCategory }: { initialCategory?: string }) {
-  void _initialCategory; // no-op — categories are not exposed on public units
+  void _initialCategory; // kept for route-compatibility; listings carry no category filter
 
-  const [units, setUnits] = useState<PublicMotorcycle[]>([]);
+  const [listings, setListings] = useState<PublicMotorcycleCard[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [retry, setRetry] = useState(0);
@@ -33,8 +30,8 @@ export function MotorcyclesPage({ initialCategory: _initialCategory }: { initial
     setLoading(true);
     setError(null);
     try {
-      const res = await publicService.motorcycles();
-      setUnits(Array.isArray(res) ? res : []);
+      const res = await websiteService.motorcycles();
+      setListings(Array.isArray(res) ? res : []);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load models.');
     } finally {
@@ -46,16 +43,20 @@ export function MotorcyclesPage({ initialCategory: _initialCategory }: { initial
     void load();
   }, [load, retry]);
 
-  const models = useMemo(() => groupUnitsByModel(units), [units]);
-
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return models;
-    return models.filter((m) => `${m.brand} ${m.name} ${m.year}`.toLowerCase().includes(q));
-  }, [models, query]);
+    if (!q) return listings;
+    return listings.filter((l) =>
+      [l.brand, l.model, l.variant, l.color, l.year]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase()
+        .includes(q),
+    );
+  }, [listings, query]);
 
-  const modelCount = models.length;
-  const unitCount = units.length;
+  const total = listings.length;
+  const available = listings.filter((l) => l.availability === 'AVAILABLE').length;
 
   return (
     <article>
@@ -73,7 +74,7 @@ export function MotorcyclesPage({ initialCategory: _initialCategory }: { initial
               ? 'Loading the showroom…'
               : error
                 ? 'Genuine CFMoto motorcycles'
-                : `${modelCount} model${modelCount === 1 ? '' : 's'} · ${unitCount} unit${unitCount === 1 ? '' : 's'} at Buddha Chowk`}
+                : `${total} listing${total === 1 ? '' : 's'} · ${available} available at Buddha Chowk`}
           </p>
 
           {!error ? (
@@ -119,22 +120,25 @@ export function MotorcyclesPage({ initialCategory: _initialCategory }: { initial
               </Button>
             </div>
           ) : filtered.length === 0 ? (
-            /* AdminEmpty-style empty state (dark) */
             <div
               className={cn(
                 'flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-white/20 bg-ink px-6 py-14 text-center',
               )}
             >
-              {models.length === 0 ? <Bike className="h-8 w-8 text-white/35" aria-hidden /> : <SearchX className="h-8 w-8 text-white/35" aria-hidden />}
+              {listings.length === 0 ? (
+                <Bike className="h-8 w-8 text-white/35" aria-hidden />
+              ) : (
+                <SearchX className="h-8 w-8 text-white/35" aria-hidden />
+              )}
               <p className="font-medium text-white">
-                {models.length === 0 ? 'The lineup is being updated' : 'No models match your search'}
+                {listings.length === 0 ? 'The lineup is being updated' : 'No models match your search'}
               </p>
               <p className="max-w-sm text-sm text-white/55">
-                {models.length === 0
+                {listings.length === 0
                   ? 'New stock arrives regularly — please check back soon or contact the showroom.'
                   : 'Try a different search term — every listed unit is physically at Buddha Chowk.'}
               </p>
-              {models.length > 0 ? (
+              {listings.length > 0 ? (
                 <Button
                   variant="outline"
                   onClick={() => setQuery('')}
@@ -146,8 +150,8 @@ export function MotorcyclesPage({ initialCategory: _initialCategory }: { initial
             </div>
           ) : (
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {filtered.map((m) => (
-                <MotorcycleCard key={m.modelSlug} model={m} />
+              {filtered.map((l) => (
+                <MotorcycleListingCard key={l.id} listing={l} />
               ))}
             </div>
           )}

@@ -599,7 +599,7 @@ export interface UpdateInquiryRequest { status?: InquiryStatus; outcomeNotes?: s
 export interface AssignInquiryRequest { assignedTo: string }
 export interface PublicInquiryRequest {
   customerName: string; customerPhone: string; customerEmail?: string; message: string;
-  subjectType?: string; variantId?: string; motorcycleId?: string;
+  subjectType?: string; variantId?: string; motorcycleId?: string; productId?: string;
 }
 
 export interface TestRideResponse {
@@ -657,3 +657,104 @@ export interface UploadResponse { urls: string[] }
 
 // ─── CMS (read-only) ──────────────────────────────────────────────────────
 export interface CmsPageResponse { id: string; slug: string; title: string; bodyHtml: string; seoTitle: string | null; seoDescription: string | null }
+
+// ─── Website Management (public reads; managed by staff via /api/website/**) ──
+
+export interface PublicWebsiteSettings {
+  siteTitle: string;
+  tagline: string | null;
+  phone: string | null;
+  email: string | null;
+  address: string | null;
+  whatsapp: string | null;
+  facebook: string | null;
+  instagram: string | null;
+  youtube: string | null;
+  tiktok: string | null;
+  sitePublished: boolean;
+}
+
+export interface PublicBanner {
+  id: string;
+  title: string;
+  subtitle: string | null;
+  imageUrl: string | null;
+  ctaLabel: string | null;
+  ctaView: string | null;
+  sortOrder: number;
+}
+
+export interface PublicSection {
+  id: string;
+  key: string;
+  title: string;
+  body: string | null;
+  imageUrl: string | null;
+  ctaLabel: string | null;
+  ctaView: string | null;
+  sortOrder: number;
+}
+
+export interface WebsiteSpecRow { label: string; value: string }
+export interface WebsiteFeatureItem { title: string; description: string }
+export interface WebsiteColorOption { name: string; hex: string; image?: string }
+export interface WebsiteGroupedSpecRow { group: string; label: string; value: string }
+
+/** One published motorcycle listing (a physical unit) as shown publicly. */
+export interface PublicMotorcycleCard {
+  id: string;
+  brand: string | null;
+  model: string | null;
+  variant: string | null;
+  year: number | null;
+  color: string | null;
+  price: number | null;
+  basePrice: number | null;
+  discountPercent: number;
+  images: string[];
+  highlights: string[];
+  tagline: string | null;
+  description: string | null;
+  /** AVAILABLE or RESERVED (the only statuses eligible for publication). */
+  availability: 'AVAILABLE' | 'RESERVED';
+  featured: boolean;
+}
+
+export interface PublicMotorcycleDetail extends PublicMotorcycleCard {
+  heroImage: string | null;
+  overview: string | null;
+  designGallery: string[];
+  engineSpecs: WebsiteSpecRow[];
+  features: WebsiteFeatureItem[];
+  lifestyleImages: string[];
+  colors: WebsiteColorOption[];
+  techSpecs: WebsiteGroupedSpecRow[];
+}
+
+/** One visible product (spare part / accessory) as shown publicly. */
+export interface PublicProductCard {
+  id: string;
+  name: string;
+  sku: string;
+  itemType: 'SPARE_PART' | 'ACCESSORY';
+  brand: string | null;
+  categoryName: string | null;
+  subcategoryName: string | null;
+  price: number | null;
+  basePrice: number | null;
+  images: string[];
+  description: string | null;
+  inStock: boolean;
+  warrantyMonths: number | null;
+  featured: boolean;
+}
+
+export type PublicProductDetail = PublicProductCard;
+
+export interface PublicWebsiteHome {
+  settings: PublicWebsiteSettings;
+  banners: PublicBanner[];
+  featuredMotorcycles: PublicMotorcycleCard[];
+  featuredProducts: PublicProductCard[];
+  sections: PublicSection[];
+}

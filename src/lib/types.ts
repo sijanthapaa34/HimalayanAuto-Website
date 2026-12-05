@@ -23,6 +23,8 @@ export interface WebsiteRoute {
   prefillSlug?: string;
   /** Motorcycle UNIT id (stock record UUID) to preselect on the test-ride page. */
   prefillUnitId?: string;
-  /** Category pre-filter: model category for 'motorcycles', categorySlug for accessories/parts. */
+  /** Category pre-filter: categorySlug for accessories/parts, categoryName when slug is unavailable. */
   category?: string;
+  /** Product (spare part / accessory) id to prefill on the contact page inquiry form. */
+  productId?: string;
 }

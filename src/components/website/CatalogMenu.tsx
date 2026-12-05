@@ -6,29 +6,67 @@
 // models, CATEGORIES for gear), centre = big title + DISCOVER (→ listing
 // page), right = one text row per model / product.
 //
-// Data comes straight from the Spring public endpoints:
-//   models      → publicService.motorcycles()   (units grouped by modelSlug)
-//   accessories → publicService.accessories()
-//   parts       → publicService.spares()
+// Data comes straight from the staff-managed website module (public reads):
+//   models      → websiteService.motorcycles()  (published listings grouped by brand+model)
+//   accessories → websiteService.products('ACCESSORY')
+//   parts       → websiteService.products('SPARE_PART')
 // There is no public product detail page, so gear rows open the listing
 // pre-filtered to the product's category.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight, TriangleAlert, X } from 'lucide-react';
-import { publicService } from '@/lib/backend/services';
-import type { PublicInventoryItem } from '@/lib/backend/types';
+import { websiteService } from '@/lib/backend/services';
+import type { PublicProductCard } from '@/lib/backend/types';
 import { formatNpr } from '@/lib/format';
 import { useApp } from '@/components/providers/AppProvider';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { formatPriceRange, groupUnitsByModel, type ModelSummary } from '@/components/website/MotorcycleCard';
 import { cn } from '@/lib/utils';
+
+/** One MODEL distilled from its published listings (brand + model key). */
+interface ModelGroup {
+  key: string;
+  brand: string;
+  name: string;
+  priceMin: number | null;
+  priceMax: number | null;
+  unitCount: number;
+}
+
+/** Group published listings into model summaries keyed by brand + model. */
+function groupListingsByModel(listings: PublicMotorcycleCard2[]): ModelGroup[] {
+  const byKey = new Map<string, ModelGroup>();
+  for (const l of listings) {
+    const brand = l.brand ?? 'CFMoto';
+    const name = l.model ?? 'Motorcycle';
+    const key = `${brand}::${name}`.toLowerCase();
+    let entry = byKey.get(key);
+    if (!entry) {
+      entry = { key, brand, name, priceMin: null, priceMax: null, unitCount: 0 };
+      byKey.set(key, entry);
+    }
+    entry.unitCount += 1;
+    if (l.price !== null) {
+      entry.priceMin = entry.priceMin === null ? l.price : Math.min(entry.priceMin, l.price);
+      entry.priceMax = entry.priceMax === null ? l.price : Math.max(entry.priceMax, l.price);
+    }
+  }
+  return Array.from(byKey.values());
+}
+
+function formatPriceRange(min: number | null, max: number | null): string {
+  if (min === null || max === null) return 'Price on request';
+  if (min === max) return formatNpr(min);
+  return `NPR ${min.toLocaleString('en-IN')} – ${max.toLocaleString('en-IN')}`;
+}
 
 export type MenuVariant = 'models' | 'accessories' | 'parts';
 
+type PublicMotorcycleCard2 = import('@/lib/backend/types').PublicMotorcycleCard;
+
 type CatalogData =
-  | { kind: 'models'; models: ModelSummary[] }
-  | { kind: 'items'; items: PublicInventoryItem[] };
+  | { kind: 'models'; models: ModelGroup[] }
+  | { kind: 'items'; items: PublicProductCard[] };
 
 interface RailEntry {
   key: string;
@@ -82,11 +120,10 @@ const CONFIG: Record<
 
 async function fetchCatalog(variant: MenuVariant): Promise<CatalogData> {
   if (variant === 'models') {
-    const units = await publicService.motorcycles();
-    return { kind: 'models', models: groupUnitsByModel(Array.isArray(units) ? units : []) };
+    const listings = await websiteService.motorcycles();
+    return { kind: 'models', models: groupListingsByModel(Array.isArray(listings) ? listings : []) };
   }
-  const items =
-    variant === 'accessories' ? await publicService.accessories() : await publicService.spares();
+  const items = await websiteService.products(variant === 'accessories' ? 'ACCESSORY' : 'SPARE_PART');
   return { kind: 'items', items: Array.isArray(items) ? items : [] };
 }
 
@@ -166,9 +203,9 @@ export function CatalogMenu({
     }
     const seen = new Map<string, string>();
     for (const item of data.items) {
-      if (!item.categorySlug) continue;
-      if (!seen.has(item.categorySlug)) {
-        seen.set(item.categorySlug, item.categoryName ?? item.categorySlug);
+      if (!item.categoryName) continue;
+      if (!seen.has(item.categoryName)) {
+        seen.set(item.categoryName, item.categoryName);
       }
     }
     return Array.from(seen.entries()).map(([slug, name]) => ({ key: slug, label: name }));
@@ -184,21 +221,21 @@ export function CatalogMenu({
       return data.models
         .filter((m) => m.brand === current)
         .map((m) => ({
-          key: m.modelSlug,
+          key: m.key,
           label: m.name,
-          meta: `${m.colors.length} variant${m.colors.length === 1 ? '' : 's'} · ${formatPriceRange(m.priceMin, m.priceMax)}`,
+          meta: `${m.unitCount} unit${m.unitCount === 1 ? '' : 's'} · ${formatPriceRange(m.priceMin, m.priceMax)}`,
           dim: false,
-          onSelect: () => navigate({ page: 'motorcycle-detail', slug: m.modelSlug }),
+          onSelect: () => navigate({ page: 'motorcycles' }),
         }));
     }
     return data.items
-      .filter((i) => i.categorySlug === current)
+      .filter((i) => i.categoryName === current)
       .map((i) => ({
         key: i.id,
         label: i.name,
-        meta: i.sellingPrice !== null ? formatNpr(i.sellingPrice) : 'Price on request',
+        meta: i.price !== null ? formatNpr(i.price) : 'Price on request',
         dim: !i.inStock,
-        onSelect: () => navigate({ page: cfg.discoverPage, category: i.categorySlug ?? undefined }),
+        onSelect: () => navigate({ page: cfg.discoverPage, category: i.categoryName ?? undefined }),
       }));
   }, [data, current, cfg.discoverPage, navigate]);
 

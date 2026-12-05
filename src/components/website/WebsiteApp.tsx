@@ -12,6 +12,8 @@ import type { WebsiteRoute } from '@/lib/types';
 import { SHOWROOM } from '@/lib/site-identity';
 import { BrandMark } from '@/components/brand/BrandMark';
 import { useApp } from '@/components/providers/AppProvider';
+import { websiteService } from '@/lib/backend/services';
+import type { PublicWebsiteSettings } from '@/lib/backend/types';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { AboutPage } from '@/components/website/AboutPage';
@@ -170,14 +172,66 @@ function renderPage(route: WebsiteRoute) {
     case 'test-ride':
       return <TestRidePage prefillUnitId={route.prefillUnitId} />;
     case 'contact':
-      return <ContactPage />;
+      return <ContactPage key={route.productId ?? 'contact'} prefillProductId={route.productId} />;
     default:
       return <HomePage />;
   }
 }
 
+/**
+ * Maintenance screen — shown when staff set sitePublished=false in the
+ * staff management app (Website Management > Pages & Settings). Content
+ * is a publication-state notice, NOT an uptime claim.
+ */
+function MaintenanceScreen({ settings }: { settings: PublicWebsiteSettings | null }) {
+  const phone = settings?.phone ?? SHOWROOM.phone;
+  return (
+    <div className="flex min-h-screen flex-col bg-ink text-white">
+      <div className="mx-auto flex w-full max-w-md flex-1 flex-col items-center justify-center px-4 py-16 text-center">
+        <BrandMark />
+        <p className="mt-8 font-mono text-[11px] uppercase tracking-[0.3em] text-accent-brand md:text-xs">
+          We&apos;ll be back shortly
+        </p>
+        <h1 className="mt-4 font-serif text-4xl font-bold md:text-5xl">
+          The website is temporarily paused.
+        </h1>
+        <p className="mt-4 max-w-sm text-sm leading-relaxed text-white/70">
+          Our team is updating the showroom. The showroom itself is open as
+          usual — call us and we will help you right away.
+        </p>
+        <a
+          href={`tel:${phone.replace(/[^+\d]/g, '')}`}
+          className="mt-8 inline-flex min-h-12 items-center gap-2.5 rounded-full bg-accent-brand px-7 text-sm font-semibold text-white transition-colors hover:bg-accent-deep"
+        >
+          <Phone className="h-4 w-4" aria-hidden />
+          {phone}
+        </a>
+      </div>
+    </div>
+  );
+}
+
 export function WebsiteApp() {
   const { route, navigate } = useApp();
+
+  // Master publication switch managed by staff (Website Management module).
+  // The public site renders a maintenance notice while the site is paused;
+  // when the settings request fails the site still renders (fail-open).
+  const [settings, setSettings] = useState<PublicWebsiteSettings | null>(null);
+  useEffect(() => {
+    let alive = true;
+    websiteService
+      .home()
+      .then((home) => {
+        if (alive) setSettings(home.settings);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const sitePaused = settings !== null && !settings.sitePublished;
 
   // Menu/chrome open-state, tagged with the route it was last interacted on.
   // Navigations that don't pass through the shell's own handlers (pages call
@@ -240,6 +294,8 @@ export function WebsiteApp() {
     }
     setMobileOpen((open) => !open);
   }, [openedFor, route]);
+
+  if (sitePaused) return <MaintenanceScreen settings={settings} />;
 
   return (
     <div className="flex min-h-screen flex-col bg-white text-ink">

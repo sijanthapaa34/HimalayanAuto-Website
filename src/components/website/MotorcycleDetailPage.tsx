@@ -1,21 +1,22 @@
 'use client';
 
-// Motorcycle MODEL DETAIL page — CFMOTO-style dark editorial presentation.
+// Motorcycle LISTING DETAIL page — CFMOTO-style dark editorial presentation.
 //
-// Backend reality this page is built around (do not "fix" here — the backend
-// DTOs are the contract, see src/lib/backend/types.ts):
-// - publicService.modelDetail(slug) → PublicModelDetail with `variants` and
-//   `specifications` always null (backend TODO) — so NO variant/spec sections
-//   are rendered from the detail endpoint.
-// - publicService.motorcycles() → the AVAILABLE stock units. The variant /
-//   colour / price matrix below ("Choose your unit") is built from those units.
+// Data source (the contract, see src/lib/backend/types.ts):
+// - websiteService.motorcycleDetail(id) → PublicMotorcycleDetail: one staff-
+//   published listing with the full editorial content curated in the staff
+//   Website Management module (hero image, tagline, overview, design gallery,
+//   engine specs, features, lifestyle photos, colours, tech specs).
+// - websiteService.motorcycles() → sibling listings of the same model for the
+//   "On the floor today" availability rows, and related listings for the rail.
 //
 // Structure: sticky full-viewport hero that the ink cover slides up over,
-// numbered chapter rail with scroll-spy on the left edge, topo-band facts
-// strip, overview chapter with CTA strip, unit rows, inquiry chapter
-// (shared InquiryForm) and a related-models rail.
+// chapter rail with scroll-spy on the left edge, topo-band facts strip,
+// overview chapter with CTA strip, staff content chapters (design / engine /
+// features / lifestyle / colours / specifications), sibling unit rows,
+// inquiry chapter (shared InquiryForm) and a related-listings rail.
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   CalendarClock,
@@ -24,9 +25,16 @@ import {
   SearchX,
   TriangleAlert,
 } from 'lucide-react';
-import { publicService } from '@/lib/backend/services';
+import { websiteService } from '@/lib/backend/services';
 import { ApiError, assetUrl } from '@/lib/backend/client';
-import type { PublicModelDetail, PublicMotorcycle } from '@/lib/backend/types';
+import type {
+  PublicMotorcycleCard,
+  PublicMotorcycleDetail,
+  WebsiteColorOption,
+  WebsiteFeatureItem,
+  WebsiteGroupedSpecRow,
+  WebsiteSpecRow,
+} from '@/lib/backend/types';
 import { formatNpr } from '@/lib/format';
 import { SHOWROOM } from '@/lib/site-identity';
 import { useApp } from '@/components/providers/AppProvider';
@@ -37,224 +45,109 @@ import { cn } from '@/lib/utils';
 import { InquiryForm } from '@/components/website/InquiryForm';
 import { Reveal } from '@/components/website/Reveal';
 
-// ─── Chapters (rail order = page order) ──────────────────────────────────
+type LoadState = 'loading' | 'ready' | 'error' | 'not-found';
 
-const CHAPTERS: { id: string; label: string }[] = [
-  { id: 'hero', label: 'The machine' },
-  { id: 'overview', label: 'Overview' },
-  { id: 'units', label: 'Choose your unit' },
-  { id: 'inquiry', label: 'Enquire' },
-  { id: 'related', label: 'More models' },
-];
-
-// ─── Helpers ──────────────────────────────────────────────────────────────
-
-/** Most frequent model year across the unit's stock (mode). */
-function modeModelYear(units: PublicMotorcycle[]): number | null {
-  const counts = new Map<number, number>();
-  for (const u of units) counts.set(u.modelYear, (counts.get(u.modelYear) ?? 0) + 1);
-  let best: number | null = null;
-  let bestN = 0;
-  for (const [year, n] of counts) {
-    if (n > bestN) {
-      best = year;
-      bestN = n;
-    }
-  }
-  return best;
+interface Chapter {
+  id: string;
+  label: string;
 }
 
-/** Min / max selling price across units (null when no unit carries a price). */
-function priceRange(units: PublicMotorcycle[]): { min: number | null; max: number | null } {
-  let min: number | null = null;
-  let max: number | null = null;
-  for (const u of units) {
-    if (u.sellingPrice == null) continue;
-    min = min === null ? u.sellingPrice : Math.min(min, u.sellingPrice);
-    max = max === null ? u.sellingPrice : Math.max(max, u.sellingPrice);
-  }
-  return { min, max };
+function chaptersFor(d: PublicMotorcycleDetail): Chapter[] {
+  const chapters: Chapter[] = [{ id: 'hero', label: 'Top' }];
+  if (d.overview || d.description) chapters.push({ id: 'overview', label: 'Overview' });
+  if (d.designGallery.length > 0) chapters.push({ id: 'design', label: 'Design' });
+  if (d.engineSpecs.length > 0) chapters.push({ id: 'engine', label: 'Engine' });
+  if (d.features.length > 0) chapters.push({ id: 'features', label: 'Features' });
+  if (d.lifestyleImages.length > 0) chapters.push({ id: 'lifestyle', label: 'Lifestyle' });
+  if (d.colors.length > 0) chapters.push({ id: 'colors', label: 'Colours' });
+  if (d.techSpecs.length > 0) chapters.push({ id: 'specs', label: 'Specs' });
+  chapters.push({ id: 'units', label: 'Availability' });
+  return chapters;
 }
 
-/** NPR price hint for the title block: single price or "from – to" range. */
-function priceHint(units: PublicMotorcycle[]): string | null {
-  const { min, max } = priceRange(units);
-  if (min === null || max === null) return null;
-  return min === max ? formatNpr(min) : `${formatNpr(min)} – ${formatNpr(max)}`;
+function swatchFor(color: WebsiteColorOption): string {
+  return color.hex && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(color.hex) ? color.hex : '#8a9296';
 }
 
-// Swatch palette: colour names are free-form strings (no colorHex on the
-// public unit DTO), so we map common paint names to curated hexes and fall
-// back to a stable name-hash pick. Never invented per-unit — always derived
-// deterministically from the colour NAME the staff member typed.
-const COLOR_KEYWORDS: [RegExp, string][] = [
-  [/red|crimson|scarlet|ruby|cherry/i, '#b23a34'],
-  [/blue|navy|ocean|sky|azure/i, '#3681a6'],
-  [/black|midnight|phantom|onyx|noir/i, '#23252a'],
-  [/white|pearl|ivory|frost|arctic/i, '#e8e8e4'],
-  [/silver|titanium|platinum/i, '#aeb4ba'],
-  [/gr[ae]y|steel|gunmetal|graphite/i, '#7c838a'],
-  [/green|forest|olive|moss|fir/i, '#3f7d5a'],
-  [/orange|sunset|tangerine|copper/i, '#d07b2e'],
-  [/yellow|lemon|lime/i, '#d3a53a'],
-  [/gold|sand|khaki|tan|beige/i, '#b3893b'],
-  [/brown|bronze|earth|mocha/i, '#7a5237'],
-  [/purple|violet|plum|magenta/i, '#7c4b8f'],
-];
-const SWATCH_FALLBACK = [
-  '#3681a6', '#3f7d5a', '#b23a34', '#d07b2e', '#7c838a',
-  '#7a5237', '#7c4b8f', '#4a6d8c', '#8f6f3f', '#54606a',
-];
-
-function swatchFor(color: string | null): string {
-  if (!color) return '#5d6a74';
-  for (const [re, hex] of COLOR_KEYWORDS) if (re.test(color)) return hex;
-  let hash = 0;
-  for (let i = 0; i < color.length; i += 1) hash = (hash * 31 + color.charCodeAt(i)) >>> 0;
-  return SWATCH_FALLBACK[hash % SWATCH_FALLBACK.length];
+function availabilityPill(availability: string): { label: string; tone: string } {
+  return availability === 'RESERVED'
+    ? { label: 'Reserved', tone: 'bg-amber-400/15 text-amber-300' }
+    : { label: 'Available now', tone: 'bg-emerald-400/15 text-emerald-300' };
 }
 
-/** Status pill label/tone — public units are always AVAILABLE, but stay honest. */
-function statusPill(status: string): { label: string; tone: string } {
-  if (status === 'AVAILABLE') {
-    return { label: 'Available', tone: 'bg-[#46875c]/25 text-[#8fd6ac] [&_.dot]:bg-[#8fd6ac]' };
-  }
-  return {
-    label: status.toLowerCase().replace(/_/g, ' '),
-    tone: 'bg-white/10 text-white/75 [&_.dot]:bg-white/75',
-  };
-}
-
-interface RelatedModel {
-  modelSlug: string;
-  name: string;
-  brandName: string;
-  min: number | null;
-  max: number | null;
-  image: string | null;
-  units: number;
-}
-
-/** Other models currently in stock, grouped from the public unit list. */
-function relatedModels(all: PublicMotorcycle[], currentSlug: string): RelatedModel[] {
-  const map = new Map<string, RelatedModel>();
-  for (const u of all) {
-    if (u.modelSlug === currentSlug) continue;
-    const g = map.get(u.modelSlug) ?? {
-      modelSlug: u.modelSlug,
-      name: u.modelName,
-      brandName: u.brandName,
-      min: null,
-      max: null,
-      image: null,
-      units: 0,
-    };
-    g.units += 1;
-    if (u.sellingPrice != null) {
-      g.min = g.min === null ? u.sellingPrice : Math.min(g.min, u.sellingPrice);
-      g.max = g.max === null ? u.sellingPrice : Math.max(g.max, u.sellingPrice);
-    }
-    if (!g.image && u.imageUrl) g.image = u.imageUrl;
-    map.set(u.modelSlug, g);
-  }
-  return [...map.values()].slice(0, 3);
-}
-
-// ─── Chapter rail — numbered progress with scroll-spy (cfmoto.com style) ──
-
-function ChapterRail({ brand, active }: { brand: string; active: string }) {
+function ChapterRail({ brand, chapters, active }: { brand: string; chapters: Chapter[]; active: string }) {
   return (
-    <div className="fixed top-1/2 left-5 z-30 hidden -translate-y-1/2 flex-col items-center gap-3 lg:flex">
-      <span className="font-mono text-[10px] font-bold tracking-[0.5em] text-white/60 [writing-mode:vertical-rl]">
+    <nav
+      aria-label="Page chapters"
+      className="pointer-events-none fixed left-3 top-1/2 z-20 hidden -translate-y-1/2 flex-col gap-4 xl:flex"
+    >
+      <span className="font-mono text-[9px] font-bold tracking-[0.4em] text-white/35 [writing-mode:vertical-rl]">
         {brand}
       </span>
-      <nav
-        aria-label="Page chapters"
-        className="relative flex flex-col items-center rounded-full border border-white/15 bg-ink/70 px-1.5 py-3 shadow-[0_8px_30px_rgba(0,0,0,0.35)] backdrop-blur-sm"
-      >
-        <span
-          aria-hidden
-          className="pointer-events-none absolute inset-y-4 left-1/2 w-px -translate-x-1/2 bg-white/20"
-        />
-        {CHAPTERS.map((chapter, i) => {
-          const isActive = active === chapter.id;
-          return (
-            <button
-              key={chapter.id}
-              type="button"
-              onClick={() =>
-                document
-                  .getElementById(`mc-${chapter.id}`)
-                  ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-              }
-              aria-label={`Go to ${chapter.label}`}
-              aria-current={isActive ? 'true' : undefined}
-              className="group relative z-10 flex h-8 w-8 items-center justify-center"
+      <span aria-hidden className="mx-auto h-8 w-px bg-white/20" />
+      <ul className="pointer-events-auto flex flex-col gap-3">
+        {chapters.map((c) => (
+          <li key={c.id}>
+            <a
+              href={`#mc-${c.id}`}
+              aria-current={active === c.id ? 'true' : undefined}
+              className={cn(
+                'group flex items-center gap-2 font-mono text-[9px] uppercase tracking-[0.25em] transition-colors',
+                active === c.id ? 'text-accent-brand' : 'text-white/35 hover:text-white/70',
+              )}
             >
               <span
-                className={cn(
-                  'flex h-6 w-6 items-center justify-center rounded-full border font-mono text-[10px] font-bold transition-all duration-300',
-                  isActive
-                    ? 'scale-110 border-accent-brand bg-accent-brand text-white'
-                    : 'border-white/30 bg-ink/80 text-white/60 group-hover:border-white/70 group-hover:text-white',
-                )}
-              >
-                {i + 1}
-              </span>
-              <span
                 aria-hidden
-                className="pointer-events-none absolute left-full ml-3 rounded border border-white/15 bg-ink/90 px-2 py-1 font-mono text-[10px] tracking-[0.2em] whitespace-nowrap text-white uppercase opacity-0 shadow-lg backdrop-blur-sm transition-all duration-300 group-hover:translate-x-1 group-hover:opacity-100"
-              >
-                {chapter.label}
-              </span>
-            </button>
-          );
-        })}
-      </nav>
-    </div>
+                className={cn(
+                  'h-px transition-all duration-300',
+                  active === c.id ? 'w-5 bg-accent-brand' : 'w-3 bg-white/30 group-hover:w-5',
+                )}
+              />
+              {c.label}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
   );
 }
-
-// ─── Page ─────────────────────────────────────────────────────────────────
-
-type LoadState = 'loading' | 'ready' | 'not-found' | 'error';
 
 export function MotorcycleDetailPage({ slug }: { slug: string }) {
   const { navigate } = useApp();
   const [status, setStatus] = useState<LoadState>('loading');
-  const [detail, setDetail] = useState<PublicModelDetail | null>(null);
-  const [allUnits, setAllUnits] = useState<PublicMotorcycle[]>([]);
+  const [detail, setDetail] = useState<PublicMotorcycleDetail | null>(null);
+  const [allListings, setAllListings] = useState<PublicMotorcycleCard[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [retry, setRetry] = useState(0);
   const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
   const [activeChapter, setActiveChapter] = useState('hero');
 
-  // Parallel fetch: model detail + full available-unit list.
+  // Parallel fetch: this listing + the full published list (siblings + related).
   useEffect(() => {
     let alive = true;
     (async () => {
       setStatus('loading');
       setDetail(null);
-      setAllUnits([]);
+      setAllListings([]);
       setSelectedUnitId(null);
       setActiveChapter('hero');
       window.scrollTo({ top: 0 });
       try {
-        const [d, motorcycles] = await Promise.all([
-          publicService.modelDetail(slug),
-          publicService.motorcycles(),
+        const [d, listings] = await Promise.all([
+          websiteService.motorcycleDetail(slug),
+          websiteService.motorcycles(),
         ]);
         if (!alive) return;
         setDetail(d);
-        setAllUnits(motorcycles);
-        document.title = `${d.name} — ${SHOWROOM.name}`;
+        setAllListings(Array.isArray(listings) ? listings : []);
+        document.title = `${d.model ?? 'Motorcycle'} — ${SHOWROOM.name}`;
         setStatus('ready');
       } catch (err) {
         if (!alive) return;
         if (err instanceof ApiError && err.status === 404) {
           setStatus('not-found');
         } else {
-          setLoadError(err instanceof Error ? err.message : 'Failed to load this model.');
+          setLoadError(err instanceof Error ? err.message : 'Failed to load this motorcycle.');
           setStatus('error');
         }
       }
@@ -264,13 +157,7 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
     };
   }, [slug, retry]);
 
-  const units = detail
-    ? allUnits
-        .filter((u) => u.modelSlug === slug)
-        .slice()
-        .sort((a, b) => (a.sellingPrice ?? Infinity) - (b.sellingPrice ?? Infinity))
-    : [];
-  const firstUnit = units[0] ?? null;
+  const chapters = useMemo(() => (detail ? chaptersFor(detail) : []), [detail]);
 
   // Scroll-spy: active chapter = last one whose top rose above the spy line.
   useEffect(() => {
@@ -279,8 +166,8 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
     const check = () => {
       frame = 0;
       const line = window.innerHeight * 0.42;
-      let current = CHAPTERS[0]?.id ?? 'hero';
-      for (const chapter of CHAPTERS) {
+      let current = chapters[0]?.id ?? 'hero';
+      for (const chapter of chapters) {
         const el = document.getElementById(`mc-${chapter.id}`);
         if (el && el.getBoundingClientRect().top <= line) current = chapter.id;
       }
@@ -295,7 +182,7 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
       window.removeEventListener('scroll', onScroll);
       if (frame) cancelAnimationFrame(frame);
     };
-  }, [status, detail]);
+  }, [status, detail, chapters]);
 
   const scrollToInquiry = (unitId?: string) => {
     if (unitId) setSelectedUnitId(unitId);
@@ -311,9 +198,9 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
         <div className="mx-auto w-full max-w-7xl px-4 md:px-6">
           <div className="mx-auto flex max-w-md flex-col items-center rounded-lg border border-white/15 bg-white/5 p-8 text-center">
             <SearchX className="h-8 w-8 text-white/50" aria-hidden />
-            <h1 className="mt-3 font-serif text-2xl font-semibold">Model not found</h1>
+            <h1 className="mt-3 font-serif text-2xl font-semibold">Listing not found</h1>
             <p className="mt-2 text-sm text-white/60">
-              No model lives at this address. It may have been renamed or unpublished.
+              No listing lives at this address. It may have been unpublished by the showroom.
             </p>
             <Button
               onClick={() => navigate({ page: 'motorcycles' })}
@@ -333,7 +220,7 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
         <div className="mx-auto w-full max-w-7xl px-4 md:px-6">
           <div className="mx-auto flex max-w-md flex-col items-center rounded-lg border border-white/15 bg-white/5 p-8 text-center">
             <TriangleAlert className="h-8 w-8 text-warn" aria-hidden />
-            <h1 className="mt-3 font-serif text-xl font-semibold">We couldn&apos;t load this model.</h1>
+            <h1 className="mt-3 font-serif text-xl font-semibold">We couldn&apos;t load this motorcycle.</h1>
             <p className="mt-1 text-sm text-white/60">{loadError ?? 'Please try again.'}</p>
             <div className="mt-5 flex flex-wrap justify-center gap-3">
               <Button
@@ -356,40 +243,46 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
     );
   }
 
-  // ── Ready: derive everything from real backend data ────────────────────
-  const name = detail.name;
-  const kicker = [
-    detail.brandName,
-    detail.category ?? null,
-    detail.displacement ? `${detail.displacement}cc` : null,
-  ]
-    .filter((part) => Boolean(part))
+  // ── Ready: derive everything from the staff-curated listing ────────────
+  const name = detail.model ?? 'CFMoto motorcycle';
+  const priceLine =
+    detail.price !== null ? formatNpr(detail.price) : null;
+  const basePriceLine =
+    detail.discountPercent > 0 && detail.basePrice !== null && detail.basePrice > (detail.price ?? 0)
+      ? formatNpr(detail.basePrice)
+      : null;
+  const kicker = [detail.brand ?? 'CFMoto', detail.year ? `MY${detail.year}` : null, detail.variant]
+    .filter(Boolean)
     .join(' · ');
-  const unitCount = units.length;
-  const subline =
-    unitCount === 1
-      ? '1 available unit at Buddha Chowk'
-      : `${unitCount} available units at Buddha Chowk`;
-  const price = priceHint(units);
-  const heroUrl = assetUrl(detail.heroImageUrl) ?? assetUrl(firstUnit?.imageUrl ?? null);
-  const facts: { label: string; value: string }[] = [];
-  facts.push({ label: 'Available units', value: String(unitCount) });
-  const year = modeModelYear(units);
-  if (year) facts.push({ label: 'Model year', value: String(year) });
-  if (detail.displacement) facts.push({ label: 'Displacement', value: `${detail.displacement}cc` });
-  const { min } = priceRange(units);
-  if (min !== null) facts.push({ label: 'Price from', value: formatNpr(min) });
-  const paragraphs = (detail.description ?? '')
+  const heroUrl = assetUrl(detail.heroImage) ?? assetUrl(detail.images[0] ?? null);
+  const gallery = detail.designGallery.length > 0 ? detail.designGallery : detail.images.slice(1);
+  const paragraphs = (detail.overview ?? detail.description ?? '')
     .split('\n\n')
     .map((p) => p.trim())
     .filter(Boolean);
   const lead = paragraphs[0] ?? null;
   const rest = paragraphs.slice(1);
-  const related = relatedModels(allUnits, slug);
+
+  // Siblings: other published listings of the same model.
+  const siblings = allListings
+    .filter((l) => l.id !== detail.id && l.brand === detail.brand && l.model === detail.model)
+    .slice(0, 4);
+  const related = allListings
+    .filter((l) => l.id !== detail.id && !(l.brand === detail.brand && l.model === detail.model))
+    .slice(0, 3);
+
+  const facts: { label: string; value: string }[] = [];
+  facts.push({
+    label: 'Availability',
+    value: detail.availability === 'AVAILABLE' ? 'On the floor' : 'Reserved',
+  });
+  if (detail.year) facts.push({ label: 'Model year', value: String(detail.year) });
+  if (detail.color) facts.push({ label: 'Colour', value: detail.color });
+  if (priceLine) facts.push({ label: detail.discountPercent > 0 ? 'Offer price' : 'Price', value: priceLine });
 
   return (
     <article className="bg-ink text-white">
-      <ChapterRail brand={detail.brandName.toUpperCase()} active={activeChapter} />
+      <ChapterRail brand={(detail.brand ?? 'CFMOTO').toUpperCase()} chapters={chapters} active={activeChapter} />
 
       {/* ── Sticky hero — the photo stays pinned while the ink cover below
           slides up over it. Only a bottom scrim touches the photo. ──────── */}
@@ -436,10 +329,33 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
             <h1 className="mt-4 font-serif text-5xl leading-[0.95] font-bold tracking-tight break-words md:text-7xl">
               {name}
             </h1>
+            {detail.tagline ? (
+              <p className="mt-3 max-w-xl font-serif text-lg italic text-white/75 md:text-xl">
+                &ldquo;{detail.tagline}&rdquo;
+              </p>
+            ) : null}
             <div className="mt-6 flex flex-wrap items-center gap-x-8 gap-y-3">
-              <p className="font-mono text-xs tracking-[0.25em] text-white/60 uppercase">{subline}</p>
-              {price ? (
-                <p className="font-mono text-sm font-semibold text-accent-brand md:text-base">{price}</p>
+              <span
+                className={cn(
+                  'inline-flex items-center rounded-full px-3 py-1 text-xs font-medium',
+                  availabilityPill(detail.availability).tone,
+                )}
+              >
+                <span className="dot mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-current" aria-hidden />
+                {availabilityPill(detail.availability).label}
+              </span>
+              {basePriceLine ? (
+                <p className="font-mono text-sm text-white/50 line-through">{basePriceLine}</p>
+              ) : null}
+              {priceLine ? (
+                <p className="font-mono text-sm font-semibold text-accent-brand md:text-base">{priceLine}</p>
+              ) : (
+                <p className="font-mono text-sm text-white/60">Price on request</p>
+              )}
+              {detail.discountPercent > 0 ? (
+                <span className="rounded bg-accent-brand px-2 py-1 font-mono text-[10px] font-bold tracking-[0.15em] text-white uppercase">
+                  {detail.discountPercent}% off
+                </span>
               ) : null}
             </div>
           </Reveal>
@@ -471,95 +387,294 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
         </section>
 
         {/* ── Chapter · Overview — serif lead + CTA strip ─────────────────── */}
-        <section id="mc-overview" aria-label="Overview" className="scroll-mt-16 bg-white text-ink">
-          <div className="mx-auto w-full max-w-7xl px-4 py-16 md:px-6 md:py-24">
-            <Reveal className="max-w-3xl">
-              <p className="flex items-center gap-3 font-mono text-xs tracking-[0.35em] text-ink/45 uppercase">
-                <span className="h-px w-8 bg-accent-brand" aria-hidden />
-                Overview
-              </p>
-              {lead ? (
-                <p className="mt-6 font-serif text-2xl leading-snug font-medium text-ink md:text-[1.75rem]">
-                  {lead}
+        {lead || rest.length > 0 ? (
+          <section id="mc-overview" aria-label="Overview" className="scroll-mt-16 bg-white text-ink">
+            <div className="mx-auto w-full max-w-7xl px-4 py-16 md:px-6 md:py-24">
+              <Reveal className="max-w-3xl">
+                <p className="flex items-center gap-3 font-mono text-xs tracking-[0.35em] text-ink/45 uppercase">
+                  <span className="h-px w-8 bg-accent-brand" aria-hidden />
+                  Overview
                 </p>
-              ) : null}
-              {rest.length > 0 ? (
-                <div className="mt-6 space-y-4">
-                  {rest.map((p, i) => (
-                    <p key={i} className="text-[15px] leading-relaxed text-ink/70">
-                      {p}
-                    </p>
-                  ))}
+                {lead ? (
+                  <p className="mt-6 font-serif text-2xl leading-snug font-medium text-ink md:text-[1.75rem]">
+                    {lead}
+                  </p>
+                ) : null}
+                {rest.length > 0 ? (
+                  <div className="mt-6 space-y-4">
+                    {rest.map((p, i) => (
+                      <p key={i} className="text-[15px] leading-relaxed text-ink/70">
+                        {p}
+                      </p>
+                    ))}
+                  </div>
+                ) : null}
+                {detail.highlights.length > 0 ? (
+                  <ul className="mt-8 grid gap-2.5 sm:grid-cols-2">
+                    {detail.highlights.map((h, i) => (
+                      <li key={i} className="flex items-start gap-2.5 text-sm text-ink/80">
+                        <span aria-hidden className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-accent-brand" />
+                        {h}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </Reveal>
+
+              <Reveal
+                delay={120}
+                className="mt-10 flex flex-wrap items-center gap-3 border-t border-ink/10 pt-8"
+              >
+                <button
+                  type="button"
+                  onClick={() => navigate({ page: 'test-ride', prefillUnitId: detail.id })}
+                  className="group inline-flex min-h-12 items-center gap-3 rounded-full bg-ink px-7 text-sm font-semibold text-white transition-colors duration-300 hover:bg-accent-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-brand focus-visible:ring-offset-2 focus-visible:ring-offset-white"
+                >
+                  Book a test ride
+                  <ArrowRight
+                    className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1.5"
+                    aria-hidden
+                  />
+                </button>
+                <a
+                  href={SHOWROOM.phoneHref}
+                  className="group inline-flex min-h-12 items-center gap-2.5 rounded-full border border-ink/20 px-6 text-sm font-semibold text-ink transition-colors duration-300 hover:border-ink hover:bg-ink hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-brand focus-visible:ring-offset-2 focus-visible:ring-offset-white"
+                >
+                  <Phone className="h-4 w-4" aria-hidden />
+                  Call the showroom
+                </a>
+                <button
+                  type="button"
+                  onClick={() => scrollToInquiry()}
+                  className="group inline-flex min-h-12 items-center gap-2.5 rounded-full border border-ink/20 px-6 text-sm font-semibold text-ink transition-colors duration-300 hover:border-ink hover:bg-ink hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-brand focus-visible:ring-offset-2 focus-visible:ring-offset-white"
+                >
+                  <MessagesSquare className="h-4 w-4" aria-hidden />
+                  Ask a question
+                </button>
+              </Reveal>
+            </div>
+          </section>
+        ) : null}
+
+        {/* ── Chapter · Design & styling gallery ──────────────────────────── */}
+        {gallery.length > 0 ? (
+          <section id="mc-design" aria-label="Design and styling" className="scroll-mt-16 border-t border-white/10 bg-ink">
+            <div className="mx-auto w-full max-w-7xl px-4 py-16 md:px-6 md:py-24">
+              <Reveal>
+                <p className="flex items-center gap-3 font-mono text-xs tracking-[0.35em] text-white/45 uppercase">
+                  <span className="h-px w-8 bg-accent-brand" aria-hidden />
+                  Design &amp; styling
+                </p>
+                <h2 className="mt-3 font-serif text-3xl font-bold tracking-tight md:text-5xl">
+                  Every angle, considered.
+                </h2>
+              </Reveal>
+              <div className="mt-10 grid gap-4 md:grid-cols-2">
+                {gallery.map((img, i) => (
+                  <Reveal key={`${img}-${i}`} delay={Math.min(i, 4) * 70} className={cn(i === 0 && 'md:col-span-2')}>
+                    <div className="overflow-hidden rounded-xl border border-white/10">
+                      <SafeImage
+                        src={assetUrl(img)}
+                        alt={`${name} — design photo ${i + 1}`}
+                        className={cn('w-full object-cover', i === 0 ? 'aspect-[21/9]' : 'aspect-[16/10]')}
+                      />
+                    </div>
+                  </Reveal>
+                ))}
+              </div>
+            </div>
+          </section>
+        ) : null}
+
+        {/* ── Chapter · Engine & performance ──────────────────────────────── */}
+        {detail.engineSpecs.length > 0 ? (
+          <section id="mc-engine" aria-label="Engine and performance" className="scroll-mt-16 border-t border-white/10 bg-white/[0.02] text-white">
+            <div className="mx-auto w-full max-w-7xl px-4 py-16 md:px-6 md:py-24">
+              <Reveal>
+                <p className="flex items-center gap-3 font-mono text-xs tracking-[0.35em] text-white/45 uppercase">
+                  <span className="h-px w-8 bg-accent-brand" aria-hidden />
+                  Engine &amp; performance
+                </p>
+                <h2 className="mt-3 font-serif text-3xl font-bold tracking-tight md:text-5xl">
+                  Numbers that matter.
+                </h2>
+              </Reveal>
+              <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {detail.engineSpecs.map((row, i) => (
+                  <Reveal key={`${row.label}-${i}`} delay={Math.min(i, 5) * 60}>
+                    <div className="group h-full rounded-xl border border-white/10 bg-white/[0.03] p-6 transition-colors duration-300 hover:border-accent-brand/60">
+                      <p className="font-mono text-[10px] uppercase tracking-[0.25em] text-white/45">
+                        {row.label}
+                      </p>
+                      <p className="mt-3 font-mono text-2xl font-bold text-white transition-colors group-hover:text-accent-brand">
+                        {row.value}
+                      </p>
+                    </div>
+                  </Reveal>
+                ))}
+              </div>
+            </div>
+          </section>
+        ) : null}
+
+        {/* ── Chapter · Features & technology ─────────────────────────────── */}
+        {detail.features.length > 0 ? (
+          <section id="mc-features" aria-label="Features and technology" className="scroll-mt-16 bg-white text-ink">
+            <div className="mx-auto w-full max-w-7xl px-4 py-16 md:px-6 md:py-24">
+              <Reveal className="max-w-2xl">
+                <p className="flex items-center gap-3 font-mono text-xs tracking-[0.35em] text-ink/45 uppercase">
+                  <span className="h-px w-8 bg-accent-brand" aria-hidden />
+                  Features &amp; technology
+                </p>
+                <h2 className="mt-3 font-serif text-3xl font-bold tracking-tight md:text-5xl">
+                  Built around the rider.
+                </h2>
+              </Reveal>
+              <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                {detail.features.map((f, i) => (
+                  <Reveal key={`${f.title}-${i}`} delay={Math.min(i, 5) * 70}>
+                    <div className="h-full rounded-xl border border-line bg-mist p-6">
+                      <h3 className="font-mono text-sm font-bold uppercase tracking-[0.15em] text-ink">
+                        {f.title}
+                      </h3>
+                      <p className="mt-3 text-sm leading-relaxed text-ink/70">{f.description}</p>
+                    </div>
+                  </Reveal>
+                ))}
+              </div>
+            </div>
+          </section>
+        ) : null}
+
+        {/* ── Chapter · Lifestyle gallery ─────────────────────────────────── */}
+        {detail.lifestyleImages.length > 0 ? (
+          <section id="mc-lifestyle" aria-label="Lifestyle photography" className="scroll-mt-16 border-t border-white/10 bg-ink">
+            <div className="mx-auto w-full max-w-7xl px-4 py-16 md:px-6 md:py-24">
+              <Reveal>
+                <p className="flex items-center gap-3 font-mono text-xs tracking-[0.35em] text-white/45 uppercase">
+                  <span className="h-px w-8 bg-accent-brand" aria-hidden />
+                  Lifestyle
+                </p>
+                <h2 className="mt-3 font-serif text-3xl font-bold tracking-tight md:text-5xl">
+                  Made for the long road.
+                </h2>
+              </Reveal>
+              <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {detail.lifestyleImages.map((img, i) => (
+                  <Reveal key={`${img}-${i}`} delay={Math.min(i, 5) * 70}>
+                    <div className="overflow-hidden rounded-xl border border-white/10">
+                      <SafeImage
+                        src={assetUrl(img)}
+                        alt={`${name} — lifestyle photo ${i + 1}`}
+                        className="aspect-[4/3] w-full object-cover transition-transform duration-300 hover:scale-[1.03]"
+                      />
+                    </div>
+                  </Reveal>
+                ))}
+              </div>
+            </div>
+          </section>
+        ) : null}
+
+        {/* ── Chapter · Colours ───────────────────────────────────────────── */}
+        {detail.colors.length > 0 ? (
+          <section id="mc-colors" aria-label="Colours" className="scroll-mt-16 border-t border-white/10 bg-ink">
+            <div className="mx-auto w-full max-w-7xl px-4 py-14 md:px-6 md:py-20">
+              <Reveal className="flex flex-wrap items-end justify-between gap-4">
+                <div>
+                  <p className="flex items-center gap-3 font-mono text-xs tracking-[0.35em] text-white/45 uppercase">
+                    <span className="h-px w-8 bg-accent-brand" aria-hidden />
+                    Colours
+                  </p>
+                  <h2 className="mt-3 font-serif text-2xl font-bold tracking-tight md:text-4xl">
+                    Pick your shade.
+                  </h2>
                 </div>
-              ) : null}
-            </Reveal>
+                <p className="font-mono text-xs tracking-[0.25em] text-white/40 uppercase">
+                  {detail.colors.length} option{detail.colors.length === 1 ? '' : 's'}
+                </p>
+              </Reveal>
+              <div className="mt-8 flex flex-wrap gap-5">
+                {detail.colors.map((c, i) => (
+                  <Reveal key={`${c.name}-${i}`} delay={i * 60}>
+                    <div className="flex items-center gap-3 rounded-full border border-white/15 bg-white/[0.04] py-2 pl-3 pr-5">
+                      <span
+                        aria-hidden
+                        style={{ backgroundColor: swatchFor(c) }}
+                        className="inline-block h-7 w-7 rounded-full border border-white/40 shadow-[inset_0_0_0_1px_rgba(0,0,0,0.25)]"
+                      />
+                      <span className="font-mono text-sm text-white/85">{c.name}</span>
+                    </div>
+                  </Reveal>
+                ))}
+              </div>
+            </div>
+          </section>
+        ) : null}
 
-            <Reveal
-              delay={120}
-              className="mt-10 flex flex-wrap items-center gap-3 border-t border-ink/10 pt-8"
-            >
-              <button
-                type="button"
-                onClick={() =>
-                  firstUnit
-                    ? navigate({ page: 'test-ride', prefillUnitId: firstUnit.id })
-                    : navigate({ page: 'test-ride' })
-                }
-                className="group inline-flex min-h-12 items-center gap-3 rounded-full bg-ink px-7 text-sm font-semibold text-white transition-colors duration-300 hover:bg-accent-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-brand focus-visible:ring-offset-2 focus-visible:ring-offset-white"
-              >
-                Book a test ride
-                <ArrowRight
-                  className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1.5"
-                  aria-hidden
-                />
-              </button>
-              <a
-                href={SHOWROOM.phoneHref}
-                className="group inline-flex min-h-12 items-center gap-2.5 rounded-full border border-ink/20 px-6 text-sm font-semibold text-ink transition-colors duration-300 hover:border-ink hover:bg-ink hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-brand focus-visible:ring-offset-2 focus-visible:ring-offset-white"
-              >
-                <Phone className="h-4 w-4" aria-hidden />
-                Call the showroom
-              </a>
-              <button
-                type="button"
-                onClick={() => scrollToInquiry()}
-                className="group inline-flex min-h-12 items-center gap-2.5 rounded-full border border-ink/20 px-6 text-sm font-semibold text-ink transition-colors duration-300 hover:border-ink hover:bg-ink hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-brand focus-visible:ring-offset-2 focus-visible:ring-offset-white"
-              >
-                <MessagesSquare className="h-4 w-4" aria-hidden />
-                Ask a question
-              </button>
-            </Reveal>
-          </div>
-        </section>
+        {/* ── Chapter · Full specifications (grouped rows) ────────────────── */}
+        {detail.techSpecs.length > 0 ? (
+          <section id="mc-specs" aria-label="Technical specifications" className="scroll-mt-16 bg-white text-ink">
+            <div className="mx-auto w-full max-w-7xl px-4 py-16 md:px-6 md:py-24">
+              <Reveal className="max-w-2xl">
+                <p className="flex items-center gap-3 font-mono text-xs tracking-[0.35em] text-ink/45 uppercase">
+                  <span className="h-px w-8 bg-accent-brand" aria-hidden />
+                  Specifications
+                </p>
+                <h2 className="mt-3 font-serif text-3xl font-bold tracking-tight md:text-5xl">
+                  The fine print, front and centre.
+                </h2>
+              </Reveal>
+              <div className="mt-10 space-y-10">
+                {specGroups(detail.techSpecs).map(([group, rows]) => (
+                  <Reveal key={group}>
+                    <h3 className="font-mono text-sm font-bold uppercase tracking-[0.2em] text-ink/60">
+                      {group}
+                    </h3>
+                    <dl className="mt-4 divide-y divide-ink/10 border-t border-ink/10">
+                      {rows.map((row, i) => (
+                        <div key={`${row.label}-${i}`} className="grid grid-cols-1 gap-1 py-3.5 sm:grid-cols-[minmax(0,14rem)_1fr] sm:gap-6">
+                          <dt className="font-mono text-xs uppercase tracking-[0.15em] text-ink/55">
+                            {row.label}
+                          </dt>
+                          <dd className="text-sm font-medium text-ink">{row.value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </Reveal>
+                ))}
+              </div>
+            </div>
+          </section>
+        ) : null}
 
-        {/* ── Chapter · Choose your unit — the real stock matrix ──────────── */}
-        <section id="mc-units" aria-label="Choose your unit" className="scroll-mt-16 bg-ink">
+        {/* ── Chapter · Availability — sibling listings of the same model ─── */}
+        <section id="mc-units" aria-label="Availability" className="scroll-mt-16 border-t border-white/10 bg-ink">
           <div className="mx-auto w-full max-w-7xl px-4 py-16 md:px-6 md:py-24">
             <Reveal className="flex flex-wrap items-end justify-between gap-4">
               <div className="max-w-xl">
                 <p className="flex items-center gap-3 font-mono text-xs tracking-[0.35em] text-white/45 uppercase">
                   <span className="h-px w-8 bg-accent-brand" aria-hidden />
-                  Choose your unit
+                  Availability
                 </p>
                 <h2 className="mt-3 font-serif text-3xl font-bold tracking-tight md:text-5xl">
                   On the floor today
                 </h2>
               </div>
               <p className="font-mono text-xs tracking-[0.25em] text-white/40 uppercase">
-                {unitCount === 1 ? '01 unit' : `${String(unitCount).padStart(2, '0')} units`} · live stock
+                Live stock · Buddha Chowk
               </p>
             </Reveal>
 
-            {unitCount === 0 ? (
+            {siblings.length === 0 ? (
               <Reveal delay={100} className="mt-10">
                 <div className="flex flex-col items-start gap-4 rounded-xl border border-white/10 bg-white/[0.03] p-6 md:flex-row md:items-center md:justify-between md:p-8">
                   <div>
                     <p className="font-serif text-xl font-semibold text-white">
-                      No units of this model are on the floor right now.
+                      This is the only listed unit of this model right now.
                     </p>
                     <p className="mt-1 text-sm text-white/60">
-                      New stock arrives regularly — call us and we&apos;ll tell you what&apos;s
-                      coming, or when the next unit lands.
+                      New stock arrives regularly — call us and we&apos;ll tell you what&apos;s coming next.
                     </p>
                   </div>
                   <a
@@ -573,15 +688,12 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
               </Reveal>
             ) : (
               <div className="mt-10 space-y-4">
-                {units.map((unit, i) => (
+                {siblings.map((unit, i) => (
                   <Reveal key={unit.id} delay={Math.min(i, 4) * 70}>
-                    <UnitRow
+                    <SiblingRow
                       unit={unit}
-                      selected={selectedUnitId === unit.id}
-                      onBook={() =>
-                        navigate({ page: 'test-ride', prefillUnitId: unit.id })
-                      }
-                      onEnquire={() => scrollToInquiry(unit.id)}
+                      onBook={() => navigate({ page: 'test-ride', prefillUnitId: unit.id })}
+                      onOpen={() => navigate({ page: 'motorcycle-detail', slug: unit.id })}
                     />
                   </Reveal>
                 ))}
@@ -600,8 +712,8 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
               </p>
               <div className="mt-6 rounded-xl bg-mist p-6 text-ink md:p-8">
                 <InquiryForm
-                  subjectType="model_inquiry"
-                  motorcycleId={selectedUnitId ?? undefined}
+                  subjectType="PRICE_QUOTE"
+                  motorcycleId={selectedUnitId ?? detail.id}
                   heading={`Enquire about ${name}`}
                   blurb="Leave your number — our sales team calls back within working hours."
                   tone="light"
@@ -611,7 +723,7 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
           </div>
         </section>
 
-        {/* ── Chapter · Related — other models from the live unit list ────── */}
+        {/* ── Chapter · Related — other listings from the live list ───────── */}
         {related.length > 0 ? (
           <section
             id="mc-related"
@@ -630,9 +742,9 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
                 </Button>
               </div>
               <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                {related.map((g, i) => (
-                  <Reveal key={g.modelSlug} delay={i * 90} className="h-full">
-                    <RelatedCard model={g} onOpen={() => navigate({ page: 'motorcycle-detail', slug: g.modelSlug })} />
+                {related.map((l, i) => (
+                  <Reveal key={l.id} delay={i * 90} className="h-full">
+                    <RelatedCard listing={l} onOpen={() => navigate({ page: 'motorcycle-detail', slug: l.id })} />
                   </Reveal>
                 ))}
               </div>
@@ -644,35 +756,51 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
   );
 }
 
-// ─── Unit row — one stock unit: swatch, variant, stock id, price, CTAs ────
+/** Group {group, label, value} rows by group, preserving encounter order. */
+function specGroups(rows: WebsiteGroupedSpecRow[]): [string, WebsiteGroupedSpecRow[]][] {
+  const map = new Map<string, WebsiteGroupedSpecRow[]>();
+  for (const row of rows) {
+    const key = row.group?.trim() || 'General';
+    const list = map.get(key);
+    if (list) list.push(row);
+    else map.set(key, [row]);
+  }
+  return Array.from(map.entries());
+}
 
-function UnitRow({
+// ─── Sibling row — another listed unit of the same model ──────────────────
+
+function SiblingRow({
   unit,
-  selected,
   onBook,
-  onEnquire,
+  onOpen,
 }: {
-  unit: PublicMotorcycle;
-  selected: boolean;
+  unit: PublicMotorcycleCard;
   onBook: () => void;
-  onEnquire: () => void;
+  onOpen: () => void;
 }) {
-  const pill = statusPill(unit.status);
-  const swatch = swatchFor(unit.color);
-  const unitImage = assetUrl(unit.imageUrl);
+  const pill = availabilityPill(unit.availability);
+  const priceLine =
+    unit.price !== null ? formatNpr(unit.price) : 'Price on request';
+  const cover = assetUrl(unit.images[0] ?? null);
   return (
     <article
-      className={cn(
-        'flex flex-col gap-5 rounded-xl border p-4 transition-colors duration-300 md:flex-row md:items-center md:gap-7 md:p-5',
-        selected
-          ? 'border-accent-brand/70 bg-white/[0.06]'
-          : 'border-white/10 bg-white/[0.03] hover:border-accent-brand/50',
-      )}
+      role="button"
+      tabIndex={0}
+      aria-label={`View listing for ${unit.variant ?? unit.model}`}
+      onClick={onOpen}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onOpen();
+        }
+      }}
+      className="flex cursor-pointer flex-col gap-5 rounded-xl border border-white/10 bg-white/[0.03] p-4 transition-colors duration-300 hover:border-accent-brand/50 md:flex-row md:items-center md:gap-7 md:p-5"
     >
       <div className="shrink-0 overflow-hidden rounded-lg border border-white/10 md:w-44">
         <SafeImage
-          src={unitImage}
-          alt={`${unit.modelName} ${unit.variantName} — stock ${unit.stockId}`}
+          src={cover}
+          alt={`${unit.model ?? ''} ${unit.variant ?? ''}`}
           className="aspect-[16/10] w-full object-cover"
         />
       </div>
@@ -680,70 +808,48 @@ function UnitRow({
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <h3 className="font-mono text-base font-bold tracking-tight text-white uppercase md:text-lg">
-            {unit.variantName}
+            {unit.variant ?? unit.model}
           </h3>
           <span className={cn('inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium whitespace-nowrap', pill.tone)}>
-            <span className="dot mr-1.5 inline-block h-1.5 w-1.5 rounded-full" aria-hidden />
+            <span className="dot mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-current" aria-hidden />
             {pill.label}
           </span>
         </div>
-        <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1.5">
-          <span className="inline-flex items-center gap-2 text-sm text-white/70">
-            <span
-              aria-hidden
-              style={{ backgroundColor: swatch }}
-              className="inline-block h-4 w-4 rounded-full border border-white/40 shadow-[inset_0_0_0_1px_rgba(0,0,0,0.25)]"
-            />
-            {unit.color ?? 'Colour as listed'}
-          </span>
-          <span className="font-mono text-xs tracking-[0.15em] text-white/45 uppercase">
-            Stock {unit.stockId}
-          </span>
-          <span className="font-mono text-xs text-white/45">MY{unit.modelYear}</span>
-        </div>
+        {unit.color ? (
+          <p className="mt-2 text-sm text-white/70">{unit.color}</p>
+        ) : null}
+        {unit.highlights.length > 0 ? (
+          <p className="mt-1 line-clamp-1 text-xs text-white/45">{unit.highlights.join(' · ')}</p>
+        ) : null}
       </div>
 
       <div className="flex flex-col items-start gap-3 md:items-end">
-        <p className="font-mono text-lg font-semibold text-white md:text-xl">
-          {unit.sellingPrice != null ? formatNpr(unit.sellingPrice) : 'Price on request'}
-        </p>
-        <div className="flex flex-wrap gap-2.5">
-          <Button
-            onClick={onBook}
-            size="sm"
-            className="min-h-10 rounded-none bg-accent-brand px-4 font-mono text-[11px] font-bold tracking-[0.18em] text-white uppercase hover:bg-accent-deep"
-          >
-            <CalendarClock className="h-4 w-4" aria-hidden />
-            Book test ride
-          </Button>
-          <Button
-            onClick={onEnquire}
-            size="sm"
-            variant="outline"
-            className="min-h-10 rounded-none border-white/25 bg-transparent px-4 font-mono text-[11px] font-bold tracking-[0.18em] text-white uppercase hover:bg-white/10 hover:text-white"
-          >
-            Enquire
-          </Button>
-        </div>
+        <p className="font-mono text-lg font-semibold text-white md:text-xl">{priceLine}</p>
+        <Button
+          onClick={(e) => {
+            e.stopPropagation();
+            onBook();
+          }}
+          size="sm"
+          className="min-h-10 rounded-none bg-accent-brand px-4 font-mono text-[11px] font-bold tracking-[0.18em] text-white uppercase hover:bg-accent-deep"
+        >
+          <CalendarClock className="h-4 w-4" aria-hidden />
+          Book test ride
+        </Button>
       </div>
     </article>
   );
 }
 
-// ─── Related card — other models grouped from the live unit list ──────────
+// ─── Related card — other listings from the published list ────────────────
 
-function RelatedCard({ model, onOpen }: { model: RelatedModel; onOpen: () => void }) {
-  const range =
-    model.min !== null && model.max !== null
-      ? model.min === model.max
-        ? formatNpr(model.min)
-        : `${formatNpr(model.min)} – ${formatNpr(model.max)}`
-      : null;
+function RelatedCard({ listing, onOpen }: { listing: PublicMotorcycleCard; onOpen: () => void }) {
+  const name = [listing.brand, listing.model].filter(Boolean).join(' ');
   return (
     <article
       role="button"
       tabIndex={0}
-      aria-label={`View details for ${model.name}`}
+      aria-label={`View details for ${name}`}
       onClick={onOpen}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
@@ -755,20 +861,20 @@ function RelatedCard({ model, onOpen }: { model: RelatedModel; onOpen: () => voi
     >
       <div className="overflow-hidden">
         <SafeImage
-          src={assetUrl(model.image)}
-          alt={model.name}
+          src={assetUrl(listing.images[0] ?? null)}
+          alt={name}
           className="aspect-[16/10] w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
         />
       </div>
       <div className="flex flex-1 flex-col gap-2 p-4">
         <p className="text-[10px] tracking-[0.25em] text-white/45 uppercase">
-          {model.brandName} · {model.units} {model.units === 1 ? 'unit' : 'units'} in stock
+          {listing.brand ?? 'CFMoto'} · {listing.year ?? ''}
         </p>
         <h3 className="font-mono text-base font-bold tracking-tight text-white uppercase">
-          {model.name.toUpperCase()}
+          {(listing.model ?? '').toUpperCase()}
         </h3>
         <p className="font-mono text-sm font-semibold text-white/90">
-          {range ?? 'Price on request'}
+          {listing.price !== null ? formatNpr(listing.price) : 'Price on request'}
         </p>
       </div>
     </article>

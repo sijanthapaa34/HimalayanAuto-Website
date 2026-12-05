@@ -22,9 +22,9 @@ import {
   Route,
   TriangleAlert,
 } from 'lucide-react';
-import { publicService } from '@/lib/backend/services';
+import { publicService, websiteService } from '@/lib/backend/services';
 import { ApiError } from '@/lib/backend/client';
-import type { PublicMotorcycle } from '@/lib/backend/types';
+import type { PublicMotorcycleCard } from '@/lib/backend/types';
 import { formatDate, isValidNepalPhone, todayIso } from '@/lib/format';
 import { SHOWROOM } from '@/lib/site-identity';
 import { useApp } from '@/components/providers/AppProvider';
@@ -50,20 +50,21 @@ interface BookingSuccess {
   duration: number;
 }
 
-/** Group available units by model for the optgroup'd unit select. */
-function groupByModel(units: PublicMotorcycle[]): [string, PublicMotorcycle[]][] {
-  const map = new Map<string, PublicMotorcycle[]>();
+/** Group published AVAILABLE listings by model for the optgroup'd unit select. */
+function groupByModel(units: PublicMotorcycleCard[]): [string, PublicMotorcycleCard[]][] {
+  const map = new Map<string, PublicMotorcycleCard[]>();
   for (const u of units) {
-    const arr = map.get(u.modelName) ?? [];
+    const key = `${u.brand ?? 'CFMoto'} ${u.model ?? ''}`.trim();
+    const arr = map.get(key) ?? [];
     arr.push(u);
-    map.set(u.modelName, arr);
+    map.set(key, arr);
   }
   return [...map.entries()];
 }
 
 export function TestRidePage({ prefillUnitId }: { prefillUnitId?: string }) {
   const { navigate } = useApp();
-  const [units, setUnits] = useState<PublicMotorcycle[]>([]);
+  const [units, setUnits] = useState<PublicMotorcycleCard[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [retry, setRetry] = useState(0);
@@ -92,9 +93,10 @@ export function TestRidePage({ prefillUnitId }: { prefillUnitId?: string }) {
     setLoadError(null);
     (async () => {
       try {
-        const list = await publicService.motorcycles();
+        const list = await websiteService.motorcycles();
         if (!alive) return;
-        setUnits(list);
+        // Only AVAILABLE units can serve as demo bikes; RESERVED stays hidden.
+        setUnits(list.filter((u) => u.availability === 'AVAILABLE'));
         if (prefillUnitId && list.some((u) => u.id === prefillUnitId)) {
           setUnitId((prev) => prev || prefillUnitId);
         }
@@ -159,7 +161,7 @@ export function TestRidePage({ prefillUnitId }: { prefillUnitId?: string }) {
         name: name.trim(),
         phone: phone.trim(),
         unitLabel: chosen
-          ? `${chosen.modelName} — ${chosen.variantName}`
+          ? `${chosen.brand ?? 'CFMoto'} ${chosen.model ?? ''} — ${chosen.variant ?? ''}`.trim()
           : chosenLabel(units, unitId),
         dateIso: scheduledAt,
         time,
@@ -321,8 +323,8 @@ export function TestRidePage({ prefillUnitId }: { prefillUnitId?: string }) {
                               {modelUnits.map((u) => (
                                 <option key={u.id} value={u.id}>
                                   {u.color
-                                    ? `${u.modelName} — ${u.variantName} (${u.color})`
-                                    : `${u.modelName} — ${u.variantName}`}
+                                    ? `${u.model ?? 'CFMoto'} — ${u.variant}${u.color && u.color !== u.variant ? ` (${u.color})` : ''}`
+                                    : `${u.model ?? 'CFMoto'} — ${u.variant ?? u.color ?? ''}`}
                                 </option>
                               ))}
                             </optgroup>
@@ -332,7 +334,7 @@ export function TestRidePage({ prefillUnitId }: { prefillUnitId?: string }) {
                           <p className="text-sm text-bad">{errors.unitId}</p>
                         ) : selectedUnit ? (
                           <p className="text-xs text-[#6f7578]">
-                            Stock {selectedUnit.stockId} · MY{selectedUnit.modelYear}
+                            MY{selectedUnit.year ?? ''} · {selectedUnit.availability === 'AVAILABLE' ? 'Available now' : 'Reserved'}
                           </p>
                         ) : null}
                       </div>
@@ -590,6 +592,7 @@ function TestRideSkeleton() {
 }
 
 /** Fallback label if the chosen unit vanished from the list between submit and render. */
-function chosenLabel(units: PublicMotorcycle[], id: string): string {
-  return units.find((u) => u.id === id)?.modelName ?? 'Selected motorcycle';
+function chosenLabel(units: PublicMotorcycleCard[], id: string): string {
+  const u = units.find((x) => x.id === id);
+  return u ? `${u.brand ?? 'CFMoto'} ${u.model ?? ''} — ${u.variant ?? ''}`.trim() : 'Selected motorcycle';
 }

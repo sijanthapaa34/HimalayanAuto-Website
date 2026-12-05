@@ -9,8 +9,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FileText, Phone, TriangleAlert } from 'lucide-react';
 import { assetUrl } from '@/lib/backend/client';
-import type { PublicMotorcycle } from '@/lib/backend/types';
-import { publicService } from '@/lib/backend/services';
+import type { PublicMotorcycleCard } from '@/lib/backend/types';
+import { websiteService } from '@/lib/backend/services';
 import { SHOWROOM } from '@/lib/site-identity';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -20,21 +20,21 @@ import { useApp } from '@/components/providers/AppProvider';
 const OUTLINE_DARK =
   'min-h-11 border-white/25 bg-transparent text-white hover:bg-white/10 hover:text-white';
 
-function ModelCard({ model }: { model: PublicMotorcycle }) {
+function ModelCard({ model }: { model: PublicMotorcycleCard }) {
   const { navigate } = useApp();
   return (
     <figure className="group flex h-full flex-col overflow-hidden rounded-lg border border-white/10 bg-white/[0.02] outline-none transition-colors duration-300 focus-within:border-accent-brand/50 hover:border-accent-brand/50 hover:bg-white/[0.05]">
       <SafeImage
-        src={assetUrl(model.imageUrl)}
-        alt={`${model.brandName} ${model.modelName}`}
+        src={assetUrl(model.images[0] ?? null)}
+        alt={`${model.brand ?? 'CFMoto'} ${model.model ?? ''}`}
         className="aspect-[16/10] w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
       />
       <figcaption className="flex flex-1 flex-col p-5 md:p-6">
         <h2 className="font-serif text-lg font-semibold leading-snug text-white md:text-xl">
-          {model.modelName}
+          {model.model ?? 'CFMoto'}
         </h2>
         <p className="mt-1.5 font-mono text-xs uppercase tracking-[0.25em] text-white/45">
-          {model.modelYear} · {model.brandName}
+          {model.year ?? ''} · {model.brand ?? 'CFMoto'}
         </p>
         <p className="mt-3 text-sm leading-relaxed text-white/60">
           Owner&apos;s manuals are issued with the vehicle at delivery.
@@ -55,7 +55,7 @@ function ModelCard({ model }: { model: PublicMotorcycle }) {
 }
 
 export function OwnersManualPage() {
-  const [bikes, setBikes] = useState<PublicMotorcycle[]>([]);
+  const [bikes, setBikes] = useState<PublicMotorcycleCard[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [retry, setRetry] = useState(0);
@@ -64,7 +64,7 @@ export function OwnersManualPage() {
     setLoading(true);
     setError(null);
     try {
-      const list = await publicService.motorcycles();
+      const list = await websiteService.motorcycles();
       setBikes(Array.isArray(list) ? list : []);
     } catch (err) {
       setError(err instanceof Error && err.message ? err.message : 'Failed to load the model list.');
@@ -77,14 +77,15 @@ export function OwnersManualPage() {
     void load();
   }, [load, retry]);
 
-  // One card per unique model: modelName + modelYear + imageUrl — the first
-  // stock record encountered for each modelSlug wins.
+  // One card per unique model: name + year + cover image — the first
+  // published listing encountered for each brand+model wins.
   const models = useMemo(() => {
-    const bySlug = new Map<string, PublicMotorcycle>();
+    const byKey = new Map<string, PublicMotorcycleCard>();
     for (const mc of bikes) {
-      if (mc.modelSlug && !bySlug.has(mc.modelSlug)) bySlug.set(mc.modelSlug, mc);
+      const key = `${mc.brand ?? 'cfmoto'}::${mc.model ?? ''}`.toLowerCase();
+      if (!byKey.has(key)) byKey.set(key, mc);
     }
-    return Array.from(bySlug.values());
+    return Array.from(byKey.values());
   }, [bikes]);
 
   return (
@@ -149,7 +150,7 @@ export function OwnersManualPage() {
           ) : (
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {models.map((model) => (
-                <ModelCard key={model.modelSlug} model={model} />
+                <ModelCard key={model.id} model={model} />
               ))}
             </div>
           )}

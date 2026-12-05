@@ -23,6 +23,8 @@ export interface InquiryFormProps {
   motorcycleId?: string;
   /** Variant id when the inquiry is about a specific model variant. */
   variantId?: string;
+  /** Spare part / accessory id when the inquiry is about a specific product. */
+  productId?: string;
   /** Serif heading above the fields (omit to keep just the kicker). */
   heading?: string;
   /** One-line blurb under the heading. */
@@ -43,6 +45,7 @@ export function InquiryForm({
   subjectType = 'general',
   motorcycleId,
   variantId,
+  productId,
   heading,
   blurb,
   compact = false,
@@ -90,6 +93,7 @@ export function InquiryForm({
         subjectType,
         motorcycleId: motorcycleId || undefined,
         variantId: variantId || undefined,
+        productId: productId || undefined,
       });
       setDone(true);
     } catch (err) {

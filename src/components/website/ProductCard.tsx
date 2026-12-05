@@ -1,11 +1,12 @@
 'use client';
 
-// Catalog product card (accessories & spare parts). Square image, mono price,
-// brand sub-line and a category pill. There is no public detail endpoint for
-// products — the parent opens a QuickView dialog via `onOpen`.
+// Catalog product card (accessories & spare parts) — renders one staff-
+// visible product from the website module (GET /api/public/website/products).
+// Square image, mono price, brand sub-line and a category pill. The parent
+// opens a QuickView dialog via `onOpen`.
 
 import { PackageX } from 'lucide-react';
-import type { PublicInventoryItem } from '@/lib/backend/types';
+import type { PublicProductCard as ProductCardData } from '@/lib/backend/types';
 import { assetUrl } from '@/lib/backend/client';
 import { formatNpr } from '@/lib/format';
 import { SafeImage } from '@/components/SafeImage';
@@ -15,8 +16,8 @@ export function ProductCard({
   item,
   onOpen,
 }: {
-  item: PublicInventoryItem;
-  onOpen?: (item: PublicInventoryItem) => void;
+  item: ProductCardData;
+  onOpen?: (item: ProductCardData) => void;
 }) {
   const open = () => onOpen?.(item);
 
@@ -36,7 +37,7 @@ export function ProductCard({
     >
       <div className="relative overflow-hidden">
         <SafeImage
-          src={assetUrl(item.imageUrl)}
+          src={assetUrl(item.images[0] ?? null)}
           alt={item.name}
           className={cn(
             'aspect-square w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]',
@@ -49,14 +50,19 @@ export function ProductCard({
             Out of stock
           </span>
         ) : null}
+        {item.featured ? (
+          <span className="absolute right-3 top-3 rounded bg-accent-brand px-2 py-1 font-mono text-[10px] font-bold tracking-[0.15em] text-white uppercase">
+            Featured
+          </span>
+        ) : null}
       </div>
       <div className="flex flex-1 flex-col gap-1.5 p-4">
         <span className="font-mono text-[11px] uppercase tracking-[0.22em] text-[#6f7578]">
-          {item.brandName ?? 'Generic'}
+          {item.brand ?? 'Generic'}
         </span>
         <h3 className="font-serif text-base font-semibold leading-snug text-ink">{item.name}</h3>
         <p className="font-mono font-semibold text-ink">
-          {item.sellingPrice !== null ? formatNpr(item.sellingPrice) : 'Price on request'}
+          {item.price !== null ? formatNpr(item.price) : 'Price on request'}
         </p>
         <div className="mt-auto pt-2">
           {item.categoryName ? (
