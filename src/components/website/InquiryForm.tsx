@@ -38,7 +38,7 @@ export interface InquiryFormProps {
 const MESSAGE_MAX = 2000;
 
 function FieldError({ dark, children }: { dark: boolean; children: ReactNode }) {
-  return <p className={cn('text-[13px] leading-snug', dark ? 'text-[#e2b0a8]' : 'text-bad')}>{children}</p>;
+  return <p className={cn('text-[13px] leading-snug', dark ? 'text-[#e3b3aa]' : 'text-bad')}>{children}</p>;
 }
 
 export function InquiryForm({
@@ -121,7 +121,7 @@ export function InquiryForm({
       >
         <div className="flex items-start gap-3">
           <CheckCircle2
-            className={cn('mt-0.5 h-6 w-6 shrink-0', dark ? 'text-[#7fb394]' : 'text-ok')}
+            className={cn('mt-0.5 h-6 w-6 shrink-0', dark ? 'text-[#8ab89a]' : 'text-ok')}
             aria-hidden
           />
           <div className="min-w-0">
@@ -133,7 +133,7 @@ export function InquiryForm({
             >
               Thank you — the showroom will call you shortly.
             </p>
-            <p className={cn('mt-1.5 text-sm', dark ? 'text-white/60' : 'text-[#6f7578]')}>
+            <p className={cn('mt-1.5 text-sm', dark ? 'text-white/60' : 'text-[#716e66]')}>
               We received your inquiry{phone ? ' and will reach you on' : '.'}{' '}
               {phone ? <span className="font-mono">{normalizePhone(phone)}</span> : null}
             </p>
@@ -145,7 +145,7 @@ export function InquiryForm({
                 'mt-4 min-h-11',
                 dark
                   ? 'border-white/25 bg-transparent text-white hover:bg-white/10 hover:text-white'
-                  : 'border-[#b8c8cf] bg-transparent text-ink hover:bg-mist hover:text-ink',
+                  : 'border-[#c5cdd1] bg-transparent text-ink hover:bg-mist hover:text-ink',
               )}
             >
               Send another
@@ -158,9 +158,9 @@ export function InquiryForm({
 
   const fieldClasses = dark
     ? 'min-h-11 border-white/15 bg-white/5 text-white placeholder:text-white/40'
-    : 'min-h-11 border-[#b8c8cf] bg-white text-[#1a1b1c] placeholder:text-[#6f7578]';
+    : 'min-h-11 border-[#c5cdd1] bg-white text-[#211f1c] placeholder:text-[#716e66]';
   const labelClasses = dark ? 'text-white/80' : 'text-ink';
-  const hintClasses = dark ? 'text-white/40' : 'text-[#6f7578]';
+  const hintClasses = dark ? 'text-white/40' : 'text-[#716e66]';
 
   return (
     <form onSubmit={handleSubmit} noValidate className={cn(compact ? 'space-y-3' : 'space-y-4')}>
@@ -185,7 +185,7 @@ export function InquiryForm({
           </h3>
         ) : null}
         {blurb ? (
-          <p className={cn('text-sm leading-relaxed', dark ? 'text-white/60' : 'text-[#6f7578]')}>{blurb}</p>
+          <p className={cn('text-sm leading-relaxed', dark ? 'text-white/60' : 'text-[#716e66]')}>{blurb}</p>
         ) : null}
       </div>
 
@@ -227,7 +227,7 @@ export function InquiryForm({
           {errors.phone ? (
             <FieldError dark={dark}>{errors.phone}</FieldError>
           ) : (
-            <p className={cn('text-xs', dark ? 'text-white/50' : 'text-[#6f7578]')}>
+            <p className={cn('text-xs', dark ? 'text-white/50' : 'text-[#716e66]')}>
               Mobile or landline — we call you back.
             </p>
           )}
@@ -266,7 +266,7 @@ export function InquiryForm({
           onChange={(e) => setMessage(e.target.value)}
           aria-required="true"
           aria-invalid={Boolean(errors.message)}
-          className={cn(dark ? 'border-white/15 bg-white/5 text-white placeholder:text-white/40' : 'border-[#b8c8cf] bg-white text-[#1a1b1c] placeholder:text-[#6f7578]')}
+          className={cn(dark ? 'border-white/15 bg-white/5 text-white placeholder:text-white/40' : 'border-[#c5cdd1] bg-white text-[#211f1c] placeholder:text-[#716e66]')}
         />
         {errors.message ? <FieldError dark={dark}>{errors.message}</FieldError> : null}
       </div>
@@ -277,8 +277,8 @@ export function InquiryForm({
           className={cn(
             'flex items-start gap-2 rounded-md border px-3 py-2 text-sm',
             dark
-              ? 'border-bad/40 bg-bad/15 text-[#eec4be]'
-              : 'border-bad/25 bg-bad/5 text-[#7a3a35]',
+              ? 'border-bad/40 bg-bad/15 text-[#eec7c0]'
+              : 'border-bad/25 bg-bad/5 text-[#7f443b]',
           )}
         >
           <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />

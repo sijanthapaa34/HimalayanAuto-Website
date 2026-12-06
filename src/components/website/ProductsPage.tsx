@@ -140,7 +140,7 @@ export function ProductsPage({
       </section>
 
       {/* ── Product grid ───────────────────────────────────────────────── */}
-      <section className="bg-white py-12 md:py-16">
+      <section className="bg-page py-12 md:py-16">
         <div className="mx-auto w-full max-w-7xl px-4 md:px-6">
           {loading ? (
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" aria-hidden>
@@ -154,7 +154,7 @@ export function ProductsPage({
               <h2 className="mt-3 font-serif text-xl font-semibold text-ink">
                 We couldn&apos;t load the {nounPlural}
               </h2>
-              <p className="mt-1 text-sm text-[#6f7578]">{error} — please try again.</p>
+              <p className="mt-1 text-sm text-[#716e66]">{error} — please try again.</p>
               <Button
                 onClick={() => setRetry((r) => r + 1)}
                 className="mt-5 min-h-11 bg-accent-brand px-6 text-white hover:bg-accent-deep"
@@ -164,11 +164,11 @@ export function ProductsPage({
             </div>
           ) : filtered.length === 0 ? (
             <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-line bg-mist/60 px-6 py-14 text-center">
-              <SearchX className="h-8 w-8 text-[#8a9095]" aria-hidden />
+              <SearchX className="h-8 w-8 text-[#8e8c85]" aria-hidden />
               <p className="font-medium text-ink">
                 {items.length === 0 ? `No ${nounPlural} are listed right now` : 'No products match these filters'}
               </p>
-              <p className="max-w-sm text-sm text-[#6f7578]">
+              <p className="max-w-sm text-sm text-[#716e66]">
                 {items.length === 0
                   ? 'Please check back soon — new stock arrives regularly.'
                   : 'Try a different category or search term.'}

@@ -57,7 +57,7 @@ export function ProductCard({
         ) : null}
       </div>
       <div className="flex flex-1 flex-col gap-1.5 p-4">
-        <span className="font-mono text-[11px] uppercase tracking-[0.22em] text-[#6f7578]">
+        <span className="font-mono text-[11px] uppercase tracking-[0.22em] text-[#716e66]">
           {item.brand ?? 'Generic'}
         </span>
         <h3 className="font-serif text-base font-semibold leading-snug text-ink">{item.name}</h3>
@@ -66,7 +66,7 @@ export function ProductCard({
         </p>
         <div className="mt-auto pt-2">
           {item.categoryName ? (
-            <span className="inline-block rounded-full border border-line bg-mist px-2.5 py-1 text-xs font-medium text-[#4b5257]">
+            <span className="inline-block rounded-full border border-line bg-mist px-2.5 py-1 text-xs font-medium text-[#4d5049]">
               {item.categoryName}
             </span>
           ) : null}

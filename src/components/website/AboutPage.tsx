@@ -45,12 +45,12 @@ export function AboutPage() {
               Himalayan Auto Nexus is the authorized CFMoto showroom for Pokhara, serving riders
               across Gandaki Province from Buddha Chowk.
             </p>
-            <p className="mt-4 text-[15px] leading-relaxed text-[#3a4045]">
+            <p className="mt-4 text-[15px] leading-relaxed text-[#3e4039]">
               New bikes, servicing and genuine spare parts — all under one roof. Whether you&apos;re
               commuting the lakeside roads or touring the high passes, the team that sells you the
               machine is the same team that keeps it running.
             </p>
-            <p className="mt-4 text-[15px] leading-relaxed text-[#3a4045]">
+            <p className="mt-4 text-[15px] leading-relaxed text-[#3e4039]">
               Our technicians are factory-trained and every service follows the CFMoto workshop
               process, so your manufacturer warranty stays valid — from the first oil change to the
               last bolt.
@@ -65,7 +65,7 @@ export function AboutPage() {
               <Button
                 variant="outline"
                 onClick={() => navigate({ page: 'contact' })}
-                className="min-h-11 border-[#b8c8cf] bg-transparent text-ink hover:bg-mist hover:text-ink"
+                className="min-h-11 border-[#c5cdd1] bg-transparent text-ink hover:bg-mist hover:text-ink"
               >
                 Send us a message
               </Button>

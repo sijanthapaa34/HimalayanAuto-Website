@@ -56,7 +56,7 @@ function HomeErrorPanel({ message, onRetry }: HomeErrorPanelProps) {
       <div className="mx-auto flex max-w-md flex-col items-center rounded-lg border border-line bg-mist p-8 text-center">
         <TriangleAlert className="h-8 w-8 text-warn" aria-hidden />
         <h1 className="mt-3 font-serif text-xl font-semibold text-ink">We couldn&apos;t load the showroom</h1>
-        <p className="mt-1 text-sm text-[#6f7578]">{message} — please check your connection and try again.</p>
+        <p className="mt-1 text-sm text-[#716e66]">{message} — please check your connection and try again.</p>
         <Button
           onClick={onRetry}
           className="mt-5 min-h-11 bg-accent-brand px-6 text-white hover:bg-accent-deep"
@@ -769,7 +769,7 @@ function PromoSectionCard({ section }: { section: PublicSection }) {
       ) : null}
       <h3 className="font-serif text-lg font-semibold text-ink">{section.title}</h3>
       {section.body ? (
-        <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-[#4c5559]">{section.body}</p>
+        <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-[#4e5149]">{section.body}</p>
       ) : null}
       {section.ctaLabel ? (
         <Button

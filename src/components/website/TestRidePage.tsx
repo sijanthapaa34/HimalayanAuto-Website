@@ -223,7 +223,7 @@ export function TestRidePage({ prefillUnitId }: { prefillUnitId?: string }) {
               <h2 className="mt-3 font-serif text-xl font-semibold text-ink">
                 We couldn&apos;t load the motorcycle list
               </h2>
-              <p className="mt-1 text-sm text-[#6f7578]">{loadError} — please try again.</p>
+              <p className="mt-1 text-sm text-[#716e66]">{loadError} — please try again.</p>
               <div className="mt-5 flex flex-wrap justify-center gap-3">
                 <Button
                   onClick={() => setRetry((r) => r + 1)}
@@ -245,7 +245,7 @@ export function TestRidePage({ prefillUnitId }: { prefillUnitId?: string }) {
               <h2 className="mt-3 font-serif text-xl font-semibold text-ink">
                 No motorcycles are listed as available right now
               </h2>
-              <p className="mt-1 text-sm text-[#6f7578]">
+              <p className="mt-1 text-sm text-[#716e66]">
                 Call the showroom and we&apos;ll arrange a ride as soon as a unit is back on the floor.
               </p>
               <div className="mt-5 flex flex-wrap justify-center gap-3">
@@ -266,7 +266,7 @@ export function TestRidePage({ prefillUnitId }: { prefillUnitId?: string }) {
                 {success ? (
                   <div role="status" className="flex flex-col items-stretch gap-5">
                     <div className="flex items-start gap-4 rounded-xl bg-ink p-6 text-white">
-                      <CheckCircle2 className="mt-0.5 h-7 w-7 shrink-0 text-[#8fd6ac]" aria-hidden />
+                      <CheckCircle2 className="mt-0.5 h-7 w-7 shrink-0 text-[#a5ccb0]" aria-hidden />
                       <div>
                         <h2 className="font-serif text-xl font-semibold md:text-2xl">
                           Ride booked — see you at Buddha Chowk.
@@ -333,7 +333,7 @@ export function TestRidePage({ prefillUnitId }: { prefillUnitId?: string }) {
                         {errors.unitId ? (
                           <p className="text-sm text-bad">{errors.unitId}</p>
                         ) : selectedUnit ? (
-                          <p className="text-xs text-[#6f7578]">
+                          <p className="text-xs text-[#716e66]">
                             MY{selectedUnit.year ?? ''} · {selectedUnit.availability === 'AVAILABLE' ? 'Available now' : 'Reserved'}
                           </p>
                         ) : null}
@@ -375,7 +375,7 @@ export function TestRidePage({ prefillUnitId }: { prefillUnitId?: string }) {
                         {errors.time ? (
                           <p className="text-sm text-bad">{errors.time}</p>
                         ) : (
-                          <p className="text-xs text-[#6f7578]">Nepal time (UTC+5:45).</p>
+                          <p className="text-xs text-[#716e66]">Nepal time (UTC+5:45).</p>
                         )}
                       </div>
 
@@ -433,13 +433,13 @@ export function TestRidePage({ prefillUnitId }: { prefillUnitId?: string }) {
                         {errors.phone ? (
                           <p className="text-sm text-bad">{errors.phone}</p>
                         ) : (
-                          <p className="text-xs text-[#6f7578]">We call to confirm your slot.</p>
+                          <p className="text-xs text-[#716e66]">We call to confirm your slot.</p>
                         )}
                       </div>
 
                       <div className="space-y-1.5 sm:col-span-2">
                         <Label htmlFor="tr-email">
-                          Email <span className="text-xs font-normal text-[#6f7578]">(optional)</span>
+                          Email <span className="text-xs font-normal text-[#716e66]">(optional)</span>
                         </Label>
                         <Input
                           id="tr-email"
@@ -457,7 +457,7 @@ export function TestRidePage({ prefillUnitId }: { prefillUnitId?: string }) {
 
                       <div className="space-y-1.5 sm:col-span-2">
                         <Label htmlFor="tr-notes">
-                          Notes <span className="text-xs font-normal text-[#6f7578]">(optional)</span>
+                          Notes <span className="text-xs font-normal text-[#716e66]">(optional)</span>
                         </Label>
                         <Textarea
                           id="tr-notes"
@@ -473,7 +473,7 @@ export function TestRidePage({ prefillUnitId }: { prefillUnitId?: string }) {
                     {formError ? (
                       <p
                         role="alert"
-                        className="flex items-start gap-2 rounded-md border border-[#92453e]/30 bg-[#92453e]/5 px-3 py-2 text-sm text-[#7a3a35]"
+                        className="flex items-start gap-2 rounded-md border border-[#9c5347]/30 bg-[#9c5347]/5 px-3 py-2 text-sm text-[#7f443b]"
                       >
                         <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
                         {formError}
@@ -568,7 +568,7 @@ export function TestRidePage({ prefillUnitId }: { prefillUnitId?: string }) {
 function SummaryRow({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
   return (
     <div className="flex items-baseline justify-between gap-4 px-5 py-3">
-      <dt className="text-[#6f7578]">{label}</dt>
+      <dt className="text-[#716e66]">{label}</dt>
       <dd className={cn('text-right font-medium text-ink', mono && 'font-mono')}>{value}</dd>
     </div>
   );

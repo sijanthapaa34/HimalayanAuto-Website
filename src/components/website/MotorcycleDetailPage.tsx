@@ -66,7 +66,7 @@ function chaptersFor(d: PublicMotorcycleDetail): Chapter[] {
 }
 
 function swatchFor(color: WebsiteColorOption): string {
-  return color.hex && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(color.hex) ? color.hex : '#8a9296';
+  return color.hex && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(color.hex) ? color.hex : '#8e8c85';
 }
 
 function availabilityPill(availability: string): { label: string; tone: string } {
@@ -295,7 +295,7 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
             loading="eager"
           />
         ) : (
-          <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#334650] via-[#24313a] to-[#1a1b1c]">
+          <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#3a434b] via-[#2a323a] to-[#211f1c]">
             <span className="scale-125 opacity-30 md:scale-150" aria-hidden>
               <BrandMarkWatermark />
             </span>
@@ -388,7 +388,7 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
 
         {/* ── Chapter · Overview — serif lead + CTA strip ─────────────────── */}
         {lead || rest.length > 0 ? (
-          <section id="mc-overview" aria-label="Overview" className="scroll-mt-16 bg-white text-ink">
+          <section id="mc-overview" aria-label="Overview" className="scroll-mt-16 bg-page text-ink">
             <div className="mx-auto w-full max-w-7xl px-4 py-16 md:px-6 md:py-24">
               <Reveal className="max-w-3xl">
                 <p className="flex items-center gap-3 font-mono text-xs tracking-[0.35em] text-ink/45 uppercase">
@@ -519,7 +519,7 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
 
         {/* ── Chapter · Features & technology ─────────────────────────────── */}
         {detail.features.length > 0 ? (
-          <section id="mc-features" aria-label="Features and technology" className="scroll-mt-16 bg-white text-ink">
+          <section id="mc-features" aria-label="Features and technology" className="scroll-mt-16 bg-page text-ink">
             <div className="mx-auto w-full max-w-7xl px-4 py-16 md:px-6 md:py-24">
               <Reveal className="max-w-2xl">
                 <p className="flex items-center gap-3 font-mono text-xs tracking-[0.35em] text-ink/45 uppercase">
@@ -614,7 +614,7 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
 
         {/* ── Chapter · Full specifications (grouped rows) ────────────────── */}
         {detail.techSpecs.length > 0 ? (
-          <section id="mc-specs" aria-label="Technical specifications" className="scroll-mt-16 bg-white text-ink">
+          <section id="mc-specs" aria-label="Technical specifications" className="scroll-mt-16 bg-page text-ink">
             <div className="mx-auto w-full max-w-7xl px-4 py-16 md:px-6 md:py-24">
               <Reveal className="max-w-2xl">
                 <p className="flex items-center gap-3 font-mono text-xs tracking-[0.35em] text-ink/45 uppercase">

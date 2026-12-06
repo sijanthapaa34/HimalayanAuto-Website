@@ -78,16 +78,16 @@ export function MotorcycleListingCard({
         ) : null}
       </div>
       <div className={cn('flex flex-1 flex-col gap-2 p-4', compact && 'gap-1.5')}>
-        <span className="font-mono text-[11px] uppercase tracking-[0.22em] text-[#6f7578]">
+        <span className="font-mono text-[11px] uppercase tracking-[0.22em] text-[#716e66]">
           {listing.brand ?? 'CFMoto'} · {listing.year ?? ''}
         </span>
         <h3 className="font-serif text-lg font-semibold text-ink">{listing.model ?? label}</h3>
         {meta && !compact ? (
-          <p className="text-xs text-[#6f7578]">{meta}</p>
+          <p className="text-xs text-[#716e66]">{meta}</p>
         ) : null}
         <div className="flex flex-wrap items-baseline gap-2">
           {priceLine.base ? (
-            <span className="text-xs text-[#6f7578] line-through">{priceLine.base}</span>
+            <span className="text-xs text-[#716e66] line-through">{priceLine.base}</span>
           ) : null}
           <p className="font-mono font-semibold text-ink">
             {priceLine.final ?? 'Price on request'}
@@ -96,7 +96,7 @@ export function MotorcycleListingCard({
         {!compact && listing.highlights.length > 0 ? (
           <ul className="mt-1 space-y-1">
             {listing.highlights.slice(0, 2).map((h, i) => (
-              <li key={i} className="flex items-start gap-1.5 text-xs text-[#4c5559]">
+              <li key={i} className="flex items-start gap-1.5 text-xs text-[#4e5149]">
                 <span aria-hidden className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-accent-brand" />
                 {h}
               </li>
@@ -104,7 +104,7 @@ export function MotorcycleListingCard({
           </ul>
         ) : null}
         <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-2">
-          <span className="text-xs text-[#6f7578]">
+          <span className="text-xs text-[#716e66]">
             {listing.availability === 'AVAILABLE' ? 'Available now' : 'Reserved — more coming'}
           </span>
           <Button
