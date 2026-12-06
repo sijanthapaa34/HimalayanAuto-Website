@@ -1,0 +1,786 @@
+     1→     1→'use client';
+     2→     2→
+     3→     3→// Public landing page — dark editorial layout driven entirely by staff-
+     4→     4→// managed website content (Spring backend, GET /api/public/website/home):
+     5→     5→//   • Hero SLIDESHOW — staff hero banners first; falls back to the featured
+     6→     6→//     motorcycle listings, then to a static ink panel when nothing is live.
+     7→     7→//   • "Featured motorcycles" — full-bleed photo SLIDESHOW of the staff-
+     8→     8→//     starred listings (same cinematic style as the hero).
+     9→     9→//   • "Featured gear & parts" — photo SLIDESHOW of staff-starred products.
+    10→    10→//   • "Accessories" / "Spare parts" — photo SLIDESHOWS of live inventory.
+    11→    11→//   • Promotional sections — HOME page content sections from Pages & Settings.
+    12→    12→//   • "Locate us" — full-bleed showroom photo with address/hours/phone CTAs.
+    13→    13→//   • Accent test-ride band.
+    14→    14→// No hardcoded inventory or copy; empty sections are hidden, not faked.
+    15→    15→
+    16→    16→import { useCallback, useEffect, useRef, useState } from 'react';
+    17→    17→import {
+    18→    18→  ChevronLeft,
+    19→    19→  ChevronRight,
+    20→    20→  Clock,
+    21→    21→  MapPin,
+    22→    22→  Phone,
+    23→    23→  TriangleAlert,
+    24→    24→} from 'lucide-react';
+    25→    25→import { publicService, websiteService } from '@/lib/backend/services';
+    26→    26→import type {
+    27→    27→  PublicBanner,
+    28→    28→  PublicInventoryItem,
+    29→    29→  PublicMotorcycleCard,
+    30→    30→  PublicProductCard,
+    31→    31→  PublicSection,
+    32→    32→  PublicWebsiteHome,
+    33→    33→} from '@/lib/backend/types';
+    34→    34→import { assetUrl } from '@/lib/backend/client';
+    35→    35→import { SHOWROOM } from '@/lib/site-identity';
+    36→    36→import { useApp } from '@/components/providers/AppProvider';
+    37→    37→import type { WebsiteRoute } from '@/lib/types';
+    38→    38→import { BrandMark } from '@/components/brand/BrandMark';
+    39→    39→import { SafeImage } from '@/components/SafeImage';
+    40→    40→import { Reveal } from '@/components/website/Reveal';
+    41→    41→import { formatPublicPrice } from '@/components/website/MotorcycleCard';
+    42→    42→import { formatNpr } from '@/lib/format';
+    43→    43→import { Button } from '@/components/ui/button';
+    44→    44→import { Skeleton } from '@/components/ui/skeleton';
+    45→    45→
+    46→    46→// ─── Small helpers ─────────────────────────────────────────────────────
+    47→    47→
+    48→    48→interface HomeErrorPanelProps {
+    49→    49→  message: string;
+    50→    50→  onRetry: () => void;
+    51→    51→}
+    52→    52→
+    53→    53→function HomeErrorPanel({ message, onRetry }: HomeErrorPanelProps) {
+    54→    54→  return (
+    55→    55→    <div className="mx-auto w-full max-w-7xl px-4 py-16 md:px-6 md:py-24">
+    56→    56→      <div className="mx-auto flex max-w-md flex-col items-center rounded-lg border border-line bg-mist p-8 text-center">
+    57→    57→        <TriangleAlert className="h-8 w-8 text-warn" aria-hidden />
+    58→    58→        <h1 className="mt-3 font-serif text-xl font-semibold text-ink">We couldn&apos;t load the showroom</h1>
+    59→    59→        <p className="mt-1 text-sm text-[#6f7578]">{message} — please check your connection and try again.</p>
+    60→    60→        <Button
+    61→    61→          onClick={onRetry}
+    62→    62→          className="mt-5 min-h-11 bg-accent-brand px-6 text-white hover:bg-accent-deep"
+    63→    63→        >
+    64→    64→          Try again
+    65→    65→        </Button>
+    66→    66→      </div>
+    67→    67→    </div>
+    68→    68→  );
+    69→    69→}
+    70→    70→
+    71→    71→function HomeLoadingState() {
+    72→    72→  return (
+    73→    73→    <div aria-hidden className="bg-ink">
+    74→    74→      <Skeleton className="h-[540px] w-full rounded-none bg-white/10 md:h-[72vh] md:min-h-[540px]" />
+    75→    75→      <div className="mx-auto w-full max-w-7xl px-4 py-12 md:px-6 md:py-16">
+    76→    76→        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+    77→    77→          {[0, 1, 2, 3, 4, 5].map((i) => (
+    78→    78→            <Skeleton key={i} className="h-80 rounded-lg bg-white/10" />
+    79→    79→          ))}
+    80→    80→        </div>
+    81→    81→      </div>
+    82→    82→    </div>
+    83→    83→  );
+    84→    84→}
+    85→    85→
+    86→    86→/** Staff CTA target (banner/section ctaView) → website route. */
+    87→    87→function ctaRoute(view: string | null): WebsiteRoute {
+    88→    88→  switch ((view ?? '').toLowerCase()) {
+    89→    89→    case 'motorcycles':
+    90→    90→      return { page: 'motorcycles' };
+    91→    91→    case 'accessories':
+    92→    92→      return { page: 'accessories' };
+    93→    93→    case 'services':
+    94→    94→      return { page: 'after-sales' };
+    95→    95→    default:
+    96→    96→      return { page: 'contact' };
+    97→    97→  }
+    98→    98→}
+    99→    99→
+   100→   100→// ─── Photo slideshow (hero) ────────────────────────────────────────────
+   101→   101→
+   102→   102→interface SlideAction {
+   103→   103→  label: string;
+   104→   104→  onSelect: () => void;
+   105→   105→  variant?: 'primary' | 'outline';
+   106→   106→}
+   107→   107→
+   108→   108→interface Slide {
+   109→   109→  key: string;
+   110→   110→  image: string | null;
+   111→   111→  kicker: string;
+   112→   112→  title: string;
+   113→   113→  blurb: string;
+   114→   114→  actions?: SlideAction[];
+   115→   115→}
+   116→   116→
+   117→   117→const PANEL_VARIANT = {
+   118→   118→  pad: 'pb-12 md:pb-14',
+   119→   119→  title: 'mt-3 max-w-2xl font-serif text-3xl font-bold text-white md:text-5xl',
+   120→   120→  blurb: 'mt-3 max-w-xl text-sm leading-relaxed text-white/85 line-clamp-2',
+   121→   121→} as const;
+   122→   122→
+   123→   123→const HERO_VARIANT = {
+   124→   124→  pad: 'pb-16 md:pb-20',
+   125→   125→  title: 'mt-3 max-w-2xl font-serif text-4xl font-bold text-white md:text-6xl',
+   126→   126→  blurb: 'mt-3 max-w-xl text-sm leading-relaxed text-white/85 line-clamp-3 md:text-base',
+   127→   127→} as const;
+   128→   128→
+   129→   129→function PhotoSlideshow({ slides, heightClass, label, variant = 'hero' }: {
+   130→   130→  slides: Slide[];
+   131→   131→  heightClass: string;
+   132→   132→  label: string;
+   133→   133→  /** hero = homepage header scale · panel = in-page featured section scale. */
+   134→   134→  variant?: 'hero' | 'panel';
+   135→   135→}) {
+   136→   136→  const [active, setActive] = useState(0);
+   137→   137→  const [paused, setPaused] = useState(false);
+   138→   138→  const touchStartX = useRef<number | null>(null);
+   139→   139→  const count = slides.length;
+   140→   140→  const type = variant === 'panel' ? PANEL_VARIANT : HERO_VARIANT;
+   141→   141→
+   142→   142→  const go = useCallback(
+   143→   143→    (dir: 1 | -1) => setActive((a) => (a + dir + count) % count),
+   144→   144→    [count],
+   145→   145→  );
+   146→   146→
+   147→   147→  // Auto-advance every 6s. The timer restarts whenever `active` changes
+   148→   148→  // (arrows / dots / auto), so a manual navigation always gets a full 6s
+   149→   149→  // before the next auto-advance. Hover / focus pauses it.
+   150→   150→  useEffect(() => {
+   151→   151→    if (paused || count <= 1) return;
+   152→   152→    const timer = setInterval(() => setActive((a) => (a + 1) % count), 6000);
+   153→   153→    return () => clearInterval(timer);
+   154→   154→  }, [paused, count, active]);
+   155→   155→
+   156→   156→  return (
+   157→   157→    <section
+   158→   158→      aria-roledescription="carousel"
+   159→   159→      aria-label={label}
+   160→   160→      className={`relative w-full overflow-hidden bg-ink ${heightClass}`}
+   161→   161→      onMouseEnter={() => setPaused(true)}
+   162→   162→      onMouseLeave={() => setPaused(false)}
+   163→   163→      onFocus={() => setPaused(true)}
+   164→   164→      onBlur={() => setPaused(false)}
+   165→   165→      onTouchStart={(e) => {
+   166→   166→        touchStartX.current = e.touches[0]?.clientX ?? null;
+   167→   167→      }}
+   168→   168→      onTouchEnd={(e) => {
+   169→   169→        const start = touchStartX.current;
+   170→   170→        const end = e.changedTouches[0]?.clientX ?? null;
+   171→   171→        touchStartX.current = null;
+   172→   172→        if (start === null || end === null) return;
+   173→   173→        const delta = end - start;
+   174→   174→        if (Math.abs(delta) > 48) go(delta < 0 ? 1 : -1);
+   175→   175→      }}
+   176→   176→    >
+   177→   177→      {slides.map((slide, i) => (
+   178→   178→        <div
+   179→   179→          key={slide.key}
+   180→   180→          role="group"
+   181→   181→          aria-roledescription="slide"
+   182→   182→          aria-label={`${i + 1} of ${count}: ${slide.title}`}
+   183→   183→          aria-hidden={i !== active}
+   184→   184→          className={`absolute inset-0 transition-opacity duration-700 ease-out ${
+   185→   185→            i === active ? 'opacity-100' : 'pointer-events-none opacity-0'
+   186→   186→          }`}
+   187→   187→        >
+   188→   188→          <div
+   189→   189→            className={`absolute inset-0 transition-transform duration-[1600ms] ease-out ${
+   190→   190→              paused ? 'scale-[1.045]' : 'scale-100'
+   191→   191→            }`}
+   192→   192→          >
+   193→   193→            <SafeImage
+   194→   194→              src={slide.image}
+   195→   195→              alt={slide.title}
+   196→   196→              loading={i === 0 ? 'eager' : 'lazy'}
+   197→   197→              className={`h-full w-full object-cover ${i === active ? 'kenburns' : ''}`}
+   198→   198→            />
+   199→   199→          </div>
+   200→   200→          <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/45 to-ink/10" aria-hidden />
+   201→   201→          <div className="absolute inset-x-0 bottom-0">
+   202→   202→            <div className={`mx-auto w-full max-w-7xl px-4 md:px-6 ${type.pad}`}>
+   203→   203→              <p className="border-l-2 border-accent-brand pl-3 font-mono text-[11px] uppercase tracking-[0.3em] text-white/85 md:text-xs">
+   204→   204→                {slide.kicker}
+   205→   205→              </p>
+   206→   206→              <h2 className={type.title}>
+   207→   207→                {slide.title}
+   208→   208→              </h2>
+   209→   209→              <p className={type.blurb}>
+   210→   210→                {slide.blurb}
+   211→   211→              </p>
+   212→   212→              {slide.actions && slide.actions.length > 0 ? (
+   213→   213→                <div className="mt-5 flex flex-wrap gap-3">
+   214→   214→                  {slide.actions.map((action) =>
+   215→   215→                    action.variant === 'outline' ? (
+   216→   216→                      <Button
+   217→   217→                        key={action.label}
+   218→   218→                        variant="outline"
+   219→   219→                        onClick={action.onSelect}
+   220→   220→                        className="min-h-11 border-white/40 bg-transparent px-6 text-white hover:bg-white/10 hover:text-white"
+   221→   221→                      >
+   222→   222→                        {action.label}
+   223→   223→                      </Button>
+   224→   224→                    ) : (
+   225→   225→                      <Button
+   226→   226→                        key={action.label}
+   227→   227→                        onClick={action.onSelect}
+   228→   228→                        className="min-h-11 bg-accent-brand px-6 text-white hover:bg-accent-deep"
+   229→   229→                      >
+   230→   230→                        {action.label}
+   231→   231→                      </Button>
+   232→   232→                    ),
+   233→   233→                  )}
+   234→   234→                </div>
+   235→   235→              ) : null}
+   236→   236→            </div>
+   237→   237→          </div>
+   238→   238→        </div>
+   239→   239→      ))}
+   240→   240→
+   241→   241→      {count > 1 ? (
+   242→   242→        <>
+   243→   243→          <button
+   244→   244→            type="button"
+   245→   245→            onClick={() => go(-1)}
+   246→   246→            aria-label="Previous slide"
+   247→   247→            className="absolute left-3 top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/30 bg-ink/40 text-white backdrop-blur transition-colors hover:bg-ink/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-brand md:left-5"
+   248→   248→          >
+   249→   249→            <ChevronLeft className="h-5 w-5" aria-hidden />
+   250→   250→          </button>
+   251→   251→          <button
+   252→   252→            type="button"
+   253→   253→            onClick={() => go(1)}
+   254→   254→            aria-label="Next slide"
+   255→   255→            className="absolute right-3 top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/30 bg-ink/40 text-white backdrop-blur transition-colors hover:bg-ink/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-brand md:right-5"
+   256→   256→          >
+   257→   257→            <ChevronRight className="h-5 w-5" aria-hidden />
+   258→   258→          </button>
+   259→   259→          <div className="absolute bottom-4 left-1/2 z-10 flex -translate-x-1/2 items-center gap-2" role="tablist" aria-label="Choose slide">
+   260→   260→            {slides.map((slide, i) => (
+   261→   261→              <button
+   262→   262→                key={slide.key}
+   263→   263→                type="button"
+   264→   264→                role="tab"
+   265→   265→                aria-selected={i === active}
+   266→   266→                aria-label={`Go to slide ${i + 1} — ${slide.title}`}
+   267→   267→                onClick={() => setActive(i)}
+   268→   268→                className={`h-2.5 rounded-full transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-brand focus-visible:ring-offset-1 focus-visible:ring-offset-ink ${
+   269→   269→                  i === active ? 'w-7 bg-accent-brand' : 'w-2.5 bg-white/50 hover:bg-white/80'
+   270→   270→                }`}
+   271→   271→              />
+   272→   272→            ))}
+   273→   273→          </div>
+   274→   274→        </>
+   275→   275→      ) : null}
+   276→   276→    </section>
+   277→   277→  );
+   278→   278→}
+   279→   279→
+   280→   280→// ─── RE-style section bar (dark strip above each major section) ────────
+   281→   281→
+   282→   282→interface BarItem {
+   283→   283→  key: string;
+   284→   284→  label: string;
+   285→   285→  accent?: boolean;
+   286→   286→  onSelect: () => void;
+   287→   287→}
+   288→   288→
+   289→   289→function SectionBar({
+   290→   290→  kicker,
+   291→   291→  title,
+   292→   292→  items = [],
+   293→   293→  ariaLabel,
+   294→   294→}: {
+   295→   295→  kicker?: string;
+   296→   296→  title: string;
+   297→   297→  items?: BarItem[];
+   298→   298→  ariaLabel: string;
+   299→   299→}) {
+   300→   300→  return (
+   301→   301→    <nav aria-label={ariaLabel} className="bg-ink text-white">
+   302→   302→      <div className="mx-auto flex w-full max-w-7xl items-center gap-x-5 px-4 py-4 md:gap-x-7 md:px-6 md:py-5">
+   303→   303→        <div className="shrink-0">
+   304→   304→          {kicker ? (
+   305→   305→            <p className="font-mono text-[10px] uppercase tracking-[0.3em] text-accent-brand">{kicker}</p>
+   306→   306→          ) : null}
+   307→   307→          <h2 className="font-mono text-lg font-bold uppercase tracking-[0.12em] md:text-xl">{title}</h2>
+   308→   308→        </div>
+   309→   309→        {items.length > 0 ? (
+   310→   310→          <ul className="flex min-w-0 flex-1 items-center justify-end gap-x-5 overflow-x-auto py-1 [scrollbar-width:none] md:gap-x-7 [&::-webkit-scrollbar]:hidden">
+   311→   311→            {items.map((item, i) => (
+   312→   312→              <li key={item.key} className="flex shrink-0 items-center gap-x-5 md:gap-x-7">
+   313→   313→                {i > 0 ? <span aria-hidden className="h-4 w-px shrink-0 bg-white/25" /> : null}
+   314→   314→                <button
+   315→   315→                  type="button"
+   316→   316→                  onClick={item.onSelect}
+   317→   317→                  aria-current={item.accent ? 'true' : undefined}
+   318→   318→                  className={`whitespace-nowrap rounded-sm font-mono text-xs uppercase tracking-[0.18em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-brand md:text-sm ${
+   319→   319→                    item.accent ? 'font-semibold text-accent-brand' : 'text-white/80 hover:text-white'
+   320→   320→                  }`}
+   321→   321→                >
+   322→   322→                  {item.label}
+   323→   323→                </button>
+   324→   324→              </li>
+   325→   325→            ))}
+   326→   326→          </ul>
+   327→   327→        ) : null}
+   328→   328→      </div>
+   329→   329→    </nav>
+   330→   330→  );
+   331→   331→}
+   332→   332→
+   333→   333→// ─── Hero slide builders ───────────────────────────────────────────────
+   334→   334→
+   335→   335→function bannerSlides(banners: PublicBanner[], navigate: (r: WebsiteRoute) => void): Slide[] {
+   336→   336→  return banners.map((b) => {
+   337→   337→    const action = b.ctaLabel
+   338→   338→      ? {
+   339→   339→          label: b.ctaLabel,
+   340→   340→          onSelect: () => navigate(ctaRoute(b.ctaView)),
+   341→   341→        }
+   342→   342→      : undefined;
+   343→   343→    return {
+   344→   344→      key: b.id,
+   345→   345→      image: assetUrl(b.imageUrl),
+   346→   346→      kicker: SHOWROOM.tagline,
+   347→   347→      title: b.title,
+   348→   348→      blurb: b.subtitle ?? 'Visit us at Buddha Chowk, Pokhara.',
+   349→   349→      actions: action ? [action] : undefined,
+   350→   350→    };
+   351→   351→  });
+   352→   352→}
+   353→   353→
+   354→   354→function listingSlides(listings: PublicMotorcycleCard[], navigate: (r: WebsiteRoute) => void): Slide[] {
+   355→   355→  return listings.slice(0, 5).map((l) => ({
+   356→   356→    key: l.id,
+   357→   357→    image: assetUrl(l.images[0] ?? null),
+   358→   358→    kicker: `${l.brand ?? 'CFMoto'} · ${l.year ?? ''}`.trim(),
+   359→   359→    title: l.model ?? 'CFMoto',
+   360→   360→    blurb: l.tagline ?? 'Book a test ride at Buddha Chowk, Pokhara.',
+   361→   361→    actions: [
+   362→   362→      { label: 'Explore the lineup', onSelect: () => navigate({ page: 'motorcycles' }) },
+   363→   363→      { label: 'Book test ride', onSelect: () => navigate({ page: 'test-ride' }), variant: 'outline' as const },
+   364→   364→    ],
+   365→   365→  }));
+   366→   366→}
+   367→   367→
+   368→   368→// ─── Featured-section slide builders ───────────────────────────────────
+   369→   369→
+   370→   370→/** One slide per staff-starred motorcycle listing. */
+   371→   371→function motorcycleSlides(listings: PublicMotorcycleCard[], navigate: (r: WebsiteRoute) => void): Slide[] {
+   372→   372→  return listings.map((l) => {
+   373→   373→    const price = formatPublicPrice(l.price, l.basePrice, l.discountPercent);
+   374→   374→    const priceText = price.final
+   375→   375→      ? price.base
+   376→   376→        ? `${price.final} (was ${price.base})`
+   377→   377→        : price.final
+   378→   378→      : 'Price on request';
+   379→   379→    return {
+   380→   380→      key: l.id,
+   381→   381→      image: assetUrl(l.images[0] ?? null),
+   382→   382→      kicker: [
+   383→   383→        l.brand ?? 'CFMOTO',
+   384→   384→        l.year,
+   385→   385→        l.variant,
+   386→   386→        l.availability === 'AVAILABLE' ? 'Available now' : 'Reserved',
+   387→   387→      ].filter(Boolean).join(' · '),
+   388→   388→      title: l.model ?? 'CFMoto',
+   389→   389→      blurb: [priceText, l.tagline].filter(Boolean).join(' — '),
+   390→   390→      actions: [
+   391→   391→        { label: 'View details', onSelect: () => navigate({ page: 'motorcycle-detail', slug: l.id }) },
+   392→   392→        { label: 'Book test ride', onSelect: () => navigate({ page: 'test-ride', prefillUnitId: l.id }), variant: 'outline' as const },
+   393→   393→      ],
+   394→   394→    };
+   395→   395→  });
+   396→   396→}
+   397→   397→
+   398→   398→/** One slide per staff-starred product (gear & parts). */
+   399→   399→function productSlides(products: PublicProductCard[], navigate: (r: WebsiteRoute) => void): Slide[] {
+   400→   400→  return products.slice(0, 8).map((p) => ({
+   401→   401→    key: p.id,
+   402→   402→    image: assetUrl(p.images[0] ?? null),
+   403→   403→    kicker: [
+   404→   404→      p.itemType === 'SPARE_PART' ? 'Spare part' : 'Accessory',
+   405→   405→      p.brand,
+   406→   406→      p.categoryName,
+   407→   407→    ].filter(Boolean).join(' · '),
+   408→   408→    title: p.name,
+   409→   409→    blurb: [
+   410→   410→      p.price !== null ? formatNpr(p.price) : 'Price on request',
+   411→   411→      p.inStock ? 'In stock' : 'Out of stock',
+   412→   412→    ].join(' · '),
+   413→   413→    actions: [
+   414→   414→      { label: 'View details', onSelect: () => navigate({ page: 'product-detail', slug: p.id }) },
+   415→   415→      { label: 'Enquire now', onSelect: () => navigate({ page: 'contact', productId: p.id }) },
+   416→   416→      {
+   417→   417→        label: p.itemType === 'SPARE_PART' ? 'Shop spare parts' : 'Shop accessories',
+   418→   418→        onSelect: () => navigate(p.itemType === 'SPARE_PART' ? { page: 'parts' } : { page: 'accessories' }),
+   419→   419→        variant: 'outline' as const,
+   420→   420→      },
+   421→   421→    ],
+   422→   422→  }));
+   423→   423→}
+   424→   424→
+   425→   425→/** Showcase slides for the live accessory / spare-part inventory (photo-first). */
+   426→   426→function itemSlides(items: PublicInventoryItem[], page: 'accessories' | 'parts', navigate: (r: WebsiteRoute) => void): Slide[] {
+   427→   427→  const ordered = [...items]
+   428→   428→    .sort((a, b) =>
+   429→   429→      Number(Boolean(b.imageUrl)) - Number(Boolean(a.imageUrl)) ||
+   430→   430→      Number(b.inStock) - Number(a.inStock),
+   431→   431→    )
+   432→   432→    .slice(0, 8);
+   433→   433→  return ordered.map((it) => ({
+   434→   434→    key: it.id,
+   435→   435→    image: assetUrl(it.imageUrl),
+   436→   436→    kicker: [it.categoryName ?? (page === 'parts' ? 'Spare part' : 'Accessory'), it.brandName]
+   437→   437→      .filter(Boolean).join(' · '),
+   438→   438→    title: it.name,
+   439→   439→    blurb: [
+   440→   440→      it.sellingPrice !== null ? formatNpr(it.sellingPrice) : 'Price on request',
+   441→   441→      it.inStock ? (it.qtyOnHand > 0 ? `In stock · ${it.qtyOnHand} available` : 'In stock') : 'Out of stock',
+   442→   442→    ].join(' · '),
+   443→   443→    actions: [
+   444→   444→      { label: 'Enquire now', onSelect: () => navigate({ page: 'contact', productId: it.id }) },
+   445→   445→      {
+   446→   446→        // The catalog page filters by category NAME (its public cards carry
+   447→   447→        // categoryName only), so deep-link with the display name.
+   448→   448→        label: it.categoryName ? `Explore ${it.categoryName}` : 'Browse all',
+   449→   449→        onSelect: () => navigate({ page, category: it.categoryName ?? undefined }),
+   450→   450→        variant: 'outline' as const,
+   451→   451→      },
+   452→   452→    ],
+   453→   453→  }));
+   454→   454→}
+   455→   455→
+   456→   456→// ─── Page ──────────────────────────────────────────────────────────────
+   457→   457→
+   458→   458→export function HomePage() {
+   459→   459→  const { navigate } = useApp();
+   460→   460→  const [home, setHome] = useState<PublicWebsiteHome | null>(null);
+   461→   461→  const [accessories, setAccessories] = useState<PublicInventoryItem[]>([]);
+   462→   462→  const [parts, setParts] = useState<PublicInventoryItem[]>([]);
+   463→   463→  const [loading, setLoading] = useState(true);
+   464→   464→  const [error, setError] = useState<string | null>(null);
+   465→   465→  const [retry, setRetry] = useState(0);
+   466→   466→
+   467→   467→  const load = useCallback(async () => {
+   468→   468→    setLoading(true);
+   469→   469→    setError(null);
+   470→   470→    try {
+   471→   471→      const [h, a, p] = await Promise.all([
+   472→   472→        websiteService.home(),
+   473→   473→        publicService.accessories().catch(() => [] as PublicInventoryItem[]),
+   474→   474→        publicService.spares().catch(() => [] as PublicInventoryItem[]),
+   475→   475→      ]);
+   476→   476→      setHome(h);
+   477→   477→      setAccessories(Array.isArray(a) ? a : []);
+   478→   478→      setParts(Array.isArray(p) ? p : []);
+   479→   479→    } catch (err) {
+   480→   480→      setError(err instanceof Error ? err.message : 'Failed to load content.');
+   481→   481→    } finally {
+   482→   482→      setLoading(false);
+   483→   483→    }
+   484→   484→  }, []);
+   485→   485→
+   486→   486→  useEffect(() => {
+   487→   487→    void load();
+   488→   488→  }, [load, retry]);
+   489→   489→
+   490→   490→  if (loading) return <HomeLoadingState />;
+   491→   491→  if (error || !home) return <HomeErrorPanel message={error ?? 'No content.'} onRetry={() => setRetry((r) => r + 1)} />;
+   492→   492→
+   493→   493→  const banners = home.banners ?? [];
+   494→   494→  const featuredMotorcycles = home.featuredMotorcycles ?? [];
+   495→   495→  const featuredProducts = home.featuredProducts ?? [];
+   496→   496→  const sections = home.sections ?? [];
+   497→   497→
+   498→   498→  // Hero priority: staff banners → featured listings → static ink panel.
+   499→   499→  const heroSlides =
+   500→   500→    banners.length > 0
+   501→   501→      ? bannerSlides(banners, navigate)
+   502→   502→      : featuredMotorcycles.length > 0
+   503→   503→        ? listingSlides(featuredMotorcycles, navigate)
+   504→   504→        : [];
+   505→   505→
+   506→   506→  return (
+   507→   507→    <>
+   508→   508→      {/* ── Hero — staff banners, then featured listings ──────────────── */}
+   509→   509→      {heroSlides.length > 0 ? (
+   510→   510→        <PhotoSlideshow
+   511→   511→          heightClass="h-[540px] md:h-[72vh] md:min-h-[540px]"
+   512→   512→          label="Himalayan Auto highlights"
+   513→   513→          slides={heroSlides}
+   514→   514→        />
+   515→   515→      ) : (
+   516→   516→        <section className="flex min-h-[480px] items-center bg-ink md:min-h-[62vh]">
+   517→   517→          <div className="mx-auto w-full max-w-7xl px-4 py-16 text-center md:px-6">
+   518→   518→            <div className="flex justify-center">
+   519→   519→              <BrandMark />
+   520→   520→            </div>
+   521→   521→            <p className="mt-6 font-mono text-[11px] uppercase tracking-[0.3em] text-accent-brand md:text-xs">
+   522→   522→              {home.settings?.tagline || SHOWROOM.tagline}
+   523→   523→            </p>
+   524→   524→            <h1 className="mx-auto mt-4 max-w-2xl font-serif text-4xl font-bold text-white md:text-6xl">
+   525→   525→              The CFMoto lineup is being updated.
+   526→   526→            </h1>
+   527→   527→            <p className="mx-auto mt-4 max-w-md text-sm leading-relaxed text-white/70">
+   528→   528→              Fresh stock is on its way to Buddha Chowk — talk to the team and we will find the right ride for you.
+   529→   529→            </p>
+   530→   530→            <Button
+   531→   531→              onClick={() => navigate({ page: 'contact' })}
+   532→   532→              className="mt-8 min-h-11 bg-accent-brand px-6 text-white hover:bg-accent-deep"
+   533→   533→            >
+   534→   534→              Contact the showroom
+   535→   535→            </Button>
+   536→   536→          </div>
+   537→   537→        </section>
+   538→   538→      )}
+   539→   539→
+   540→   540→      {/* ── Featured motorcycles — photo slideshow ───────────────────── */}
+   541→   541→      {featuredMotorcycles.length > 0 ? (
+   542→   542→        <>
+   543→   543→          <SectionBar
+   544→   544→            ariaLabel="Featured motorcycles"
+   545→   545→            kicker="Showroom"
+   546→   546→            title="Featured motorcycles"
+   547→   547→            items={[
+   548→   548→              {
+   549→   549→                key: 'view-all',
+   550→   550→                label: 'View all',
+   551→   551→                accent: true,
+   552→   552→                onSelect: () => navigate({ page: 'motorcycles' }),
+   553→   553→              },
+   554→   554→            ]}
+   555→   555→          />
+   556→   556→          <PhotoSlideshow
+   557→   557→            variant="panel"
+   558→   558→            heightClass="h-[520px] md:h-[64vh] md:min-h-[520px]"
+   559→   559→            label="Featured motorcycles"
+   560→   560→            slides={motorcycleSlides(featuredMotorcycles, navigate)}
+   561→   561→          />
+   562→   562→        </>
+   563→   563→      ) : null}
+   564→   564→
+   565→   565→      {/* ── Staff promotional sections (HOME page content) ────────────── */}
+   566→   566→      {sections.length > 0 ? (
+   567→   567→        <section className="border-t border-line bg-mist py-12 md:py-16" aria-label="Promotions">
+   568→   568→          <div className="mx-auto w-full max-w-7xl px-4 md:px-6">
+   569→   569→            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+   570→   570→              {sections.map((s, i) => (
+   571→   571→                <Reveal key={s.id} delay={i * 70}>
+   572→   572→                  <PromoSectionCard section={s} />
+   573→   573→                </Reveal>
+   574→   574→              ))}
+   575→   575→            </div>
+   576→   576→          </div>
+   577→   577→        </section>
+   578→   578→      ) : null}
+   579→   579→
+   580→   580→      {/* ── Featured gear & parts — photo slideshow ──────────────────── */}
+   581→   581→      {featuredProducts.length > 0 ? (
+   582→   582→        <>
+   583→   583→          <SectionBar
+   584→   584→            ariaLabel="Featured gear and parts"
+   585→   585→            kicker="Gear"
+   586→   586→            title="Featured gear & parts"
+   587→   587→            items={[
+   588→   588→              {
+   589→   589→                key: 'all-accessories',
+   590→   590→                label: 'Accessories',
+   591→   591→                accent: true,
+   592→   592→                onSelect: () => navigate({ page: 'accessories' }),
+   593→   593→              },
+   594→   594→              {
+   595→   595→                key: 'all-parts',
+   596→   596→                label: 'Spare parts',
+   597→   597→                onSelect: () => navigate({ page: 'parts' }),
+   598→   598→              },
+   599→   599→            ]}
+   600→   600→          />
+   601→   601→          <PhotoSlideshow
+   602→   602→            variant="panel"
+   603→   603→            heightClass="h-[460px] md:h-[56vh] md:min-h-[460px]"
+   604→   604→            label="Featured gear and parts"
+   605→   605→            slides={productSlides(featuredProducts, navigate)}
+   606→   606→          />
+   607→   607→        </>
+   608→   608→      ) : null}
+   609→   609→
+   610→   610→      {/* ── Accessories showcase — photo slideshow ───────────────────── */}
+   611→   611→      {accessories.length > 0 ? (
+   612→   612→        <>
+   613→   613→          <SectionBar
+   614→   614→            ariaLabel="Accessories"
+   615→   615→            kicker="Gear"
+   616→   616→            title="Accessories"
+   617→   617→            items={[
+   618→   618→              {
+   619→   619→                key: 'all-accessories',
+   620→   620→                label: 'Browse all',
+   621→   621→                accent: true,
+   622→   622→                onSelect: () => navigate({ page: 'accessories' }),
+   623→   623→              },
+   624→   624→            ]}
+   625→   625→          />
+   626→   626→          <PhotoSlideshow
+   627→   627→            variant="panel"
+   628→   628→            heightClass="h-[460px] md:h-[56vh] md:min-h-[460px]"
+   629→   629→            label="Accessories showcase"
+   630→   630→            slides={itemSlides(accessories, 'accessories', navigate)}
+   631→   631→          />
+   632→   632→        </>
+   633→   633→      ) : null}
+   634→   634→
+   635→   635→      {/* ── Spare parts showcase — photo slideshow ───────────────────── */}
+   636→   636→      {parts.length > 0 ? (
+   637→   637→        <>
+   638→   638→          <SectionBar
+   639→   639→            ariaLabel="Spare parts"
+   640→   640→            kicker="Service"
+   641→   641→            title="Spare parts"
+   642→   642→            items={[
+   643→   643→              {
+   644→   644→                key: 'all-parts',
+   645→   645→                label: 'Browse all',
+   646→   646→                accent: true,
+   647→   647→                onSelect: () => navigate({ page: 'parts' }),
+   648→   648→              },
+   649→   649→            ]}
+   650→   650→          />
+   651→   651→          <PhotoSlideshow
+   652→   652→            variant="panel"
+   653→   653→            heightClass="h-[460px] md:h-[56vh] md:min-h-[460px]"
+   654→   654→            label="Spare parts showcase"
+   655→   655→            slides={itemSlides(parts, 'parts', navigate)}
+   656→   656→          />
+   657→   657→        </>
+   658→   658→      ) : null}
+   659→   659→
+   660→   660→      {/* ── Locate us — full-bleed showroom photo ─────────────────────── */}
+   661→   661→      <section
+   662→   662→        aria-label="Locate us"
+   663→   663→        className="group relative h-[500px] w-full overflow-hidden bg-ink md:h-[64vh] md:min-h-[500px]"
+   664→   664→      >
+   665→   665→        <div className="absolute inset-0 transition-transform duration-[1600ms] ease-out group-hover:scale-[1.045]">
+   666→   666→          <SafeImage
+   667→   667→            src="/images/showroom.png"
+   668→   668→            alt={`${SHOWROOM.name} — the showroom at ${SHOWROOM.address}`}
+   669→   669→            className="kenburns-loop h-full w-full object-cover"
+   670→   670→          />
+   671→   671→        </div>
+   672→   672→        <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/45 to-ink/10" aria-hidden />
+   673→   673→        <div className="absolute inset-x-0 bottom-0">
+   674→   674→          <div className="mx-auto w-full max-w-7xl px-4 pb-14 md:px-6 md:pb-16">
+   675→   675→            <p className="border-l-2 border-accent-brand pl-3 font-mono text-[11px] uppercase tracking-[0.3em] text-white/85 md:text-xs">
+   676→   676→              Locate us
+   677→   677→            </p>
+   678→   678→            <h2 className="mt-3 max-w-2xl font-serif text-3xl font-bold text-white md:text-5xl">
+   679→   679→              {home.settings?.siteTitle || SHOWROOM.name}
+   680→   680→            </h2>
+   681→   681→            <ul className="mt-4 flex max-w-3xl flex-wrap items-center gap-x-6 gap-y-2 text-xs text-white/85 md:text-sm">
+   682→   682→              <li className="flex items-center gap-2">
+   683→   683→                <MapPin className="h-4 w-4 shrink-0 text-accent-brand" aria-hidden />
+   684→   684→                <span>{home.settings?.address || SHOWROOM.address}</span>
+   685→   685→              </li>
+   686→   686→              <li className="flex items-center gap-2">
+   687→   687→                <Clock className="h-4 w-4 shrink-0 text-accent-brand" aria-hidden />
+   688→   688→                <span>{SHOWROOM.hours}</span>
+   689→   689→              </li>
+   690→   690→              <li className="flex items-center gap-2">
+   691→   691→                <Phone className="h-4 w-4 shrink-0 text-accent-brand" aria-hidden />
+   692→   692→                <a
+   693→   693→                  href={`tel:${(home.settings?.phone || SHOWROOM.phone).replace(/[^+\d]/g, '')}`}
+   694→   694→                  className="transition-colors hover:text-white hover:underline"
+   695→   695→                >
+   696→   696→                  {home.settings?.phone || SHOWROOM.phone}
+   697→   697→                </a>
+   698→   698→              </li>
+   699→   699→            </ul>
+   700→   700→            <div className="mt-5 flex flex-wrap gap-3">
+   701→   701→              <Button
+   702→   702→                asChild
+   703→   703→                className="min-h-11 bg-accent-brand px-6 text-white hover:bg-accent-deep"
+   704→   704→              >
+   705→   705→                <a href={`tel:${(home.settings?.phone || SHOWROOM.phone).replace(/[^+\d]/g, '')}`}>
+   706→   706→                  <Phone className="h-4 w-4" aria-hidden /> Call the showroom
+   707→   707→                </a>
+   708→   708→              </Button>
+   709→   709→              <Button
+   710→   710→                asChild
+   711→   711→                variant="outline"
+   712→   712→                className="min-h-11 border-white/40 bg-transparent px-6 text-white hover:bg-white/10 hover:text-white"
+   713→   713→              >
+   714→   714→                <a href={SHOWROOM.mapUrl} target="_blank" rel="noreferrer">
+   715→   715→                  Directions
+   716→   716→                </a>
+   717→   717→              </Button>
+   718→   718→            </div>
+   719→   719→          </div>
+   720→   720→        </div>
+   721→   721→      </section>
+   722→   722→      <SectionBar
+   723→   723→        ariaLabel="Locate us"
+   724→   724→        kicker="Find us"
+   725→   725→        title="Locate us"
+   726→   726→        items={[
+   727→   727→          {
+   728→   728→            key: 'locate-showroom',
+   729→   729→            label: 'Open in maps',
+   730→   730→            accent: true,
+   731→   731→            onSelect: () => window.open(SHOWROOM.mapUrl, '_blank', 'noopener,noreferrer'),
+   732→   732→          },
+   733→   733→        ]}
+   734→   734→      />
+   735→   735→
+   736→   736→      {/* ── Test ride band ───────────────────────────────────────────── */}
+   737→   737→      <section className="bg-accent-brand">
+   738→   738→        <div className="mx-auto flex w-full max-w-7xl flex-col items-center justify-between gap-4 px-4 py-10 text-center md:flex-row md:px-6 md:text-left">
+   739→   739→          <div>
+   740→   740→            <h2 className="font-serif text-2xl font-bold text-white md:text-3xl">Ride before you decide.</h2>
+   741→   741→            <p className="mt-1 text-sm text-white/85">Book a free test ride at Buddha Chowk.</p>
+   742→   742→          </div>
+   743→   743→          <Button
+   744→   744→            onClick={() => navigate({ page: 'test-ride' })}
+   745→   745→            className="min-h-11 shrink-0 bg-white px-6 text-ink hover:bg-mist"
+   746→   746→          >
+   747→   747→            Book a test ride
+   748→   748→          </Button>
+   749→   749→        </div>
+   750→   750→      </section>
+   751→   751→    </>
+   752→   752→  );
+   753→   753→}
+   754→   754→
+   755→   755→// ─── Staff promotional section card ────────────────────────────────────
+   756→   756→
+   757→   757→function PromoSectionCard({ section }: { section: PublicSection }) {
+   758→   758→  const { navigate } = useApp();
+   759→   759→  return (
+   760→   760→    <div className="flex h-full flex-col rounded-lg border border-line bg-white p-6">
+   761→   761→      {section.imageUrl ? (
+   762→   762→        <div className="-mx-6 -mt-6 mb-5 overflow-hidden rounded-t-lg">
+   763→   763→          <SafeImage
+   764→   764→            src={assetUrl(section.imageUrl)}
+   765→   765→            alt={section.title}
+   766→   766→            className="aspect-[16/9] w-full object-cover"
+   767→   767→          />
+   768→   768→        </div>
+   769→   769→      ) : null}
+   770→   770→      <h3 className="font-serif text-lg font-semibold text-ink">{section.title}</h3>
+   771→   771→      {section.body ? (
+   772→   772→        <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-[#4c5559]">{section.body}</p>
+   773→   773→      ) : null}
+   774→   774→      {section.ctaLabel ? (
+   775→   775→        <Button
+   776→   776→          onClick={() => navigate(ctaRoute(section.ctaView))}
+   777→   777→          variant="outline"
+   778→   778→          className="mt-4 min-h-10 self-start border-line font-mono text-xs uppercase tracking-[0.18em]"
+   779→   779→        >
+   780→   780→          {section.ctaLabel}
+   781→   781→        </Button>
+   782→   782→      ) : null}
+   783→   783→    </div>
+   784→   784→  );
+   785→   785→}
+   786→   786→
