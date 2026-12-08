@@ -111,7 +111,7 @@ export function MotorcyclesPage({ initialCategory: _initialCategory }: { initial
               <h2 className="mt-3 font-serif text-xl font-semibold text-ink">
                 We couldn&apos;t load the models
               </h2>
-              <p className="mt-1 text-sm text-[#716e66]">{error} — please try again.</p>
+              <p className="mt-1 text-sm text-[#6E6E6E]">{error} — please try again.</p>
               <Button
                 onClick={() => setRetry((r) => r + 1)}
                 className="mt-5 min-h-11 bg-accent-brand px-6 text-white hover:bg-accent-deep"

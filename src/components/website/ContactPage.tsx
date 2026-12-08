@@ -30,7 +30,7 @@ export function ContactPage({ prefillProductId }: { prefillProductId?: string })
       <div className="mx-auto w-full max-w-7xl px-4 md:px-6">
         <p className="font-mono text-xs uppercase tracking-[0.25em] text-accent-brand">CONTACT</p>
         <h1 className="mt-2 font-serif text-3xl font-bold text-ink md:text-4xl">Contact the showroom</h1>
-        <p className="mt-3 max-w-2xl text-sm text-[#716e66] md:text-base">
+        <p className="mt-3 max-w-2xl text-sm text-[#6E6E6E] md:text-base">
           Call, message or drop by Buddha Chowk — we&apos;re happy to help.
         </p>
 

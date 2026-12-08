@@ -133,7 +133,7 @@ export function InquiryForm({
             >
               Thank you — the showroom will call you shortly.
             </p>
-            <p className={cn('mt-1.5 text-sm', dark ? 'text-white/60' : 'text-[#716e66]')}>
+            <p className={cn('mt-1.5 text-sm', dark ? 'text-white/60' : 'text-[#6E6E6E]')}>
               We received your inquiry{phone ? ' and will reach you on' : '.'}{' '}
               {phone ? <span className="font-mono">{normalizePhone(phone)}</span> : null}
             </p>
@@ -158,9 +158,9 @@ export function InquiryForm({
 
   const fieldClasses = dark
     ? 'min-h-11 border-white/15 bg-white/5 text-white placeholder:text-white/40'
-    : 'min-h-11 border-[#c9c5ba] bg-white text-[#1f2a38] placeholder:text-[#716e66]';
+    : 'min-h-11 border-[#E4E4E4] bg-white text-[#2E2E2E] placeholder:text-[#6E6E6E]';
   const labelClasses = dark ? 'text-white/80' : 'text-ink';
-  const hintClasses = dark ? 'text-white/40' : 'text-[#716e66]';
+  const hintClasses = dark ? 'text-white/40' : 'text-[#6E6E6E]';
 
   return (
     <form onSubmit={handleSubmit} noValidate className={cn(compact ? 'space-y-3' : 'space-y-4')}>
@@ -185,7 +185,7 @@ export function InquiryForm({
           </h3>
         ) : null}
         {blurb ? (
-          <p className={cn('text-sm leading-relaxed', dark ? 'text-white/60' : 'text-[#716e66]')}>{blurb}</p>
+          <p className={cn('text-sm leading-relaxed', dark ? 'text-white/60' : 'text-[#6E6E6E]')}>{blurb}</p>
         ) : null}
       </div>
 
@@ -227,7 +227,7 @@ export function InquiryForm({
           {errors.phone ? (
             <FieldError dark={dark}>{errors.phone}</FieldError>
           ) : (
-            <p className={cn('text-xs', dark ? 'text-white/50' : 'text-[#716e66]')}>
+            <p className={cn('text-xs', dark ? 'text-white/50' : 'text-[#6E6E6E]')}>
               Mobile or landline — we call you back.
             </p>
           )}
@@ -266,7 +266,7 @@ export function InquiryForm({
           onChange={(e) => setMessage(e.target.value)}
           aria-required="true"
           aria-invalid={Boolean(errors.message)}
-          className={cn(dark ? 'border-white/15 bg-white/5 text-white placeholder:text-white/40' : 'border-[#c9c5ba] bg-white text-[#1f2a38] placeholder:text-[#716e66]')}
+          className={cn(dark ? 'border-white/15 bg-white/5 text-white placeholder:text-white/40' : 'border-[#E4E4E4] bg-white text-[#2E2E2E] placeholder:text-[#6E6E6E]')}
         />
         {errors.message ? <FieldError dark={dark}>{errors.message}</FieldError> : null}
       </div>

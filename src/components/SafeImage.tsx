@@ -24,7 +24,7 @@ export function SafeImage({ src, alt, className, fallbackClassName, loading = 'l
         role="img"
         aria-label={alt}
         className={cn(
-          'flex items-center justify-center bg-gradient-to-br from-[#2e4055] via-[#233140] to-[#1f2a38]',
+          'flex items-center justify-center bg-gradient-to-br from-[#3D3D3D] via-[#2E2E2E] to-[#232323]',
           className,
           fallbackClassName,
         )}

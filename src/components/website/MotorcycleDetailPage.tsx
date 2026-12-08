@@ -66,7 +66,7 @@ function chaptersFor(d: PublicMotorcycleDetail): Chapter[] {
 }
 
 function swatchFor(color: WebsiteColorOption): string {
-  return color.hex && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(color.hex) ? color.hex : '#8e8c85';
+  return color.hex && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(color.hex) ? color.hex : '#9C9C9C';
 }
 
 function availabilityPill(availability: string): { label: string; tone: string } {
@@ -295,7 +295,7 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
             loading="eager"
           />
         ) : (
-          <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#2e4055] via-[#233140] to-[#1f2a38]">
+          <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#3D3D3D] via-[#2E2E2E] to-[#232323]">
             <span className="scale-125 opacity-30 md:scale-150" aria-hidden>
               <BrandMarkWatermark />
             </span>
