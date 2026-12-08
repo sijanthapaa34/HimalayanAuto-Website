@@ -186,6 +186,7 @@ export function ProductsPage({
                   key={p.id}
                   item={p}
                   onOpen={(item) => navigate({ page: 'product-detail', slug: item.id })}
+                  onEnquire={(item) => navigate({ page: 'contact', productId: item.id })}
                 />
               ))}
             </div>

@@ -36,7 +36,6 @@ import type {
   WebsiteColorOption,
   WebsiteFeatureItem,
   WebsiteGroupedSpecRow,
-  WebsiteSpecRow,
 } from '@/lib/backend/types';
 import { formatNpr } from '@/lib/format';
 import { SHOWROOM } from '@/lib/site-identity';
@@ -47,6 +46,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { InquiryForm } from '@/components/website/InquiryForm';
 import { Reveal } from '@/components/website/Reveal';
+import { MotorcycleListingCard } from '@/components/website/MotorcycleCard';
 
 type LoadState = 'loading' | 'ready' | 'error' | 'not-found';
 
@@ -337,7 +337,9 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
                 &ldquo;{detail.tagline}&rdquo;
               </p>
             ) : null}
-            <div className="mt-6 flex flex-wrap items-center gap-x-8 gap-y-3">
+            {/* Price + availability — the second-most prominent line on the
+                page, immediately under the name/tagline. */}
+            <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3">
               <span
                 className={cn(
                   'inline-flex items-center rounded-full px-3 py-1 text-xs font-medium',
@@ -351,15 +353,45 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
                 <p className="font-mono text-sm text-white/50 line-through">{basePriceLine}</p>
               ) : null}
               {priceLine ? (
-                <p className="font-mono text-sm font-semibold text-accent-brand md:text-base">{priceLine}</p>
+                <p className="font-mono text-2xl font-bold tracking-tight text-accent-brand md:text-3xl">
+                  {priceLine}
+                </p>
               ) : (
-                <p className="font-mono text-sm text-white/60">Price on request</p>
+                <p className="font-mono text-xl font-semibold text-white/70">Price on request</p>
               )}
               {detail.discountPercent > 0 ? (
                 <span className="rounded bg-accent-brand px-2 py-1 font-mono text-[10px] font-bold tracking-[0.15em] text-ink uppercase">
                   {detail.discountPercent}% off
                 </span>
               ) : null}
+            </div>
+            {/* Primary actions — test ride and enquiry right at the top. */}
+            <div className="mt-7 flex flex-wrap gap-3">
+              <Button
+                onClick={() => navigate({ page: 'test-ride', prefillUnitId: detail.id })}
+                className="min-h-12 bg-accent-brand px-7 text-ink hover:bg-accent-deep"
+              >
+                <CalendarClock className="h-4 w-4" aria-hidden />
+                Book a test ride
+              </Button>
+              <Button
+                onClick={() => scrollToInquiry()}
+                variant="outline"
+                className="min-h-12 border-white/40 bg-transparent px-6 text-white hover:border-white hover:bg-white/10 hover:text-white"
+              >
+                <MessagesSquare className="h-4 w-4" aria-hidden />
+                Ask a question
+              </Button>
+              <Button
+                asChild
+                variant="ghost"
+                className="min-h-12 px-4 text-white/80 hover:bg-white/10 hover:text-white"
+              >
+                <a href={SHOWROOM.phoneHref}>
+                  <Phone className="h-4 w-4" aria-hidden />
+                  {SHOWROOM.phone}
+                </a>
+              </Button>
             </div>
           </Reveal>
         </section>
@@ -475,11 +507,14 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
               <div className="mt-10 grid gap-4 md:grid-cols-2">
                 {gallery.map((img, i) => (
                   <Reveal key={`${img}-${i}`} delay={Math.min(i, 4) * 70} className={cn(i === 0 && 'md:col-span-2')}>
-                    <div className="overflow-hidden rounded-xl border border-line shadow-sm">
+                    <div className="group overflow-hidden rounded-xl border border-line shadow-sm">
                       <SafeImage
                         src={assetUrl(img)}
                         alt={`${name} — design photo ${i + 1}`}
-                        className={cn('w-full object-cover', i === 0 ? 'aspect-[21/9]' : 'aspect-[16/10]')}
+                        className={cn(
+                          'w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]',
+                          i === 0 ? 'aspect-[16/10] md:aspect-[21/10]' : 'aspect-[4/3]',
+                        )}
                       />
                     </div>
                   </Reveal>
@@ -628,22 +663,27 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
                   The fine print, front and centre.
                 </h2>
               </Reveal>
-              <div className="mt-10 space-y-10">
+              <div className="mt-10 space-y-5">
                 {specGroups(detail.techSpecs).map(([group, rows]) => (
                   <Reveal key={group}>
-                    <h3 className="font-mono text-sm font-bold uppercase tracking-[0.2em] text-ink/60">
-                      {group}
-                    </h3>
-                    <dl className="mt-4 divide-y divide-ink/10 border-t border-ink/10">
-                      {rows.map((row, i) => (
-                        <div key={`${row.label}-${i}`} className="grid grid-cols-1 gap-1 py-3.5 sm:grid-cols-[minmax(0,14rem)_1fr] sm:gap-6">
-                          <dt className="font-mono text-xs uppercase tracking-[0.15em] text-ink/55">
-                            {row.label}
-                          </dt>
-                          <dd className="text-sm font-medium text-ink">{row.value}</dd>
-                        </div>
-                      ))}
-                    </dl>
+                    <div className="rounded-xl border border-line bg-white p-6 shadow-sm md:p-8">
+                      <h3 className="font-mono text-sm font-bold uppercase tracking-[0.2em] text-accent-strong">
+                        {group}
+                      </h3>
+                      <dl className="mt-4 grid gap-x-10 sm:grid-cols-2">
+                        {rows.map((row, i) => (
+                          <div
+                            key={`${row.label}-${i}`}
+                            className="flex flex-col gap-1 border-b border-line/70 py-3 last:border-0"
+                          >
+                            <dt className="font-mono text-[11px] uppercase tracking-[0.15em] text-ink/50">
+                              {row.label}
+                            </dt>
+                            <dd className="text-sm font-medium text-ink">{row.value}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </div>
                   </Reveal>
                 ))}
               </div>
@@ -682,7 +722,7 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
                   </div>
                   <a
                     href={SHOWROOM.phoneHref}
-                    className="inline-flex min-h-11 shrink-0 items-center gap-2.5 rounded-none border border-line bg-white px-5 font-mono text-xs font-bold tracking-[0.2em] text-ink uppercase transition-colors hover:border-accent-brand hover:bg-accent-wash"
+                    className="inline-flex min-h-11 shrink-0 items-center gap-2.5 rounded-md border border-line bg-white px-5 font-mono text-xs font-bold tracking-[0.2em] text-ink uppercase transition-colors hover:border-accent-strong hover:bg-accent-wash"
                   >
                     <Phone className="h-4 w-4" aria-hidden />
                     {SHOWROOM.phone}
@@ -739,7 +779,7 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
                 <Button
                   onClick={() => navigate({ page: 'motorcycles' })}
                   variant="outline"
-                  className="min-h-11 rounded-none border-line bg-transparent font-mono text-xs font-bold tracking-[0.2em] text-ink uppercase hover:bg-accent-wash hover:text-ink"
+                  className="min-h-11 border-line bg-transparent px-5 text-ink hover:bg-accent-wash hover:text-ink"
                 >
                   View all models
                 </Button>
@@ -747,7 +787,7 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
               <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
                 {related.map((l, i) => (
                   <Reveal key={l.id} delay={i * 90} className="h-full">
-                    <RelatedCard listing={l} onOpen={() => navigate({ page: 'motorcycle-detail', slug: l.id })} />
+                    <MotorcycleListingCard listing={l} />
                   </Reveal>
                 ))}
               </div>
@@ -834,7 +874,7 @@ function SiblingRow({
             onBook();
           }}
           size="sm"
-          className="min-h-10 rounded-none bg-accent-brand px-4 font-mono text-[11px] font-bold tracking-[0.18em] text-ink uppercase hover:bg-accent-deep"
+          className="min-h-10 bg-accent-brand px-4 text-ink hover:bg-accent-deep"
         >
           <CalendarClock className="h-4 w-4" aria-hidden />
           Book test ride
@@ -844,47 +884,7 @@ function SiblingRow({
   );
 }
 
-// ─── Related card — other listings from the published list ────────────────
-
-function RelatedCard({ listing, onOpen }: { listing: PublicMotorcycleCard; onOpen: () => void }) {
-  const name = [listing.brand, listing.model].filter(Boolean).join(' ');
-  return (
-    <article
-      role="button"
-      tabIndex={0}
-      aria-label={`View details for ${name}`}
-      onClick={onOpen}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          onOpen();
-        }
-      }}
-      className="group flex h-full cursor-pointer flex-col overflow-hidden rounded-lg border border-line bg-white transition duration-200 hover:-translate-y-0.5 hover:border-accent-brand hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-brand focus-visible:ring-offset-2"
-    >
-      <div className="overflow-hidden">
-        <SafeImage
-          src={assetUrl(listing.images[0] ?? null)}
-          alt={name}
-          className="aspect-[16/10] w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-        />
-      </div>
-      <div className="flex flex-1 flex-col gap-2 p-4">
-        <p className="text-[10px] tracking-[0.25em] text-ink/50 uppercase">
-          {listing.brand ?? 'CFMoto'} · {listing.year ?? ''}
-        </p>
-        <h3 className="font-mono text-base font-bold tracking-tight text-ink uppercase">
-          {(listing.model ?? '').toUpperCase()}
-        </h3>
-        <p className="font-mono text-sm font-semibold text-ink">
-          {listing.price !== null ? formatNpr(listing.price) : 'Price on request'}
-        </p>
-      </div>
-    </article>
-  );
-}
-
-/** Large decorative brand lockup for the photo-less hero fallback. */
+// ─── Large decorative brand lockup for the photo-less hero fallback. ──────
 function BrandMarkWatermark() {
   return (
     <span className="flex flex-col items-center gap-6">

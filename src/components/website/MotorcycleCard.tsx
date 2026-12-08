@@ -58,13 +58,13 @@ export function MotorcycleListingCard({
           open();
         }
       }}
-      className="group flex cursor-pointer flex-col overflow-hidden rounded-lg border border-line bg-white transition duration-200 hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-brand focus-visible:ring-offset-2"
+      className="group flex h-full cursor-pointer flex-col overflow-hidden rounded-xl border border-line bg-white shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-brand focus-visible:ring-offset-2"
     >
       <div className="relative overflow-hidden">
         <SafeImage
           src={assetUrl(cover)}
           alt={label}
-          className="aspect-[4/3] w-full object-cover transition-transform duration-300 group-hover:scale-[1.02] group-hover:animate-[kenburns_12s_ease-out_forwards]"
+          className="aspect-[4/3] w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
         />
         {priceLine.percent > 0 ? (
           <span className="absolute left-3 top-3 rounded bg-accent-brand px-2 py-1 font-mono text-[10px] font-bold tracking-[0.15em] text-ink uppercase">
@@ -107,17 +107,32 @@ export function MotorcycleListingCard({
           <span className="text-xs text-[#687780]">
             {listing.availability === 'AVAILABLE' ? 'Available now' : 'Reserved — more coming'}
           </span>
-          <Button
-            size="sm"
-            variant="outline"
-            className="min-h-9"
-            onClick={(e) => {
-              e.stopPropagation();
-              open();
-            }}
-          >
-            View details
-          </Button>
+          <span className="flex items-center gap-1.5">
+            {listing.availability === 'AVAILABLE' ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                className="min-h-9 px-2.5 text-xs text-accent-strong hover:bg-accent-wash hover:text-accent-strong"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  navigate({ page: 'test-ride', prefillUnitId: listing.id });
+                }}
+              >
+                Test ride
+              </Button>
+            ) : null}
+            <Button
+              size="sm"
+              variant="outline"
+              className="min-h-9 px-3 text-xs"
+              onClick={(e) => {
+                e.stopPropagation();
+                open();
+              }}
+            >
+              Details
+            </Button>
+          </span>
         </div>
       </div>
     </article>

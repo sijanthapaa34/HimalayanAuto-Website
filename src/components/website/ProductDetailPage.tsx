@@ -142,32 +142,33 @@ export function ProductDetailPage({ slug }: { slug: string }) {
 
   return (
     <article>
-      {/* ── Ink breadcrumb band ─────────────────────────────────────────── */}
+      {/* ── Compact title band — back link, type/SKU kicker and the product
+          name, without eating into the shopping view below. ───────────── */}
       <section className="border-b border-line bg-mist text-ink">
-        <div className="mx-auto w-full max-w-7xl px-4 pb-8 pt-6 md:px-6 md:pb-10 md:pt-8">
+        <div className="mx-auto w-full max-w-7xl px-4 pb-6 pt-4 md:px-6 md:pb-7 md:pt-5">
           <button
             type="button"
             onClick={() => navigate({ page: backPage })}
-            className="inline-flex min-h-11 items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.25em] text-ink/55 outline-none transition-colors hover:text-accent-strong focus-visible:ring-2 focus-visible:ring-accent-brand"
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-md font-mono text-[11px] uppercase tracking-[0.25em] text-ink/55 outline-none transition-colors hover:text-accent-strong focus-visible:ring-2 focus-visible:ring-accent-brand"
           >
             <ChevronLeft className="h-4 w-4" aria-hidden />
             {backLabel}
           </button>
-          <p className="mt-5 font-mono text-[11px] uppercase tracking-[0.3em] text-accent-strong md:text-xs">
+          <p className="mt-3 font-mono text-[11px] uppercase tracking-[0.3em] text-accent-strong md:text-xs">
             {isAccessory ? 'Accessory' : 'Spare part'} · SKU {product.sku}
           </p>
-          <h1 className="mt-3 max-w-3xl font-serif text-3xl font-bold leading-tight break-words sm:text-4xl md:text-5xl">
+          <h1 className="mt-2 max-w-3xl font-serif text-2xl font-bold leading-tight break-words sm:text-3xl md:text-4xl">
             {product.name}
           </h1>
         </div>
       </section>
 
       {/* ── Gallery + buy info ──────────────────────────────────────────── */}
-      <section className="bg-page py-10 md:py-14">
+      <section className="bg-page py-8 md:py-12">
         <div className="mx-auto grid w-full max-w-7xl gap-8 px-4 md:px-6 lg:grid-cols-2 lg:gap-12">
-          {/* Photos */}
-          <div className="flex flex-col gap-3">
-            <div className="overflow-hidden rounded-lg border border-line bg-mist">
+          {/* Photos — sticky so tall spec lists never outpace the imagery */}
+          <div className="flex flex-col gap-3 self-start lg:sticky lg:top-20">
+            <div className="group relative overflow-hidden rounded-xl border border-line bg-mist shadow-sm">
               {current ? (
                 <SafeImage
                   key={current}
@@ -175,7 +176,7 @@ export function ProductDetailPage({ slug }: { slug: string }) {
                   alt={`${product.name} — photo ${Math.min(photo, images.length - 1) + 1}`}
                   loading="eager"
                   className={cn(
-                    'aspect-square w-full object-cover',
+                    'aspect-square w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]',
                     !product.inStock && 'grayscale',
                   )}
                 />
@@ -185,9 +186,14 @@ export function ProductDetailPage({ slug }: { slug: string }) {
                   <span className="font-mono text-xs uppercase tracking-[0.2em]">No photo yet</span>
                 </div>
               )}
+              {images.length > 1 ? (
+                <span className="absolute bottom-3 right-3 rounded-full bg-ink/70 px-2.5 py-1 font-mono text-[10px] tracking-[0.15em] text-white">
+                  {Math.min(photo, images.length - 1) + 1} / {images.length}
+                </span>
+              ) : null}
             </div>
             {images.length > 1 ? (
-              <div className="flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              <div className="flex gap-2.5 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 {images.map((img, i) => (
                   <button
                     key={img + i}
@@ -196,8 +202,10 @@ export function ProductDetailPage({ slug }: { slug: string }) {
                     aria-label={`Show photo ${i + 1} of ${product.name}`}
                     aria-current={i === photo ? 'true' : undefined}
                     className={cn(
-                      'h-16 w-16 shrink-0 overflow-hidden rounded-md border outline-none transition focus-visible:ring-2 focus-visible:ring-accent-brand',
-                      i === photo ? 'border-accent-brand' : 'border-line opacity-70 hover:opacity-100',
+                      'h-20 w-20 shrink-0 overflow-hidden rounded-lg border-2 outline-none transition duration-200 focus-visible:ring-2 focus-visible:ring-accent-brand',
+                      i === photo
+                        ? 'border-accent-strong opacity-100 shadow-sm'
+                        : 'border-line opacity-70 hover:opacity-100',
                     )}
                   >
                     <SafeImage src={assetUrl(img)} alt="" className="h-full w-full object-cover" />
@@ -215,8 +223,8 @@ export function ProductDetailPage({ slug }: { slug: string }) {
               {product.subcategoryName ? ` / ${product.subcategoryName}` : ''}
             </p>
 
-            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <span className="font-mono text-3xl font-bold text-ink">
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1.5">
+              <span className="font-mono text-3xl font-bold tracking-tight text-ink md:text-4xl">
                 {product.price !== null ? formatNpr(product.price) : 'Price on request'}
               </span>
               {pct > 0 && product.price !== null ? (
@@ -224,7 +232,7 @@ export function ProductDetailPage({ slug }: { slug: string }) {
                   <span className="font-mono text-sm text-[#97A5AE] line-through">
                     {formatNpr(base!)}
                   </span>
-                  <span className="rounded bg-accent-brand px-2 py-0.5 font-mono text-xs font-bold text-ink">
+                  <span className="rounded bg-accent-brand px-2 py-1 font-mono text-xs font-bold text-ink">
                     -{pct}%
                   </span>
                 </>
@@ -234,10 +242,11 @@ export function ProductDetailPage({ slug }: { slug: string }) {
             <div className="flex flex-wrap items-center gap-2">
               <span
                 className={cn(
-                  'rounded-full px-3 py-1 text-xs font-medium',
-                  product.inStock ? 'bg-[#5c7f62]/10 text-[#4f7254]' : 'bg-ink/5 text-[#687780]',
+                  'inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium',
+                  product.inStock ? 'bg-ok/10 text-ok' : 'bg-ink/5 text-[#687780]',
                 )}
               >
+                <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-current" />
                 {product.inStock ? 'In stock' : 'Out of stock'}
               </span>
               {product.warrantyMonths ? (
@@ -259,15 +268,19 @@ export function ProductDetailPage({ slug }: { slug: string }) {
               </div>
             ) : null}
 
-            <div className="mt-auto flex flex-wrap gap-3 border-t border-line pt-6">
+            <div className="mt-auto flex flex-col gap-3 border-t border-line pt-6 sm:flex-row sm:flex-wrap">
               <Button
                 onClick={() => navigate({ page: 'contact', productId: product.id })}
-                className="min-h-11 bg-accent-brand px-5 text-ink hover:bg-accent-deep"
+                className="min-h-12 flex-1 bg-accent-brand px-6 text-ink hover:bg-accent-deep sm:flex-none sm:px-7"
               >
                 <MessagesSquare className="h-4 w-4" aria-hidden /> Enquire about this{' '}
                 {isAccessory ? 'accessory' : 'part'}
               </Button>
-              <Button asChild variant="outline" className="min-h-11 border-line px-5">
+              <Button
+                asChild
+                variant="outline"
+                className="min-h-12 border-ink/25 bg-transparent px-5 text-ink hover:border-ink hover:bg-ink hover:text-white"
+              >
                 <a href={SHOWROOM.phoneHref}>
                   <Phone className="h-4 w-4" aria-hidden /> {SHOWROOM.phone}
                 </a>
@@ -281,7 +294,7 @@ export function ProductDetailPage({ slug }: { slug: string }) {
       {attributes.length > 0 ? (
         <section className="bg-mist py-10 md:py-14" aria-labelledby="product-attributes">
           <div className="mx-auto w-full max-w-7xl px-4 md:px-6">
-            <div className="mx-auto max-w-3xl rounded-lg border border-line bg-white p-5 md:p-8">
+            <div className="mx-auto max-w-3xl rounded-xl border border-line bg-white p-5 shadow-sm md:p-8">
               <h2
                 id="product-attributes"
                 className="font-mono text-sm font-bold uppercase tracking-[0.3em] text-ink"
@@ -296,13 +309,13 @@ export function ProductDetailPage({ slug }: { slug: string }) {
                   <tr className="border-b border-line">
                     <th
                       scope="col"
-                      className="w-2/5 py-2.5 text-left font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#687780]"
+                      className="w-2/5 py-2.5 text-left font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-accent-strong"
                     >
                       Attribute
                     </th>
                     <th
                       scope="col"
-                      className="py-2.5 text-left font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#687780]"
+                      className="py-2.5 text-left font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-accent-strong"
                     >
                       Value
                     </th>
