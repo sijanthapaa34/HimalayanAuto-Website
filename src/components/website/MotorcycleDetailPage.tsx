@@ -295,7 +295,7 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
             loading="eager"
           />
         ) : (
-          <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#3a434b] via-[#2a323a] to-[#211f1c]">
+          <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#2e4055] via-[#233140] to-[#1f2a38]">
             <span className="scale-125 opacity-30 md:scale-150" aria-hidden>
               <BrandMarkWatermark />
             </span>

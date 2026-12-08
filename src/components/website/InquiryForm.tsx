@@ -158,7 +158,7 @@ export function InquiryForm({
 
   const fieldClasses = dark
     ? 'min-h-11 border-white/15 bg-white/5 text-white placeholder:text-white/40'
-    : 'min-h-11 border-[#c5cdd1] bg-white text-[#211f1c] placeholder:text-[#716e66]';
+    : 'min-h-11 border-[#c9c5ba] bg-white text-[#1f2a38] placeholder:text-[#716e66]';
   const labelClasses = dark ? 'text-white/80' : 'text-ink';
   const hintClasses = dark ? 'text-white/40' : 'text-[#716e66]';
 
@@ -266,7 +266,7 @@ export function InquiryForm({
           onChange={(e) => setMessage(e.target.value)}
           aria-required="true"
           aria-invalid={Boolean(errors.message)}
-          className={cn(dark ? 'border-white/15 bg-white/5 text-white placeholder:text-white/40' : 'border-[#c5cdd1] bg-white text-[#211f1c] placeholder:text-[#716e66]')}
+          className={cn(dark ? 'border-white/15 bg-white/5 text-white placeholder:text-white/40' : 'border-[#c9c5ba] bg-white text-[#1f2a38] placeholder:text-[#716e66]')}
         />
         {errors.message ? <FieldError dark={dark}>{errors.message}</FieldError> : null}
       </div>
