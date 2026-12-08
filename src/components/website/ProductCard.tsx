@@ -75,6 +75,13 @@ export function ProductCard({
           {item.warrantyMonths ? (
             <span className="text-[11px] font-medium text-[#687780]">· {item.warrantyMonths}-mo warranty</span>
           ) : null}
+          {/* Availability: out-of-stock items carry the dark overlay badge on
+              the photo; in-stock ones get this quiet confirmation line. */}
+          {item.inStock ? (
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#687780]">
+              <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-ok" /> In stock
+            </span>
+          ) : null}
         </div>
         <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-3">
           {item.categoryName ? (

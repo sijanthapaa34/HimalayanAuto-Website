@@ -55,6 +55,16 @@ export const websiteService = {
 
   /** One visible product's detail. */
   productDetail: (id: string) => backendGet<PublicProductDetail>(`/api/public/website/products/${id}`),
+
+  /**
+   * Scored related products for one product (accessories ↔ accessories,
+   * spare parts ↔ spare parts). The backend ranks by fitment-model overlap,
+   * category / subcategory affinity and brand, never returns the product
+   * itself or known-incompatible items, and drops zero-relevance candidates
+   * — an empty array simply means "hide the section".
+   */
+  relatedProducts: (id: string, limit = 8) =>
+    backendGet<PublicProductCard[]>(`/api/public/website/products/${id}/related`, { limit }),
 };
 
 // Re-export types used by components.

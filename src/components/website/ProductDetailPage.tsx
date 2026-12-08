@@ -11,7 +11,8 @@
 //
 // Structure: ink breadcrumb band (back to Accessories / Spare parts), photo
 // gallery with thumbnails + the buy-info column (price, stock, warranty,
-// description, reserve CTAs), a full-width Product Attributes table and a
+// description, reserve CTAs), a full-width Product Attributes table, the
+// related-products band (scored server-side; hidden when empty) and a
 // cross-links band. No cart — customers reserve via inquiry or phone.
 
 import { useEffect, useState } from 'react';
@@ -31,6 +32,7 @@ import { formatNpr } from '@/lib/format';
 import { SHOWROOM } from '@/lib/site-identity';
 import { useApp } from '@/components/providers/AppProvider';
 import { SafeImage } from '@/components/SafeImage';
+import { RelatedProducts } from '@/components/website/RelatedProducts';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
@@ -336,6 +338,16 @@ export function ProductDetailPage({ slug }: { slug: string }) {
           </div>
         </section>
       ) : null}
+
+      {/* ── Related products — same type, scored server-side on fitment /
+          category / brand affinity. Hides itself when nothing relevant
+          exists, so it sits between the attributes table and the
+          cross-links band only when there is something worth showing. ── */}
+      <RelatedProducts
+        productId={product.id}
+        itemType={product.itemType}
+        categoryName={product.categoryName}
+      />
 
       {/* ── Cross-links band ────────────────────────────────────────────── */}
       <section className="border-y border-line bg-white py-10 text-ink md:py-12">
