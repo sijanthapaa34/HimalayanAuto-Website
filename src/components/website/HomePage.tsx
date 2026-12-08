@@ -1,9 +1,11 @@
 'use client';
 
-// Public landing page — dark editorial layout driven entirely by staff-
+// Public landing page — soft-sky editorial layout driven entirely by staff-
 // managed website content (Spring backend, GET /api/public/website/home):
 //   • Hero SLIDESHOW — staff hero banners first; falls back to the featured
 //     motorcycle listings, then to a static ink panel when nothing is live.
+//     The hero stays cinematic: full-bleed dark photography with elegant
+//     text overlays (the one deliberately dark surface on the site).
 //   • "Featured motorcycles" — full-bleed photo SLIDESHOW of the staff-
 //     starred listings (same cinematic style as the hero).
 //   • "Featured gear & parts" — photo SLIDESHOW of staff-starred products.
@@ -56,10 +58,10 @@ function HomeErrorPanel({ message, onRetry }: HomeErrorPanelProps) {
       <div className="mx-auto flex max-w-md flex-col items-center rounded-lg border border-line bg-mist p-8 text-center">
         <TriangleAlert className="h-8 w-8 text-warn" aria-hidden />
         <h1 className="mt-3 font-serif text-xl font-semibold text-ink">We couldn&apos;t load the showroom</h1>
-        <p className="mt-1 text-sm text-[#6E6E6E]">{message} — please check your connection and try again.</p>
+        <p className="mt-1 text-sm text-[#687780]">{message} — please check your connection and try again.</p>
         <Button
           onClick={onRetry}
-          className="mt-5 min-h-11 bg-accent-brand px-6 text-white hover:bg-accent-deep"
+          className="mt-5 min-h-11 bg-accent-brand px-6 text-ink hover:bg-accent-deep"
         >
           Try again
         </Button>
@@ -70,12 +72,12 @@ function HomeErrorPanel({ message, onRetry }: HomeErrorPanelProps) {
 
 function HomeLoadingState() {
   return (
-    <div aria-hidden className="bg-ink">
-      <Skeleton className="h-[540px] w-full rounded-none bg-white/10 md:h-[72vh] md:min-h-[540px]" />
+    <div aria-hidden className="bg-page">
+      <Skeleton className="h-[540px] w-full rounded-none bg-accent-wash md:h-[72vh] md:min-h-[540px]" />
       <div className="mx-auto w-full max-w-7xl px-4 py-12 md:px-6 md:py-16">
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {[0, 1, 2, 3, 4, 5].map((i) => (
-            <Skeleton key={i} className="h-80 rounded-lg bg-white/10" />
+            <Skeleton key={i} className="h-80 rounded-lg bg-accent-wash" />
           ))}
         </div>
       </div>
@@ -225,7 +227,7 @@ function PhotoSlideshow({ slides, heightClass, label, variant = 'hero' }: {
                       <Button
                         key={action.label}
                         onClick={action.onSelect}
-                        className="min-h-11 bg-accent-brand px-6 text-white hover:bg-accent-deep"
+                        className="min-h-11 bg-accent-brand px-6 text-ink hover:bg-accent-deep"
                       >
                         {action.label}
                       </Button>
@@ -298,11 +300,11 @@ function SectionBar({
   ariaLabel: string;
 }) {
   return (
-    <nav aria-label={ariaLabel} className="bg-ink text-white">
+    <nav aria-label={ariaLabel} className="border-y border-line bg-accent-wash text-ink">
       <div className="mx-auto flex w-full max-w-7xl items-center gap-x-5 px-4 py-4 md:gap-x-7 md:px-6 md:py-5">
         <div className="shrink-0">
           {kicker ? (
-            <p className="font-mono text-[10px] uppercase tracking-[0.3em] text-accent-brand">{kicker}</p>
+            <p className="font-mono text-[10px] uppercase tracking-[0.3em] text-accent-strong">{kicker}</p>
           ) : null}
           <h2 className="font-mono text-lg font-bold uppercase tracking-[0.12em] md:text-xl">{title}</h2>
         </div>
@@ -310,13 +312,13 @@ function SectionBar({
           <ul className="flex min-w-0 flex-1 items-center justify-end gap-x-5 overflow-x-auto py-1 [scrollbar-width:none] md:gap-x-7 [&::-webkit-scrollbar]:hidden">
             {items.map((item, i) => (
               <li key={item.key} className="flex shrink-0 items-center gap-x-5 md:gap-x-7">
-                {i > 0 ? <span aria-hidden className="h-4 w-px shrink-0 bg-white/25" /> : null}
+                {i > 0 ? <span aria-hidden className="h-4 w-px shrink-0 bg-ink/15" /> : null}
                 <button
                   type="button"
                   onClick={item.onSelect}
                   aria-current={item.accent ? 'true' : undefined}
                   className={`whitespace-nowrap rounded-sm font-mono text-xs uppercase tracking-[0.18em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-brand md:text-sm ${
-                    item.accent ? 'font-semibold text-accent-brand' : 'text-white/80 hover:text-white'
+                    item.accent ? 'font-semibold text-accent-strong' : 'text-ink/65 hover:text-ink'
                   }`}
                 >
                   {item.label}
@@ -529,7 +531,7 @@ export function HomePage() {
             </p>
             <Button
               onClick={() => navigate({ page: 'contact' })}
-              className="mt-8 min-h-11 bg-accent-brand px-6 text-white hover:bg-accent-deep"
+              className="mt-8 min-h-11 bg-accent-brand px-6 text-ink hover:bg-accent-deep"
             >
               Contact the showroom
             </Button>
@@ -700,7 +702,7 @@ export function HomePage() {
             <div className="mt-5 flex flex-wrap gap-3">
               <Button
                 asChild
-                className="min-h-11 bg-accent-brand px-6 text-white hover:bg-accent-deep"
+                className="min-h-11 bg-accent-brand px-6 text-ink hover:bg-accent-deep"
               >
                 <a href={`tel:${(home.settings?.phone || SHOWROOM.phone).replace(/[^+\d]/g, '')}`}>
                   <Phone className="h-4 w-4" aria-hidden /> Call the showroom
@@ -737,12 +739,12 @@ export function HomePage() {
       <section className="bg-accent-brand">
         <div className="mx-auto flex w-full max-w-7xl flex-col items-center justify-between gap-4 px-4 py-10 text-center md:flex-row md:px-6 md:text-left">
           <div>
-            <h2 className="font-serif text-2xl font-bold text-white md:text-3xl">Ride before you decide.</h2>
-            <p className="mt-1 text-sm text-white/85">Book a free test ride at Buddha Chowk.</p>
+            <h2 className="font-serif text-2xl font-bold text-ink md:text-3xl">Ride before you decide.</h2>
+            <p className="mt-1 text-sm text-ink/70">Book a free test ride at Buddha Chowk.</p>
           </div>
           <Button
             onClick={() => navigate({ page: 'test-ride' })}
-            className="min-h-11 shrink-0 bg-white px-6 text-ink hover:bg-mist"
+            className="min-h-11 shrink-0 bg-white px-6 text-ink shadow-sm hover:bg-accent-wash"
           >
             Book a test ride
           </Button>
@@ -769,7 +771,7 @@ function PromoSectionCard({ section }: { section: PublicSection }) {
       ) : null}
       <h3 className="font-serif text-lg font-semibold text-ink">{section.title}</h3>
       {section.body ? (
-        <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-[#545454]">{section.body}</p>
+        <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-[#56646D]">{section.body}</p>
       ) : null}
       {section.ctaLabel ? (
         <Button

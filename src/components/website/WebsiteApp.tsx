@@ -1,10 +1,11 @@
 'use client';
 
-// Top-level public website shell: sticky charcoal header with client-side
-// navigation, page switch and footer. Every page fetches its own data from
-// the Spring backend, so the shell itself never loads anything — dealership
-// identity (address, phone, hours) is static, see src/lib/site-identity.ts.
-// The old Prisma content-map / announcement-bar system is gone.
+// Top-level public website shell: sticky soft-sky glass header with client-
+// side navigation, page switch and footer. Every page fetches its own data
+// from the Spring backend, so the shell itself never loads anything —
+// dealership identity (address, phone, hours) is static, see
+// src/lib/site-identity.ts. The old Prisma content-map / announcement-bar
+// system is gone.
 
 import { useCallback, useEffect, useState } from 'react';
 import { Clock, Mail, MapPin, Menu, Phone, X } from 'lucide-react';
@@ -74,7 +75,7 @@ function LogoMark({ onHome }: { onHome: () => void }) {
       aria-label="Himalayan Auto Nexus — go to homepage"
       className="flex items-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-accent-brand"
     >
-      <BrandMark />
+      <BrandMark tone="light" />
     </button>
   );
 }
@@ -205,7 +206,7 @@ function MaintenanceScreen({ settings }: { settings: PublicWebsiteSettings | nul
         </p>
         <a
           href={`tel:${phone.replace(/[^+\d]/g, '')}`}
-          className="mt-8 inline-flex min-h-12 items-center gap-2.5 rounded-full bg-accent-brand px-7 text-sm font-semibold text-white transition-colors hover:bg-accent-deep"
+          className="mt-8 inline-flex min-h-12 items-center gap-2.5 rounded-full bg-accent-brand px-7 text-sm font-semibold text-ink transition-colors hover:bg-accent-deep"
         >
           <Phone className="h-4 w-4" aria-hidden />
           {phone}
@@ -303,7 +304,7 @@ export function WebsiteApp() {
 
   return (
     <div className="flex min-h-screen flex-col bg-page text-ink">
-      <header className="sticky top-0 z-40 border-b border-white/10 bg-ink/95 backdrop-blur">
+      <header className="sticky top-0 z-40 border-b border-line bg-page/90 backdrop-blur-md">
         <div className="relative mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-3 px-4 md:px-6">
           <LogoMark onHome={() => go({ page: 'home' })} />
 
@@ -326,8 +327,8 @@ export function WebsiteApp() {
                   className={cn(
                     'whitespace-nowrap rounded-md px-2.5 py-2 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent-brand xl:px-3',
                     active
-                      ? 'bg-white/10 text-white'
-                      : 'text-white/80 hover:bg-white/5 hover:text-white',
+                      ? 'bg-accent-soft/80 font-medium text-ink'
+                      : 'text-ink/65 hover:bg-accent-wash hover:text-ink',
                   )}
                 >
                   {item.label}
@@ -339,7 +340,7 @@ export function WebsiteApp() {
           <div className="flex items-center gap-1.5">
             <Button
               onClick={() => go({ page: 'test-ride' })}
-              className="hidden min-h-11 rounded-md bg-accent-brand px-4 text-white hover:bg-accent-deep sm:inline-flex"
+              className="hidden min-h-11 rounded-md bg-accent-brand px-4 text-ink hover:bg-accent-deep sm:inline-flex"
             >
               Book Test Ride
             </Button>
@@ -349,14 +350,14 @@ export function WebsiteApp() {
               onClick={toggleMobile}
               aria-expanded={mobileOpen}
               aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
-              className="text-white hover:bg-white/10 hover:text-white lg:hidden"
+              className="text-ink hover:bg-accent-wash hover:text-ink lg:hidden"
             >
               {mobileOpen ? <X className="h-5 w-5" aria-hidden /> : <Menu className="h-5 w-5" aria-hidden />}
             </Button>
           </div>
 
           {mobileOpen ? (
-            <div className="absolute inset-x-0 top-full rounded-b-lg border border-t-0 border-white/10 bg-ink p-4 shadow-2xl lg:hidden">
+            <div className="absolute inset-x-0 top-full rounded-b-lg border border-t-0 border-line bg-page p-4 shadow-2xl lg:hidden">
               <nav className="space-y-1" aria-label="Mobile navigation">
                 {NAV_ITEMS.map((item) => (
                   <button
@@ -369,8 +370,8 @@ export function WebsiteApp() {
                       (menuOpen !== null
                         ? menuOpen === menuVariantFor(item.page)
                         : isNavActive(item.page))
-                        ? 'bg-white/10 text-white'
-                        : 'text-white/80 hover:bg-white/5 hover:text-white',
+                        ? 'bg-accent-soft/80 font-medium text-ink'
+                        : 'text-ink/70 hover:bg-accent-wash hover:text-ink',
                     )}
                   >
                     {item.label}
@@ -379,7 +380,7 @@ export function WebsiteApp() {
                 <div className="pt-2">
                   <Button
                     onClick={() => go({ page: 'test-ride' })}
-                    className="min-h-11 w-full bg-accent-brand text-white hover:bg-accent-deep"
+                    className="min-h-11 w-full bg-accent-brand text-ink hover:bg-accent-deep"
                   >
                     Book Test Ride
                   </Button>

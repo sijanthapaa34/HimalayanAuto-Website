@@ -193,18 +193,18 @@ export function TestRidePage({ prefillUnitId }: { prefillUnitId?: string }) {
 
   return (
     <div className="bg-mist">
-      {/* ── Ink hero band ─────────────────────────────────────────────────── */}
-      <section className="bg-ink text-white">
+      {/* ── Pale-sky hero band ──────────────────────────────────────────── */}
+      <section className="border-b border-line bg-white text-ink">
         <div className="mx-auto w-full max-w-7xl px-4 py-16 md:px-6 md:py-24">
           <Reveal>
-            <p className="flex items-center gap-3 font-mono text-xs tracking-[0.35em] text-white/70 uppercase">
+            <p className="flex items-center gap-3 font-mono text-xs tracking-[0.35em] text-accent-strong uppercase">
               <span className="h-px w-8 bg-accent-brand" aria-hidden />
               Book a test ride
             </p>
             <h1 className="mt-4 font-serif text-4xl font-bold tracking-tight md:text-6xl">
               Feel it on the road.
             </h1>
-            <p className="mt-5 max-w-xl text-sm leading-relaxed text-white/60 md:text-base">
+            <p className="mt-5 max-w-xl text-sm leading-relaxed text-ink/65 md:text-base">
               Pick any unit from our floor, choose a slot, and ride it the way you would at home —
               with a showroom escort around Pokhara. We confirm every booking by phone.
             </p>
@@ -223,11 +223,11 @@ export function TestRidePage({ prefillUnitId }: { prefillUnitId?: string }) {
               <h2 className="mt-3 font-serif text-xl font-semibold text-ink">
                 We couldn&apos;t load the motorcycle list
               </h2>
-              <p className="mt-1 text-sm text-[#6E6E6E]">{loadError} — please try again.</p>
+              <p className="mt-1 text-sm text-[#687780]">{loadError} — please try again.</p>
               <div className="mt-5 flex flex-wrap justify-center gap-3">
                 <Button
                   onClick={() => setRetry((r) => r + 1)}
-                  className="min-h-11 bg-accent-brand px-6 text-white hover:bg-accent-deep"
+                  className="min-h-11 bg-accent-brand px-6 text-ink hover:bg-accent-deep"
                 >
                   Try again
                 </Button>
@@ -245,11 +245,11 @@ export function TestRidePage({ prefillUnitId }: { prefillUnitId?: string }) {
               <h2 className="mt-3 font-serif text-xl font-semibold text-ink">
                 No motorcycles are listed as available right now
               </h2>
-              <p className="mt-1 text-sm text-[#6E6E6E]">
+              <p className="mt-1 text-sm text-[#687780]">
                 Call the showroom and we&apos;ll arrange a ride as soon as a unit is back on the floor.
               </p>
               <div className="mt-5 flex flex-wrap justify-center gap-3">
-                <Button asChild className="min-h-11 bg-accent-brand px-6 text-white hover:bg-accent-deep">
+                <Button asChild className="min-h-11 bg-accent-brand px-6 text-ink hover:bg-accent-deep">
                   <a href={SHOWROOM.phoneHref}>
                     <Phone className="h-4 w-4" aria-hidden /> {SHOWROOM.phone}
                   </a>
@@ -265,13 +265,13 @@ export function TestRidePage({ prefillUnitId }: { prefillUnitId?: string }) {
               <div className="rounded-xl border border-line bg-white p-6 md:p-8 lg:col-span-2">
                 {success ? (
                   <div role="status" className="flex flex-col items-stretch gap-5">
-                    <div className="flex items-start gap-4 rounded-xl bg-ink p-6 text-white">
-                      <CheckCircle2 className="mt-0.5 h-7 w-7 shrink-0 text-[#a5ccb0]" aria-hidden />
+                    <div className="flex items-start gap-4 rounded-xl bg-accent-wash p-6 text-ink ring-1 ring-accent-brand">
+                      <CheckCircle2 className="mt-0.5 h-7 w-7 shrink-0 text-ok" aria-hidden />
                       <div>
                         <h2 className="font-serif text-xl font-semibold md:text-2xl">
                           Ride booked — see you at Buddha Chowk.
                         </h2>
-                        <p className="mt-1 text-sm text-white/65">
+                        <p className="mt-1 text-sm text-ink/70">
                           We&apos;ll call {success.phone} during showroom hours to confirm your slot.
                         </p>
                       </div>
@@ -287,7 +287,7 @@ export function TestRidePage({ prefillUnitId }: { prefillUnitId?: string }) {
                     <div className="flex flex-wrap gap-3">
                       <Button
                         onClick={resetForAnother}
-                        className="min-h-11 bg-accent-brand px-6 text-white hover:bg-accent-deep"
+                        className="min-h-11 bg-accent-brand px-6 text-ink hover:bg-accent-deep"
                       >
                         Book another ride
                       </Button>
@@ -333,7 +333,7 @@ export function TestRidePage({ prefillUnitId }: { prefillUnitId?: string }) {
                         {errors.unitId ? (
                           <p className="text-sm text-bad">{errors.unitId}</p>
                         ) : selectedUnit ? (
-                          <p className="text-xs text-[#6E6E6E]">
+                          <p className="text-xs text-[#687780]">
                             MY{selectedUnit.year ?? ''} · {selectedUnit.availability === 'AVAILABLE' ? 'Available now' : 'Reserved'}
                           </p>
                         ) : null}
@@ -375,7 +375,7 @@ export function TestRidePage({ prefillUnitId }: { prefillUnitId?: string }) {
                         {errors.time ? (
                           <p className="text-sm text-bad">{errors.time}</p>
                         ) : (
-                          <p className="text-xs text-[#6E6E6E]">Nepal time (UTC+5:45).</p>
+                          <p className="text-xs text-[#687780]">Nepal time (UTC+5:45).</p>
                         )}
                       </div>
 
@@ -433,13 +433,13 @@ export function TestRidePage({ prefillUnitId }: { prefillUnitId?: string }) {
                         {errors.phone ? (
                           <p className="text-sm text-bad">{errors.phone}</p>
                         ) : (
-                          <p className="text-xs text-[#6E6E6E]">We call to confirm your slot.</p>
+                          <p className="text-xs text-[#687780]">We call to confirm your slot.</p>
                         )}
                       </div>
 
                       <div className="space-y-1.5 sm:col-span-2">
                         <Label htmlFor="tr-email">
-                          Email <span className="text-xs font-normal text-[#6E6E6E]">(optional)</span>
+                          Email <span className="text-xs font-normal text-[#687780]">(optional)</span>
                         </Label>
                         <Input
                           id="tr-email"
@@ -457,7 +457,7 @@ export function TestRidePage({ prefillUnitId }: { prefillUnitId?: string }) {
 
                       <div className="space-y-1.5 sm:col-span-2">
                         <Label htmlFor="tr-notes">
-                          Notes <span className="text-xs font-normal text-[#6E6E6E]">(optional)</span>
+                          Notes <span className="text-xs font-normal text-[#687780]">(optional)</span>
                         </Label>
                         <Textarea
                           id="tr-notes"
@@ -473,7 +473,7 @@ export function TestRidePage({ prefillUnitId }: { prefillUnitId?: string }) {
                     {formError ? (
                       <p
                         role="alert"
-                        className="flex items-start gap-2 rounded-md border border-[#9c5347]/30 bg-[#9c5347]/5 px-3 py-2 text-sm text-[#7f443b]"
+                        className="flex items-start gap-2 rounded-md border border-bad/30 bg-bad/5 px-3 py-2 text-sm text-bad"
                       >
                         <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
                         {formError}
@@ -483,7 +483,7 @@ export function TestRidePage({ prefillUnitId }: { prefillUnitId?: string }) {
                     <Button
                       type="submit"
                       disabled={submitting}
-                      className="min-h-11 bg-accent-brand px-8 font-mono text-xs font-bold tracking-[0.2em] text-white uppercase hover:bg-accent-deep"
+                      className="min-h-11 bg-accent-brand px-8 font-mono text-xs font-bold tracking-[0.2em] text-ink uppercase hover:bg-accent-deep"
                     >
                       {submitting ? <CalendarDays className="h-4 w-4 animate-spin" aria-hidden /> : null}
                       {submitting ? 'Booking…' : 'Book my test ride'}
@@ -495,37 +495,37 @@ export function TestRidePage({ prefillUnitId }: { prefillUnitId?: string }) {
               {/* ── Sidebar — dark ink card ───────────────────────────────── */}
               <aside className="space-y-6">
                 <Reveal className="h-full">
-                  <div className="rounded-xl bg-ink p-6 text-white md:p-7">
+                  <div className="rounded-xl border border-accent-brand/50 bg-accent-wash p-6 text-ink shadow-sm md:p-7">
                     <h2 className="font-serif text-xl font-semibold">What to expect</h2>
-                    <ul className="mt-5 space-y-4 text-sm text-white/75">
+                    <ul className="mt-5 space-y-4 text-sm text-ink/75">
                       <li className="flex gap-3">
-                        <BadgeCheck className="mt-0.5 h-4 w-4 shrink-0 text-accent-brand" aria-hidden />
+                        <BadgeCheck className="mt-0.5 h-4 w-4 shrink-0 text-accent-strong" aria-hidden />
                         <span>Bring your riding licence — we check it before you head out.</span>
                       </li>
                       <li className="flex gap-3">
-                        <Route className="mt-0.5 h-4 w-4 shrink-0 text-accent-brand" aria-hidden />
+                        <Route className="mt-0.5 h-4 w-4 shrink-0 text-accent-strong" aria-hidden />
                         <span>Ride with a showroom escort on roads around Pokhara.</span>
                       </li>
                       <li className="flex gap-3">
-                        <Clock className="mt-0.5 h-4 w-4 shrink-0 text-accent-brand" aria-hidden />
+                        <Clock className="mt-0.5 h-4 w-4 shrink-0 text-accent-strong" aria-hidden />
                         <span>Plan for 30–90 minutes, depending on the route you pick.</span>
                       </li>
                     </ul>
 
-                    <div className="mt-7 space-y-4 border-t border-white/15 pt-6 text-sm">
-                      <p className="flex gap-3 text-white/75">
-                        <Clock className="mt-0.5 h-4 w-4 shrink-0 text-accent-brand" aria-hidden />
+                    <div className="mt-7 space-y-4 border-t border-ink/10 pt-6 text-sm">
+                      <p className="flex gap-3 text-ink/75">
+                        <Clock className="mt-0.5 h-4 w-4 shrink-0 text-accent-strong" aria-hidden />
                         <span>
-                          <span className="block text-[10px] tracking-[0.25em] text-white/45 uppercase">
+                          <span className="block text-[10px] tracking-[0.25em] text-ink/50 uppercase">
                             Hours
                           </span>
                           {SHOWROOM.hours}
                         </span>
                       </p>
-                      <p className="flex gap-3 text-white/75">
-                        <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-accent-brand" aria-hidden />
+                      <p className="flex gap-3 text-ink/75">
+                        <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-accent-strong" aria-hidden />
                         <span>
-                          <span className="block text-[10px] tracking-[0.25em] text-white/45 uppercase">
+                          <span className="block text-[10px] tracking-[0.25em] text-ink/50 uppercase">
                             Showroom
                           </span>
                           {SHOWROOM.address}
@@ -533,11 +533,11 @@ export function TestRidePage({ prefillUnitId }: { prefillUnitId?: string }) {
                       </p>
                       <a
                         href={SHOWROOM.phoneHref}
-                        className="flex gap-3 text-white/75 transition-colors hover:text-white"
+                        className="flex gap-3 text-ink/75 transition-colors hover:text-accent-strong"
                       >
-                        <Phone className="mt-0.5 h-4 w-4 shrink-0 text-accent-brand" aria-hidden />
+                        <Phone className="mt-0.5 h-4 w-4 shrink-0 text-accent-strong" aria-hidden />
                         <span>
-                          <span className="block text-[10px] tracking-[0.25em] text-white/45 uppercase">
+                          <span className="block text-[10px] tracking-[0.25em] text-ink/50 uppercase">
                             Reservations
                           </span>
                           <span className="font-mono">{SHOWROOM.phone}</span>
@@ -549,7 +549,7 @@ export function TestRidePage({ prefillUnitId }: { prefillUnitId?: string }) {
                       href={SHOWROOM.mapUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="mt-6 inline-flex min-h-10 w-full items-center justify-center gap-2 border border-white/25 font-mono text-[11px] font-bold tracking-[0.2em] text-white uppercase transition-colors hover:bg-white/10"
+                      className="mt-6 inline-flex min-h-10 w-full items-center justify-center gap-2 border border-ink/25 bg-white font-mono text-[11px] font-bold tracking-[0.2em] text-ink uppercase transition-colors hover:bg-white/70"
                     >
                       <Navigation className="h-4 w-4" aria-hidden />
                       Open in maps
@@ -568,7 +568,7 @@ export function TestRidePage({ prefillUnitId }: { prefillUnitId?: string }) {
 function SummaryRow({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
   return (
     <div className="flex items-baseline justify-between gap-4 px-5 py-3">
-      <dt className="text-[#6E6E6E]">{label}</dt>
+      <dt className="text-[#687780]">{label}</dt>
       <dd className={cn('text-right font-medium text-ink', mono && 'font-mono')}>{value}</dd>
     </div>
   );

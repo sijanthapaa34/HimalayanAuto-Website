@@ -133,7 +133,7 @@ export function InquiryForm({
             >
               Thank you — the showroom will call you shortly.
             </p>
-            <p className={cn('mt-1.5 text-sm', dark ? 'text-white/60' : 'text-[#6E6E6E]')}>
+            <p className={cn('mt-1.5 text-sm', dark ? 'text-white/60' : 'text-[#687780]')}>
               We received your inquiry{phone ? ' and will reach you on' : '.'}{' '}
               {phone ? <span className="font-mono">{normalizePhone(phone)}</span> : null}
             </p>
@@ -145,7 +145,7 @@ export function InquiryForm({
                 'mt-4 min-h-11',
                 dark
                   ? 'border-white/25 bg-transparent text-white hover:bg-white/10 hover:text-white'
-                  : 'border-[#c5cdd1] bg-transparent text-ink hover:bg-mist hover:text-ink',
+                  : 'border-[#BFD0D9] bg-transparent text-ink hover:bg-accent-wash hover:text-ink',
               )}
             >
               Send another
@@ -158,9 +158,9 @@ export function InquiryForm({
 
   const fieldClasses = dark
     ? 'min-h-11 border-white/15 bg-white/5 text-white placeholder:text-white/40'
-    : 'min-h-11 border-[#E4E4E4] bg-white text-[#2E2E2E] placeholder:text-[#6E6E6E]';
+    : 'min-h-11 border-[#E1E8EC] bg-white text-[#252B30] placeholder:text-[#687780]';
   const labelClasses = dark ? 'text-white/80' : 'text-ink';
-  const hintClasses = dark ? 'text-white/40' : 'text-[#6E6E6E]';
+  const hintClasses = dark ? 'text-white/40' : 'text-[#687780]';
 
   return (
     <form onSubmit={handleSubmit} noValidate className={cn(compact ? 'space-y-3' : 'space-y-4')}>
@@ -168,7 +168,7 @@ export function InquiryForm({
         <p
           className={cn(
             'font-mono text-xs uppercase tracking-[0.25em]',
-            dark ? 'text-accent-brand' : 'text-accent-deep',
+            dark ? 'text-accent-soft' : 'text-accent-strong',
           )}
         >
           SEND AN INQUIRY
@@ -185,7 +185,7 @@ export function InquiryForm({
           </h3>
         ) : null}
         {blurb ? (
-          <p className={cn('text-sm leading-relaxed', dark ? 'text-white/60' : 'text-[#6E6E6E]')}>{blurb}</p>
+          <p className={cn('text-sm leading-relaxed', dark ? 'text-white/60' : 'text-[#687780]')}>{blurb}</p>
         ) : null}
       </div>
 
@@ -227,7 +227,7 @@ export function InquiryForm({
           {errors.phone ? (
             <FieldError dark={dark}>{errors.phone}</FieldError>
           ) : (
-            <p className={cn('text-xs', dark ? 'text-white/50' : 'text-[#6E6E6E]')}>
+            <p className={cn('text-xs', dark ? 'text-white/50' : 'text-[#687780]')}>
               Mobile or landline — we call you back.
             </p>
           )}
@@ -266,7 +266,7 @@ export function InquiryForm({
           onChange={(e) => setMessage(e.target.value)}
           aria-required="true"
           aria-invalid={Boolean(errors.message)}
-          className={cn(dark ? 'border-white/15 bg-white/5 text-white placeholder:text-white/40' : 'border-[#E4E4E4] bg-white text-[#2E2E2E] placeholder:text-[#6E6E6E]')}
+          className={cn(dark ? 'border-white/15 bg-white/5 text-white placeholder:text-white/40' : 'border-[#E1E8EC] bg-white text-[#252B30] placeholder:text-[#687780]')}
         />
         {errors.message ? <FieldError dark={dark}>{errors.message}</FieldError> : null}
       </div>
@@ -289,7 +289,7 @@ export function InquiryForm({
       <Button
         type="submit"
         disabled={submitting}
-        className="min-h-11 bg-accent-brand px-6 text-white hover:bg-accent-deep"
+        className="min-h-11 bg-accent-brand px-6 text-ink hover:bg-accent-deep"
       >
         {submitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
         {submitting ? 'Sending…' : 'Send inquiry'}

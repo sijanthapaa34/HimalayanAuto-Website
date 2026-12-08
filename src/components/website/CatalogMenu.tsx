@@ -1,10 +1,10 @@
 'use client';
 
-// Full-screen catalog selector panel (KTM style) shared by the Models,
-// Accessories and Spare Parts nav items. Opens beneath the sticky header when
-// the matching nav item is clicked: left rail = the grouping (BRANDS for
-// models, CATEGORIES for gear), centre = big title + DISCOVER (→ listing
-// page), right = one text row per model / product.
+// Full-screen catalog selector panel (soft-sky editorial style) shared by the
+// Models, Accessories and Spare Parts nav items. Opens beneath the sticky
+// header when the matching nav item is clicked: left rail = the grouping
+// (BRANDS for models, CATEGORIES for gear), centre = big title + DISCOVER (→
+// listing page), right = one text row per model / product.
 //
 // Data comes straight from the staff-managed website module (public reads):
 //   models      → websiteService.motorcycles()  (published listings grouped by brand+model)
@@ -270,13 +270,13 @@ export function CatalogMenu({
       role="dialog"
       aria-label={cfg.dialogLabel}
       tabIndex={-1}
-      className="absolute inset-x-0 top-full z-30 h-[calc(100vh-4rem)] overflow-y-auto bg-ink text-white shadow-2xl outline-none"
+      className="absolute inset-x-0 top-full z-30 h-[calc(100vh-4rem)] overflow-y-auto bg-page text-ink shadow-2xl outline-none"
     >
       <button
         type="button"
         onClick={onClose}
         aria-label={`Close ${cfg.dialogLabel}`}
-        className="absolute right-3 top-3 z-10 flex h-11 w-11 items-center justify-center rounded-full border border-white/20 text-white/70 transition-colors hover:border-accent-brand hover:text-accent-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-brand md:right-5"
+        className="absolute right-3 top-3 z-10 flex h-11 w-11 items-center justify-center rounded-full border border-line text-ink/60 transition-colors hover:border-accent-brand hover:text-accent-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-brand md:right-5"
       >
         <X className="h-5 w-5" aria-hidden />
       </button>
@@ -285,10 +285,10 @@ export function CatalogMenu({
         <div className="flex min-h-full flex-col items-center justify-center px-4 py-16 text-center">
           <TriangleAlert className="h-8 w-8 text-warn" aria-hidden />
           <p className="mt-3 font-serif text-xl font-semibold">We couldn&apos;t load the catalogue</p>
-          <p className="mt-1 text-sm text-white/60">{error}</p>
+          <p className="mt-1 text-sm text-ink/60">{error}</p>
           <Button
             onClick={retry}
-            className="mt-5 min-h-11 bg-accent-brand px-6 text-white hover:bg-accent-deep"
+            className="mt-5 min-h-11 bg-accent-brand px-6 text-ink hover:bg-accent-deep"
           >
             Try again
           </Button>
@@ -297,30 +297,30 @@ export function CatalogMenu({
         <div className="mx-auto grid w-full max-w-[1600px] grid-cols-1 gap-6 px-4 py-16 md:px-6 lg:min-h-full lg:grid-cols-[280px_minmax(0,1fr)_400px]" aria-busy="true">
           <div className="hidden flex-col gap-5 lg:flex" aria-hidden>
             {[0, 1, 2, 3, 4].map((i) => (
-              <Skeleton key={i} className="h-4 w-36 bg-white/10" />
+              <Skeleton key={i} className="h-4 w-36 bg-accent-wash" />
             ))}
           </div>
           <div className="flex flex-col items-center justify-center gap-8 py-10" aria-hidden>
-            <Skeleton className="h-16 w-72 bg-white/10" />
-            <Skeleton className="h-14 w-44 bg-white/10" />
+            <Skeleton className="h-16 w-72 bg-accent-wash" />
+            <Skeleton className="h-14 w-44 bg-accent-wash" />
           </div>
           <div className="hidden flex-col gap-6 lg:flex" aria-hidden>
             {[0, 1, 2, 3].map((i) => (
-              <Skeleton key={i} className="h-4 w-64 bg-white/10" />
+              <Skeleton key={i} className="h-4 w-64 bg-accent-wash" />
             ))}
           </div>
         </div>
       ) : !data || rail.length === 0 || !current ? (
         <div className="flex min-h-full flex-col items-center justify-center px-4 text-center">
-          <p className="font-mono text-xs uppercase tracking-[0.25em] text-accent-brand">
+          <p className="font-mono text-xs uppercase tracking-[0.25em] text-accent-strong">
             {cfg.dialogLabel.replace(' selector', '')}
           </p>
-          <p className="mt-3 max-w-sm text-sm text-white/60">{cfg.emptyText}</p>
+          <p className="mt-3 max-w-sm text-sm text-ink/60">{cfg.emptyText}</p>
         </div>
       ) : (
         <div className="mx-auto grid w-full max-w-[1600px] grid-cols-1 lg:min-h-full lg:grid-cols-[280px_minmax(0,1fr)_400px]">
           {/* Left rail — brands / categories */}
-          <nav aria-label={cfg.familiesLabel} className="border-b border-white/10 lg:border-b-0 lg:border-r">
+          <nav aria-label={cfg.familiesLabel} className="border-b border-line lg:border-b-0 lg:border-r">
             <ul className="mr-14 flex gap-2 overflow-x-auto py-4 pl-4 [-ms-overflow-style:none] [scrollbar-width:none] lg:mr-0 lg:flex-col lg:gap-0 lg:overflow-visible lg:px-10 lg:py-14 [&::-webkit-scrollbar]:hidden">
               {rail.map((entry) => {
                 const isActive = entry.key === current;
@@ -334,8 +334,8 @@ export function CatalogMenu({
                         'min-h-11 whitespace-nowrap rounded-full border px-4 font-mono text-xs uppercase tracking-[0.18em] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent-brand',
                         'lg:min-h-0 lg:w-full lg:rounded-none lg:border-0 lg:px-0 lg:py-3 lg:text-left lg:tracking-[0.2em]',
                         isActive
-                          ? 'border-accent-brand bg-accent-brand text-white lg:bg-transparent lg:text-accent-brand'
-                          : 'border-white/20 text-white/65 hover:border-white/45 hover:text-white',
+                          ? 'border-accent-brand bg-accent-soft font-semibold text-ink lg:bg-transparent lg:font-bold lg:text-accent-strong'
+                          : 'border-line text-ink/60 hover:border-accent-brand hover:text-ink',
                       )}
                     >
                       {entry.label.toUpperCase()}
@@ -348,22 +348,22 @@ export function CatalogMenu({
 
           {/* Centre — big title + DISCOVER */}
           <div className="flex flex-col items-center justify-center px-6 py-14 text-center lg:py-10">
-            <h2 className="font-mono text-4xl font-bold uppercase leading-[0.95] tracking-tight text-white break-words sm:text-5xl xl:text-7xl">
+            <h2 className="font-mono text-4xl font-bold uppercase leading-[0.95] tracking-tight text-ink break-words sm:text-5xl xl:text-7xl">
               {currentLabel.toUpperCase()}
             </h2>
             <Button
               onClick={discover}
-              className="mt-10 min-h-14 rounded-none bg-accent-brand px-12 font-mono text-sm font-bold uppercase tracking-[0.25em] text-white hover:bg-accent-deep"
+              className="mt-10 min-h-14 rounded-none bg-accent-brand px-12 font-mono text-sm font-bold uppercase tracking-[0.25em] text-ink hover:bg-accent-deep"
             >
               Discover
             </Button>
           </div>
 
           {/* Right — rows for the active group */}
-          <nav aria-label={cfg.itemsLabel(currentLabel)} className="border-t border-white/10 lg:border-l lg:border-t-0">
+          <nav aria-label={cfg.itemsLabel(currentLabel)} className="border-t border-line lg:border-l lg:border-t-0">
             <ul className="px-4 py-4 md:px-10 lg:py-14 lg:pr-14">
               {rows.length === 0 ? (
-                <li className="py-6 text-sm text-white/55">{cfg.emptyText}</li>
+                <li className="py-6 text-sm text-ink/55">{cfg.emptyText}</li>
               ) : (
                 rows.map((row) => (
                   <li key={row.key}>
@@ -371,19 +371,19 @@ export function CatalogMenu({
                       type="button"
                       onClick={() => openRow(row)}
                       className={cn(
-                        'group flex w-full items-center justify-between gap-4 rounded px-1 py-4 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent-brand md:py-5',
+                        'group -mx-3 flex w-full items-center justify-between gap-4 rounded-md px-3 py-4 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent-brand hover:bg-accent-wash md:py-5',
                         row.dim && 'opacity-55',
                       )}
                     >
-                      <span className="min-w-0 text-sm uppercase tracking-[0.14em] text-white/85 transition-colors group-hover:text-accent-brand md:text-[15px]">
+                      <span className="min-w-0 text-sm uppercase tracking-[0.14em] text-ink transition-colors group-hover:text-accent-strong md:text-[15px]">
                         {row.label}
-                        <span className="whitespace-normal font-mono text-[11px] tracking-[0.16em] text-white/45">
+                        <span className="whitespace-normal font-mono text-[11px] tracking-[0.16em] text-ink/50">
                           {' '}
                           — {row.meta}
                         </span>
                       </span>
                       <ChevronRight
-                        className="h-4 w-4 shrink-0 text-white/30 transition-all group-hover:translate-x-0.5 group-hover:text-accent-brand"
+                        className="h-4 w-4 shrink-0 text-ink/35 transition-all group-hover:translate-x-0.5 group-hover:text-accent-strong"
                         aria-hidden
                       />
                     </button>

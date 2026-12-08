@@ -79,15 +79,15 @@ export function ProductDetailPage({ slug }: { slug: string }) {
     return (
       <section className="bg-page py-20 md:py-28">
         <div className="mx-auto flex w-full max-w-md flex-col items-center px-4 text-center">
-          <PackageX className="h-10 w-10 text-[#9C9C9C]" aria-hidden />
+          <PackageX className="h-10 w-10 text-[#97A5AE]" aria-hidden />
           <h1 className="mt-4 font-serif text-2xl font-semibold text-ink">Product not found</h1>
-          <p className="mt-2 text-sm text-[#6E6E6E]">
+          <p className="mt-2 text-sm text-[#687780]">
             This item is no longer listed on the website. It may have been sold or hidden by our team.
           </p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <Button
               onClick={() => navigate({ page: 'accessories' })}
-              className="min-h-11 bg-accent-brand px-5 text-white hover:bg-accent-deep"
+              className="min-h-11 bg-accent-brand px-5 text-ink hover:bg-accent-deep"
             >
               Browse accessories
             </Button>
@@ -112,10 +112,10 @@ export function ProductDetailPage({ slug }: { slug: string }) {
           <h1 className="mt-4 font-serif text-2xl font-semibold text-ink">
             We couldn&apos;t load this product
           </h1>
-          <p className="mt-2 text-sm text-[#6E6E6E]">{loadError} — please try again.</p>
+          <p className="mt-2 text-sm text-[#687780]">{loadError} — please try again.</p>
           <Button
             onClick={() => setRetry((r) => r + 1)}
-            className="mt-6 min-h-11 bg-accent-brand px-6 text-white hover:bg-accent-deep"
+            className="mt-6 min-h-11 bg-accent-brand px-6 text-ink hover:bg-accent-deep"
           >
             Try again
           </Button>
@@ -143,17 +143,17 @@ export function ProductDetailPage({ slug }: { slug: string }) {
   return (
     <article>
       {/* ── Ink breadcrumb band ─────────────────────────────────────────── */}
-      <section className="bg-ink text-white">
+      <section className="border-b border-line bg-mist text-ink">
         <div className="mx-auto w-full max-w-7xl px-4 pb-8 pt-6 md:px-6 md:pb-10 md:pt-8">
           <button
             type="button"
             onClick={() => navigate({ page: backPage })}
-            className="inline-flex min-h-11 items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.25em] text-white/55 outline-none transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-accent-brand"
+            className="inline-flex min-h-11 items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.25em] text-ink/55 outline-none transition-colors hover:text-accent-strong focus-visible:ring-2 focus-visible:ring-accent-brand"
           >
             <ChevronLeft className="h-4 w-4" aria-hidden />
             {backLabel}
           </button>
-          <p className="mt-5 font-mono text-[11px] uppercase tracking-[0.3em] text-accent-brand md:text-xs">
+          <p className="mt-5 font-mono text-[11px] uppercase tracking-[0.3em] text-accent-strong md:text-xs">
             {isAccessory ? 'Accessory' : 'Spare part'} · SKU {product.sku}
           </p>
           <h1 className="mt-3 max-w-3xl font-serif text-3xl font-bold leading-tight break-words sm:text-4xl md:text-5xl">
@@ -180,7 +180,7 @@ export function ProductDetailPage({ slug }: { slug: string }) {
                   )}
                 />
               ) : (
-                <div className="flex aspect-square w-full flex-col items-center justify-center gap-2 text-[#9C9C9C]">
+                <div className="flex aspect-square w-full flex-col items-center justify-center gap-2 text-[#97A5AE]">
                   <Package className="h-10 w-10" aria-hidden />
                   <span className="font-mono text-xs uppercase tracking-[0.2em]">No photo yet</span>
                 </div>
@@ -209,7 +209,7 @@ export function ProductDetailPage({ slug }: { slug: string }) {
 
           {/* Info column */}
           <div className="flex flex-col gap-5">
-            <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-[#6E6E6E]">
+            <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-[#687780]">
               {product.brand ?? 'Generic'}
               {product.categoryName ? ` · ${product.categoryName}` : ''}
               {product.subcategoryName ? ` / ${product.subcategoryName}` : ''}
@@ -221,10 +221,10 @@ export function ProductDetailPage({ slug }: { slug: string }) {
               </span>
               {pct > 0 && product.price !== null ? (
                 <>
-                  <span className="font-mono text-sm text-[#9C9C9C] line-through">
+                  <span className="font-mono text-sm text-[#97A5AE] line-through">
                     {formatNpr(base!)}
                   </span>
-                  <span className="rounded bg-accent-brand px-2 py-0.5 font-mono text-xs font-bold text-white">
+                  <span className="rounded bg-accent-brand px-2 py-0.5 font-mono text-xs font-bold text-ink">
                     -{pct}%
                   </span>
                 </>
@@ -235,14 +235,14 @@ export function ProductDetailPage({ slug }: { slug: string }) {
               <span
                 className={cn(
                   'rounded-full px-3 py-1 text-xs font-medium',
-                  product.inStock ? 'bg-[#5c7f62]/10 text-[#4f7254]' : 'bg-black/5 text-[#6E6E6E]',
+                  product.inStock ? 'bg-[#5c7f62]/10 text-[#4f7254]' : 'bg-ink/5 text-[#687780]',
                 )}
               >
                 {product.inStock ? 'In stock' : 'Out of stock'}
               </span>
               {product.warrantyMonths ? (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-mist px-3 py-1 text-xs font-medium text-[#545454]">
-                  <ShieldCheck className="h-3.5 w-3.5 text-accent-brand" aria-hidden />
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-mist px-3 py-1 text-xs font-medium text-[#56646D]">
+                  <ShieldCheck className="h-3.5 w-3.5 text-accent-strong" aria-hidden />
                   {product.warrantyMonths} months warranty
                 </span>
               ) : null}
@@ -250,10 +250,10 @@ export function ProductDetailPage({ slug }: { slug: string }) {
 
             {product.description ? (
               <div className="border-t border-line pt-5">
-                <h2 className="font-mono text-[11px] font-bold uppercase tracking-[0.25em] text-[#6E6E6E]">
+                <h2 className="font-mono text-[11px] font-bold uppercase tracking-[0.25em] text-[#687780]">
                   Description
                 </h2>
-                <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-[#545454]">
+                <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-[#56646D]">
                   {product.description}
                 </p>
               </div>
@@ -262,7 +262,7 @@ export function ProductDetailPage({ slug }: { slug: string }) {
             <div className="mt-auto flex flex-wrap gap-3 border-t border-line pt-6">
               <Button
                 onClick={() => navigate({ page: 'contact', productId: product.id })}
-                className="min-h-11 bg-accent-brand px-5 text-white hover:bg-accent-deep"
+                className="min-h-11 bg-accent-brand px-5 text-ink hover:bg-accent-deep"
               >
                 <MessagesSquare className="h-4 w-4" aria-hidden /> Enquire about this{' '}
                 {isAccessory ? 'accessory' : 'part'}
@@ -288,7 +288,7 @@ export function ProductDetailPage({ slug }: { slug: string }) {
               >
                 Product attributes
               </h2>
-              <p className="mt-1 text-xs text-[#6E6E6E]">
+              <p className="mt-1 text-xs text-[#687780]">
                 Specifications provided by the showroom for this item.
               </p>
               <table className="mt-5 w-full border-collapse text-sm">
@@ -296,13 +296,13 @@ export function ProductDetailPage({ slug }: { slug: string }) {
                   <tr className="border-b border-line">
                     <th
                       scope="col"
-                      className="w-2/5 py-2.5 text-left font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#6E6E6E]"
+                      className="w-2/5 py-2.5 text-left font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#687780]"
                     >
                       Attribute
                     </th>
                     <th
                       scope="col"
-                      className="py-2.5 text-left font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#6E6E6E]"
+                      className="py-2.5 text-left font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#687780]"
                     >
                       Value
                     </th>
@@ -314,7 +314,7 @@ export function ProductDetailPage({ slug }: { slug: string }) {
                       <th scope="row" className="py-3 pr-4 text-left align-top font-medium text-ink">
                         {a.name}
                       </th>
-                      <td className="py-3 text-[#545454]">{a.value}</td>
+                      <td className="py-3 text-[#56646D]">{a.value}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -325,27 +325,27 @@ export function ProductDetailPage({ slug }: { slug: string }) {
       ) : null}
 
       {/* ── Cross-links band ────────────────────────────────────────────── */}
-      <section className="bg-ink py-10 text-white md:py-12">
+      <section className="border-y border-line bg-white py-10 text-ink md:py-12">
         <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-4 px-4 md:px-6">
           <div>
-            <p className="font-mono text-[11px] uppercase tracking-[0.25em] text-accent-brand">
+            <p className="font-mono text-[11px] uppercase tracking-[0.25em] text-accent-strong">
               Keep exploring
             </p>
-            <p className="mt-2 text-sm text-white/70">
+            <p className="mt-2 text-sm text-[#687780]">
               Genuine CFMoto gear and parts, fitted and stocked at Buddha Chowk.
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
             <Button
               onClick={() => navigate({ page: backPage })}
-              className="min-h-11 bg-accent-brand px-5 text-white hover:bg-accent-deep"
+              className="min-h-11 bg-accent-brand px-5 text-ink hover:bg-accent-deep"
             >
               All {backLabel.toLowerCase()}
             </Button>
             <Button
               variant="outline"
               onClick={() => navigate({ page: 'test-ride' })}
-              className="min-h-11 border-white/30 bg-transparent px-5 text-white hover:bg-white/10"
+              className="min-h-11 border-line bg-transparent px-5 text-ink hover:bg-accent-wash hover:text-ink"
             >
               Book a test ride
             </Button>
@@ -359,11 +359,11 @@ export function ProductDetailPage({ slug }: { slug: string }) {
 function DetailSkeleton() {
   return (
     <div aria-hidden>
-      <div className="bg-ink px-4 pb-10 pt-8 md:px-6">
+      <div className="bg-mist px-4 pb-10 pt-8 md:px-6">
         <div className="mx-auto w-full max-w-7xl">
-          <Skeleton className="h-4 w-28 bg-white/10" />
-          <Skeleton className="mt-6 h-4 w-40 bg-white/10" />
-          <Skeleton className="mt-3 h-10 w-2/3 bg-white/10" />
+          <Skeleton className="h-4 w-28 bg-ink/10" />
+          <Skeleton className="mt-6 h-4 w-40 bg-ink/10" />
+          <Skeleton className="mt-3 h-10 w-2/3 bg-ink/10" />
         </div>
       </div>
       <section className="bg-page py-10 md:py-14">

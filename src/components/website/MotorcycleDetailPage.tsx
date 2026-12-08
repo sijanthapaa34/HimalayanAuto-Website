@@ -1,6 +1,9 @@
 'use client';
 
-// Motorcycle LISTING DETAIL page — CFMOTO-style dark editorial presentation.
+// Motorcycle LISTING DETAIL page — CFMOTO-style editorial presentation on the
+// soft-sky theme: a cinematic dark hero + ink title cover, then airy white /
+// pale-blue content chapters (the graphite title cover is the only large
+// dark surface below the hero).
 //
 // Data source (the contract, see src/lib/backend/types.ts):
 // - websiteService.motorcycleDetail(id) → PublicMotorcycleDetail: one staff-
@@ -66,25 +69,25 @@ function chaptersFor(d: PublicMotorcycleDetail): Chapter[] {
 }
 
 function swatchFor(color: WebsiteColorOption): string {
-  return color.hex && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(color.hex) ? color.hex : '#9C9C9C';
+  return color.hex && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(color.hex) ? color.hex : '#97A5AE';
 }
 
-function availabilityPill(availability: string): { label: string; tone: string } {
+function availabilityPill(availability: string, dark = false): { label: string; tone: string } {
   return availability === 'RESERVED'
-    ? { label: 'Reserved', tone: 'bg-amber-400/15 text-amber-300' }
-    : { label: 'Available now', tone: 'bg-emerald-400/15 text-emerald-300' };
+    ? { label: 'Reserved', tone: dark ? 'bg-amber-400/15 text-amber-300' : 'bg-amber-400/20 text-amber-700' }
+    : { label: 'Available now', tone: dark ? 'bg-emerald-400/15 text-emerald-300' : 'bg-emerald-400/20 text-emerald-700' };
 }
 
 function ChapterRail({ brand, chapters, active }: { brand: string; chapters: Chapter[]; active: string }) {
   return (
     <nav
       aria-label="Page chapters"
-      className="pointer-events-none fixed left-3 top-1/2 z-20 hidden -translate-y-1/2 flex-col gap-4 xl:flex"
+      className="pointer-events-none fixed left-3 top-1/2 z-20 hidden -translate-y-1/2 flex-col gap-4 mix-blend-difference xl:flex"
     >
-      <span className="font-mono text-[9px] font-bold tracking-[0.4em] text-white/35 [writing-mode:vertical-rl]">
+      <span className="font-mono text-[9px] font-bold tracking-[0.4em] text-white/45 [writing-mode:vertical-rl]">
         {brand}
       </span>
-      <span aria-hidden className="mx-auto h-8 w-px bg-white/20" />
+      <span aria-hidden className="mx-auto h-8 w-px bg-white/30" />
       <ul className="pointer-events-auto flex flex-col gap-3">
         {chapters.map((c) => (
           <li key={c.id}>
@@ -93,14 +96,14 @@ function ChapterRail({ brand, chapters, active }: { brand: string; chapters: Cha
               aria-current={active === c.id ? 'true' : undefined}
               className={cn(
                 'group flex items-center gap-2 font-mono text-[9px] uppercase tracking-[0.25em] transition-colors',
-                active === c.id ? 'text-accent-brand' : 'text-white/35 hover:text-white/70',
+                active === c.id ? 'font-bold text-white' : 'text-white/45 hover:text-white/85',
               )}
             >
               <span
                 aria-hidden
                 className={cn(
                   'h-px transition-all duration-300',
-                  active === c.id ? 'w-5 bg-accent-brand' : 'w-3 bg-white/30 group-hover:w-5',
+                  active === c.id ? 'w-5 bg-white' : 'w-3 bg-white/40 group-hover:w-5',
                 )}
               />
               {c.label}
@@ -194,17 +197,17 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
 
   if (status === 'not-found') {
     return (
-      <section className="bg-ink py-24 text-white">
+      <section className="bg-page py-24 text-ink">
         <div className="mx-auto w-full max-w-7xl px-4 md:px-6">
-          <div className="mx-auto flex max-w-md flex-col items-center rounded-lg border border-white/15 bg-white/5 p-8 text-center">
-            <SearchX className="h-8 w-8 text-white/50" aria-hidden />
+          <div className="mx-auto flex max-w-md flex-col items-center rounded-lg border border-line bg-white p-8 text-center shadow-sm">
+            <SearchX className="h-8 w-8 text-ink/40" aria-hidden />
             <h1 className="mt-3 font-serif text-2xl font-semibold">Listing not found</h1>
-            <p className="mt-2 text-sm text-white/60">
+            <p className="mt-2 text-sm text-ink/60">
               No listing lives at this address. It may have been unpublished by the showroom.
             </p>
             <Button
               onClick={() => navigate({ page: 'motorcycles' })}
-              className="mt-6 min-h-11 bg-accent-brand px-6 text-white hover:bg-accent-deep"
+              className="mt-6 min-h-11 bg-accent-brand px-6 text-ink hover:bg-accent-deep"
             >
               Back to the lineup
             </Button>
@@ -216,23 +219,23 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
 
   if (status === 'error' || !detail) {
     return (
-      <section className="bg-ink py-24 text-white">
+      <section className="bg-page py-24 text-ink">
         <div className="mx-auto w-full max-w-7xl px-4 md:px-6">
-          <div className="mx-auto flex max-w-md flex-col items-center rounded-lg border border-white/15 bg-white/5 p-8 text-center">
+          <div className="mx-auto flex max-w-md flex-col items-center rounded-lg border border-line bg-white p-8 text-center shadow-sm">
             <TriangleAlert className="h-8 w-8 text-warn" aria-hidden />
             <h1 className="mt-3 font-serif text-xl font-semibold">We couldn&apos;t load this motorcycle.</h1>
-            <p className="mt-1 text-sm text-white/60">{loadError ?? 'Please try again.'}</p>
+            <p className="mt-1 text-sm text-ink/60">{loadError ?? 'Please try again.'}</p>
             <div className="mt-5 flex flex-wrap justify-center gap-3">
               <Button
                 onClick={() => setRetry((r) => r + 1)}
-                className="min-h-11 bg-accent-brand px-5 text-white hover:bg-accent-deep"
+                className="min-h-11 bg-accent-brand px-5 text-ink hover:bg-accent-deep"
               >
                 Try again
               </Button>
               <Button
                 variant="outline"
                 onClick={() => navigate({ page: 'motorcycles' })}
-                className="min-h-11 border-white/25 bg-transparent text-white hover:bg-white/10 hover:text-white"
+                className="min-h-11 border-line bg-transparent text-ink hover:bg-accent-wash hover:text-ink"
               >
                 Back to the lineup
               </Button>
@@ -281,7 +284,7 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
   if (priceLine) facts.push({ label: detail.discountPercent > 0 ? 'Offer price' : 'Price', value: priceLine });
 
   return (
-    <article className="bg-ink text-white">
+    <article className="bg-page text-ink">
       <ChapterRail brand={(detail.brand ?? 'CFMOTO').toUpperCase()} chapters={chapters} active={activeChapter} />
 
       {/* ── Sticky hero — the photo stays pinned while the ink cover below
@@ -295,7 +298,7 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
             loading="eager"
           />
         ) : (
-          <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#3D3D3D] via-[#2E2E2E] to-[#232323]">
+          <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#3A4550] via-[#2B343C] to-[#1F262C]">
             <span className="scale-125 opacity-30 md:scale-150" aria-hidden>
               <BrandMarkWatermark />
             </span>
@@ -317,7 +320,7 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
       </header>
 
       {/* ── Ink cover — title block slides up over the pinned hero ───────── */}
-      <div className="relative z-10 bg-ink">
+      <div className="relative z-10 bg-ink text-white">
         <section aria-label={`${name} title`} className="border-t border-white/10 bg-ink">
           <Reveal className="mx-auto w-full max-w-7xl px-4 pt-16 pb-10 md:px-6 md:pt-20 md:pb-12">
             {kicker ? (
@@ -338,11 +341,11 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
               <span
                 className={cn(
                   'inline-flex items-center rounded-full px-3 py-1 text-xs font-medium',
-                  availabilityPill(detail.availability).tone,
+                  availabilityPill(detail.availability, true).tone,
                 )}
               >
                 <span className="dot mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-current" aria-hidden />
-                {availabilityPill(detail.availability).label}
+                {availabilityPill(detail.availability, true).label}
               </span>
               {basePriceLine ? (
                 <p className="font-mono text-sm text-white/50 line-through">{basePriceLine}</p>
@@ -353,7 +356,7 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
                 <p className="font-mono text-sm text-white/60">Price on request</p>
               )}
               {detail.discountPercent > 0 ? (
-                <span className="rounded bg-accent-brand px-2 py-1 font-mono text-[10px] font-bold tracking-[0.15em] text-white uppercase">
+                <span className="rounded bg-accent-brand px-2 py-1 font-mono text-[10px] font-bold tracking-[0.15em] text-ink uppercase">
                   {detail.discountPercent}% off
                 </span>
               ) : null}
@@ -370,7 +373,7 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
                 className={cn('group relative flex-1 overflow-hidden px-1 py-6 md:py-9', i > 0 && 'sm:border-l sm:border-ink/10 sm:pl-6')}
               >
                 <Reveal delay={i * 70}>
-                  <p className="font-mono text-xl leading-tight font-bold text-ink transition-colors duration-300 group-hover:text-accent-deep md:text-2xl">
+                  <p className="font-mono text-xl leading-tight font-bold text-ink transition-colors duration-300 group-hover:text-accent-strong md:text-2xl">
                     {fact.value}
                   </p>
                   <p className="mt-1.5 font-mono text-[10px] tracking-[0.25em] text-ink/50 uppercase">
@@ -428,7 +431,7 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
                 <button
                   type="button"
                   onClick={() => navigate({ page: 'test-ride', prefillUnitId: detail.id })}
-                  className="group inline-flex min-h-12 items-center gap-3 rounded-full bg-ink px-7 text-sm font-semibold text-white transition-colors duration-300 hover:bg-accent-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-brand focus-visible:ring-offset-2 focus-visible:ring-offset-white"
+                  className="group inline-flex min-h-12 items-center gap-3 rounded-full bg-ink px-7 text-sm font-semibold text-white transition-colors duration-300 hover:bg-accent-brand hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-brand focus-visible:ring-offset-2 focus-visible:ring-offset-white"
                 >
                   Book a test ride
                   <ArrowRight
@@ -458,10 +461,10 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
 
         {/* ── Chapter · Design & styling gallery ──────────────────────────── */}
         {gallery.length > 0 ? (
-          <section id="mc-design" aria-label="Design and styling" className="scroll-mt-16 border-t border-white/10 bg-ink">
+          <section id="mc-design" aria-label="Design and styling" className="scroll-mt-16 border-t border-line bg-white">
             <div className="mx-auto w-full max-w-7xl px-4 py-16 md:px-6 md:py-24">
               <Reveal>
-                <p className="flex items-center gap-3 font-mono text-xs tracking-[0.35em] text-white/45 uppercase">
+                <p className="flex items-center gap-3 font-mono text-xs tracking-[0.35em] text-ink/45 uppercase">
                   <span className="h-px w-8 bg-accent-brand" aria-hidden />
                   Design &amp; styling
                 </p>
@@ -472,7 +475,7 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
               <div className="mt-10 grid gap-4 md:grid-cols-2">
                 {gallery.map((img, i) => (
                   <Reveal key={`${img}-${i}`} delay={Math.min(i, 4) * 70} className={cn(i === 0 && 'md:col-span-2')}>
-                    <div className="overflow-hidden rounded-xl border border-white/10">
+                    <div className="overflow-hidden rounded-xl border border-line shadow-sm">
                       <SafeImage
                         src={assetUrl(img)}
                         alt={`${name} — design photo ${i + 1}`}
@@ -488,10 +491,10 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
 
         {/* ── Chapter · Engine & performance ──────────────────────────────── */}
         {detail.engineSpecs.length > 0 ? (
-          <section id="mc-engine" aria-label="Engine and performance" className="scroll-mt-16 border-t border-white/10 bg-white/[0.02] text-white">
+          <section id="mc-engine" aria-label="Engine and performance" className="scroll-mt-16 border-t border-line bg-mist">
             <div className="mx-auto w-full max-w-7xl px-4 py-16 md:px-6 md:py-24">
               <Reveal>
-                <p className="flex items-center gap-3 font-mono text-xs tracking-[0.35em] text-white/45 uppercase">
+                <p className="flex items-center gap-3 font-mono text-xs tracking-[0.35em] text-ink/45 uppercase">
                   <span className="h-px w-8 bg-accent-brand" aria-hidden />
                   Engine &amp; performance
                 </p>
@@ -502,11 +505,11 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
               <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {detail.engineSpecs.map((row, i) => (
                   <Reveal key={`${row.label}-${i}`} delay={Math.min(i, 5) * 60}>
-                    <div className="group h-full rounded-xl border border-white/10 bg-white/[0.03] p-6 transition-colors duration-300 hover:border-accent-brand/60">
-                      <p className="font-mono text-[10px] uppercase tracking-[0.25em] text-white/45">
+                    <div className="group h-full rounded-xl border border-line bg-white p-6 shadow-sm transition-colors duration-300 hover:border-accent-brand">
+                      <p className="font-mono text-[10px] uppercase tracking-[0.25em] text-ink/45">
                         {row.label}
                       </p>
-                      <p className="mt-3 font-mono text-2xl font-bold text-white transition-colors group-hover:text-accent-brand">
+                      <p className="mt-3 font-mono text-2xl font-bold text-ink transition-colors group-hover:text-accent-strong">
                         {row.value}
                       </p>
                     </div>
@@ -548,10 +551,10 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
 
         {/* ── Chapter · Lifestyle gallery ─────────────────────────────────── */}
         {detail.lifestyleImages.length > 0 ? (
-          <section id="mc-lifestyle" aria-label="Lifestyle photography" className="scroll-mt-16 border-t border-white/10 bg-ink">
+          <section id="mc-lifestyle" aria-label="Lifestyle photography" className="scroll-mt-16 border-t border-line bg-white">
             <div className="mx-auto w-full max-w-7xl px-4 py-16 md:px-6 md:py-24">
               <Reveal>
-                <p className="flex items-center gap-3 font-mono text-xs tracking-[0.35em] text-white/45 uppercase">
+                <p className="flex items-center gap-3 font-mono text-xs tracking-[0.35em] text-ink/45 uppercase">
                   <span className="h-px w-8 bg-accent-brand" aria-hidden />
                   Lifestyle
                 </p>
@@ -562,7 +565,7 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
               <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {detail.lifestyleImages.map((img, i) => (
                   <Reveal key={`${img}-${i}`} delay={Math.min(i, 5) * 70}>
-                    <div className="overflow-hidden rounded-xl border border-white/10">
+                    <div className="overflow-hidden rounded-xl border border-line shadow-sm">
                       <SafeImage
                         src={assetUrl(img)}
                         alt={`${name} — lifestyle photo ${i + 1}`}
@@ -578,11 +581,11 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
 
         {/* ── Chapter · Colours ───────────────────────────────────────────── */}
         {detail.colors.length > 0 ? (
-          <section id="mc-colors" aria-label="Colours" className="scroll-mt-16 border-t border-white/10 bg-ink">
+          <section id="mc-colors" aria-label="Colours" className="scroll-mt-16 border-t border-line bg-mist">
             <div className="mx-auto w-full max-w-7xl px-4 py-14 md:px-6 md:py-20">
               <Reveal className="flex flex-wrap items-end justify-between gap-4">
                 <div>
-                  <p className="flex items-center gap-3 font-mono text-xs tracking-[0.35em] text-white/45 uppercase">
+                  <p className="flex items-center gap-3 font-mono text-xs tracking-[0.35em] text-ink/45 uppercase">
                     <span className="h-px w-8 bg-accent-brand" aria-hidden />
                     Colours
                   </p>
@@ -590,20 +593,20 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
                     Pick your shade.
                   </h2>
                 </div>
-                <p className="font-mono text-xs tracking-[0.25em] text-white/40 uppercase">
+                <p className="font-mono text-xs tracking-[0.25em] text-ink/45 uppercase">
                   {detail.colors.length} option{detail.colors.length === 1 ? '' : 's'}
                 </p>
               </Reveal>
               <div className="mt-8 flex flex-wrap gap-5">
                 {detail.colors.map((c, i) => (
                   <Reveal key={`${c.name}-${i}`} delay={i * 60}>
-                    <div className="flex items-center gap-3 rounded-full border border-white/15 bg-white/[0.04] py-2 pl-3 pr-5">
+                    <div className="flex items-center gap-3 rounded-full border border-line bg-white py-2 pl-3 pr-5 shadow-sm">
                       <span
                         aria-hidden
                         style={{ backgroundColor: swatchFor(c) }}
-                        className="inline-block h-7 w-7 rounded-full border border-white/40 shadow-[inset_0_0_0_1px_rgba(0,0,0,0.25)]"
+                        className="inline-block h-7 w-7 rounded-full border border-ink/15 shadow-[inset_0_0_0_1px_rgba(0,0,0,0.15)]"
                       />
-                      <span className="font-mono text-sm text-white/85">{c.name}</span>
+                      <span className="font-mono text-sm text-ink/80">{c.name}</span>
                     </div>
                   </Reveal>
                 ))}
@@ -649,11 +652,11 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
         ) : null}
 
         {/* ── Chapter · Availability — sibling listings of the same model ─── */}
-        <section id="mc-units" aria-label="Availability" className="scroll-mt-16 border-t border-white/10 bg-ink">
+        <section id="mc-units" aria-label="Availability" className="scroll-mt-16 border-t border-line bg-white">
           <div className="mx-auto w-full max-w-7xl px-4 py-16 md:px-6 md:py-24">
             <Reveal className="flex flex-wrap items-end justify-between gap-4">
               <div className="max-w-xl">
-                <p className="flex items-center gap-3 font-mono text-xs tracking-[0.35em] text-white/45 uppercase">
+                <p className="flex items-center gap-3 font-mono text-xs tracking-[0.35em] text-ink/45 uppercase">
                   <span className="h-px w-8 bg-accent-brand" aria-hidden />
                   Availability
                 </p>
@@ -661,25 +664,25 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
                   On the floor today
                 </h2>
               </div>
-              <p className="font-mono text-xs tracking-[0.25em] text-white/40 uppercase">
+              <p className="font-mono text-xs tracking-[0.25em] text-ink/45 uppercase">
                 Live stock · Buddha Chowk
               </p>
             </Reveal>
 
             {siblings.length === 0 ? (
               <Reveal delay={100} className="mt-10">
-                <div className="flex flex-col items-start gap-4 rounded-xl border border-white/10 bg-white/[0.03] p-6 md:flex-row md:items-center md:justify-between md:p-8">
+                <div className="flex flex-col items-start gap-4 rounded-xl border border-line bg-mist p-6 md:flex-row md:items-center md:justify-between md:p-8">
                   <div>
-                    <p className="font-serif text-xl font-semibold text-white">
+                    <p className="font-serif text-xl font-semibold text-ink">
                       This is the only listed unit of this model right now.
                     </p>
-                    <p className="mt-1 text-sm text-white/60">
+                    <p className="mt-1 text-sm text-ink/60">
                       New stock arrives regularly — call us and we&apos;ll tell you what&apos;s coming next.
                     </p>
                   </div>
                   <a
                     href={SHOWROOM.phoneHref}
-                    className="inline-flex min-h-11 shrink-0 items-center gap-2.5 rounded-none border border-white/25 px-5 font-mono text-xs font-bold tracking-[0.2em] text-white uppercase transition-colors hover:bg-white/10"
+                    className="inline-flex min-h-11 shrink-0 items-center gap-2.5 rounded-none border border-line bg-white px-5 font-mono text-xs font-bold tracking-[0.2em] text-ink uppercase transition-colors hover:border-accent-brand hover:bg-accent-wash"
                   >
                     <Phone className="h-4 w-4" aria-hidden />
                     {SHOWROOM.phone}
@@ -703,14 +706,14 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
         </section>
 
         {/* ── Chapter · Inquiry — shared form, pre-selects the chosen unit ── */}
-        <section id="inquiry" aria-label="Enquire" className="scroll-mt-16 border-t border-white/10 bg-ink">
+        <section id="inquiry" aria-label="Enquire" className="scroll-mt-16 border-t border-line bg-mist">
           <div className="mx-auto w-full max-w-7xl px-4 py-16 md:px-6 md:py-24">
             <Reveal className="max-w-2xl">
-              <p className="flex items-center gap-3 font-mono text-xs tracking-[0.35em] text-white/45 uppercase">
+              <p className="flex items-center gap-3 font-mono text-xs tracking-[0.35em] text-ink/45 uppercase">
                 <span className="h-px w-8 bg-accent-brand" aria-hidden />
                 Enquiries
               </p>
-              <div className="mt-6 rounded-xl bg-mist p-6 text-ink md:p-8">
+              <div className="mt-6 rounded-xl border border-line bg-white p-6 shadow-sm text-ink md:p-8">
                 <InquiryForm
                   subjectType="PRICE_QUOTE"
                   motorcycleId={selectedUnitId ?? detail.id}
@@ -728,7 +731,7 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
           <section
             id="mc-related"
             aria-label="More from the lineup"
-            className="scroll-mt-16 border-t border-white/10 bg-white/[0.02]"
+            className="scroll-mt-16 border-t border-line bg-page"
           >
             <div className="mx-auto w-full max-w-7xl px-4 py-14 md:px-6 md:py-20">
               <div className="flex flex-wrap items-end justify-between gap-4">
@@ -736,7 +739,7 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
                 <Button
                   onClick={() => navigate({ page: 'motorcycles' })}
                   variant="outline"
-                  className="min-h-11 rounded-none border-white/25 bg-transparent font-mono text-xs font-bold tracking-[0.2em] text-white uppercase hover:bg-white/10 hover:text-white"
+                  className="min-h-11 rounded-none border-line bg-transparent font-mono text-xs font-bold tracking-[0.2em] text-ink uppercase hover:bg-accent-wash hover:text-ink"
                 >
                   View all models
                 </Button>
@@ -795,9 +798,9 @@ function SiblingRow({
           onOpen();
         }
       }}
-      className="flex cursor-pointer flex-col gap-5 rounded-xl border border-white/10 bg-white/[0.03] p-4 transition-colors duration-300 hover:border-accent-brand/50 md:flex-row md:items-center md:gap-7 md:p-5"
+      className="flex cursor-pointer flex-col gap-5 rounded-xl border border-line bg-white p-4 shadow-sm transition-colors duration-300 hover:border-accent-brand md:flex-row md:items-center md:gap-7 md:p-5"
     >
-      <div className="shrink-0 overflow-hidden rounded-lg border border-white/10 md:w-44">
+      <div className="shrink-0 overflow-hidden rounded-lg border border-line md:w-44">
         <SafeImage
           src={cover}
           alt={`${unit.model ?? ''} ${unit.variant ?? ''}`}
@@ -807,7 +810,7 @@ function SiblingRow({
 
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <h3 className="font-mono text-base font-bold tracking-tight text-white uppercase md:text-lg">
+          <h3 className="font-mono text-base font-bold tracking-tight text-ink uppercase md:text-lg">
             {unit.variant ?? unit.model}
           </h3>
           <span className={cn('inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium whitespace-nowrap', pill.tone)}>
@@ -816,22 +819,22 @@ function SiblingRow({
           </span>
         </div>
         {unit.color ? (
-          <p className="mt-2 text-sm text-white/70">{unit.color}</p>
+          <p className="mt-2 text-sm text-ink/70">{unit.color}</p>
         ) : null}
         {unit.highlights.length > 0 ? (
-          <p className="mt-1 line-clamp-1 text-xs text-white/45">{unit.highlights.join(' · ')}</p>
+          <p className="mt-1 line-clamp-1 text-xs text-ink/50">{unit.highlights.join(' · ')}</p>
         ) : null}
       </div>
 
       <div className="flex flex-col items-start gap-3 md:items-end">
-        <p className="font-mono text-lg font-semibold text-white md:text-xl">{priceLine}</p>
+        <p className="font-mono text-lg font-semibold text-ink md:text-xl">{priceLine}</p>
         <Button
           onClick={(e) => {
             e.stopPropagation();
             onBook();
           }}
           size="sm"
-          className="min-h-10 rounded-none bg-accent-brand px-4 font-mono text-[11px] font-bold tracking-[0.18em] text-white uppercase hover:bg-accent-deep"
+          className="min-h-10 rounded-none bg-accent-brand px-4 font-mono text-[11px] font-bold tracking-[0.18em] text-ink uppercase hover:bg-accent-deep"
         >
           <CalendarClock className="h-4 w-4" aria-hidden />
           Book test ride
@@ -857,7 +860,7 @@ function RelatedCard({ listing, onOpen }: { listing: PublicMotorcycleCard; onOpe
           onOpen();
         }
       }}
-      className="group flex h-full cursor-pointer flex-col overflow-hidden rounded-lg border border-white/10 bg-white/[0.03] transition duration-200 hover:-translate-y-0.5 hover:border-accent-brand/60 hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-brand focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+      className="group flex h-full cursor-pointer flex-col overflow-hidden rounded-lg border border-line bg-white transition duration-200 hover:-translate-y-0.5 hover:border-accent-brand hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-brand focus-visible:ring-offset-2"
     >
       <div className="overflow-hidden">
         <SafeImage
@@ -867,13 +870,13 @@ function RelatedCard({ listing, onOpen }: { listing: PublicMotorcycleCard; onOpe
         />
       </div>
       <div className="flex flex-1 flex-col gap-2 p-4">
-        <p className="text-[10px] tracking-[0.25em] text-white/45 uppercase">
+        <p className="text-[10px] tracking-[0.25em] text-ink/50 uppercase">
           {listing.brand ?? 'CFMoto'} · {listing.year ?? ''}
         </p>
-        <h3 className="font-mono text-base font-bold tracking-tight text-white uppercase">
+        <h3 className="font-mono text-base font-bold tracking-tight text-ink uppercase">
           {(listing.model ?? '').toUpperCase()}
         </h3>
-        <p className="font-mono text-sm font-semibold text-white/90">
+        <p className="font-mono text-sm font-semibold text-ink">
           {listing.price !== null ? formatNpr(listing.price) : 'Price on request'}
         </p>
       </div>
@@ -898,22 +901,22 @@ function BrandMarkWatermark() {
 
 function DetailSkeleton() {
   return (
-    <div aria-hidden className="bg-ink text-white">
-      <div className="h-svh w-full bg-white/5" />
+    <div aria-hidden className="bg-page">
+      <div className="h-svh w-full bg-accent-wash" />
       <div className="mx-auto w-full max-w-7xl px-4 pt-16 md:px-6">
-        <Skeleton className="h-4 w-52 bg-white/10" />
-        <Skeleton className="mt-5 h-14 w-80 max-w-full bg-white/10 md:h-20" />
-        <Skeleton className="mt-6 h-4 w-64 bg-white/10" />
+        <Skeleton className="h-4 w-52 bg-accent-wash" />
+        <Skeleton className="mt-5 h-14 w-80 max-w-full bg-accent-wash md:h-20" />
+        <Skeleton className="mt-6 h-4 w-64 bg-accent-wash" />
       </div>
       <div className="mx-auto mt-12 w-full max-w-7xl px-4 md:px-6">
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           {[0, 1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-24 rounded-none bg-white/10" />
+            <Skeleton key={i} className="h-24 rounded-none bg-accent-wash" />
           ))}
         </div>
         <div className="mt-12 space-y-4">
           {[0, 1].map((i) => (
-            <Skeleton key={i} className="h-32 rounded-xl bg-white/[0.07]" />
+            <Skeleton key={i} className="h-32 rounded-xl bg-accent-wash" />
           ))}
         </div>
       </div>

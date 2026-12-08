@@ -30,7 +30,7 @@ export function ContactPage({ prefillProductId }: { prefillProductId?: string })
       <div className="mx-auto w-full max-w-7xl px-4 md:px-6">
         <p className="font-mono text-xs uppercase tracking-[0.25em] text-accent-brand">CONTACT</p>
         <h1 className="mt-2 font-serif text-3xl font-bold text-ink md:text-4xl">Contact the showroom</h1>
-        <p className="mt-3 max-w-2xl text-sm text-[#6E6E6E] md:text-base">
+        <p className="mt-3 max-w-2xl text-sm text-[#687780] md:text-base">
           Call, message or drop by Buddha Chowk — we&apos;re happy to help.
         </p>
 
@@ -49,12 +49,12 @@ export function ContactPage({ prefillProductId }: { prefillProductId?: string })
           {/* Info tiles */}
           <div className="space-y-4 lg:col-span-2">
             <InfoTile icon={<MapPin className="h-4.5 w-4.5" aria-hidden />} title="Visit us">
-              <p className="mt-0.5 text-[#3e4039]">{SHOWROOM.address}</p>
+              <p className="mt-0.5 text-[#3E4B54]">{SHOWROOM.address}</p>
               <a
                 href={SHOWROOM.mapUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="mt-1 inline-block font-medium text-accent-brand transition-colors hover:text-accent-deep hover:underline"
+                className="mt-1 inline-block font-medium text-accent-strong transition-colors hover:text-ink hover:underline"
               >
                 Open in Google Maps
               </a>
@@ -63,7 +63,7 @@ export function ContactPage({ prefillProductId }: { prefillProductId?: string })
             <InfoTile icon={<Phone className="h-4.5 w-4.5" aria-hidden />} title="Call us">
               <a
                 href={SHOWROOM.phoneHref}
-                className="mt-0.5 inline-block font-mono text-[#3e4039] transition-colors hover:text-ink hover:underline"
+                className="mt-0.5 inline-block font-mono text-[#3E4B54] transition-colors hover:text-ink hover:underline"
               >
                 {SHOWROOM.phone}
               </a>
@@ -72,14 +72,14 @@ export function ContactPage({ prefillProductId }: { prefillProductId?: string })
             <InfoTile icon={<Mail className="h-4.5 w-4.5" aria-hidden />} title="Email">
               <a
                 href={`mailto:${SHOWROOM.email}`}
-                className="mt-0.5 inline-block break-all text-[#3e4039] transition-colors hover:text-ink hover:underline"
+                className="mt-0.5 inline-block break-all text-[#3E4B54] transition-colors hover:text-ink hover:underline"
               >
                 {SHOWROOM.email}
               </a>
             </InfoTile>
 
             <InfoTile icon={<Clock className="h-4.5 w-4.5" aria-hidden />} title="Opening hours">
-              <p className="mt-0.5 text-[#3e4039]">{SHOWROOM.hours}</p>
+              <p className="mt-0.5 text-[#3E4B54]">{SHOWROOM.hours}</p>
             </InfoTile>
           </div>
         </div>
@@ -87,10 +87,10 @@ export function ContactPage({ prefillProductId }: { prefillProductId?: string })
         {/* Map card (links out — deliberately no iframe) */}
         <div className="mt-8 flex flex-col items-center rounded-lg border border-line bg-mist p-8 text-center md:p-12">
           <span className="flex h-14 w-14 items-center justify-center rounded-full bg-white shadow-sm">
-            <MapPin className="h-7 w-7 text-accent-deep" aria-hidden />
+            <MapPin className="h-7 w-7 text-accent-strong" aria-hidden />
           </span>
-          <p className="mt-4 max-w-md text-sm text-[#3e4039] md:text-base">{SHOWROOM.address}</p>
-          <Button asChild className="mt-5 min-h-11 bg-accent-brand px-6 text-white hover:bg-accent-deep">
+          <p className="mt-4 max-w-md text-sm text-[#3E4B54] md:text-base">{SHOWROOM.address}</p>
+          <Button asChild className="mt-5 min-h-11 bg-accent-brand px-6 text-ink hover:bg-accent-deep">
             <a href={SHOWROOM.mapUrl} target="_blank" rel="noreferrer">
               Open in Google Maps
             </a>

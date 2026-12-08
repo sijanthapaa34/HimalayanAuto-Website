@@ -89,16 +89,16 @@ export function ProductsPage({
 
   return (
     <article>
-      {/* ── Dark category band ─────────────────────────────────────────── */}
-      <section className="bg-ink text-white">
+      {/* ── Pale-sky category band ─────────────────────────────────── */}
+      <section className="border-b border-line bg-mist text-ink">
         <div className="mx-auto w-full max-w-7xl px-4 pb-12 pt-10 md:px-6 md:pb-14 md:pt-14">
-          <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-accent-brand md:text-xs">
+          <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-accent-strong md:text-xs">
             Buddha Chowk · Pokhara
           </p>
           <h1 className="mt-3 font-mono text-4xl font-bold uppercase leading-[0.95] tracking-tight break-words sm:text-5xl md:text-6xl">
             {kind === 'ACCESSORY' ? 'Accessories' : 'Spare parts'}
           </h1>
-          <p className="mt-4 font-mono text-xs uppercase tracking-[0.25em] text-white/55">
+          <p className="mt-4 font-mono text-xs uppercase tracking-[0.25em] text-ink/55">
             {loading
               ? 'Loading the showroom…'
               : error
@@ -122,7 +122,7 @@ export function ProductsPage({
 
               <div className="relative mt-6 max-w-md">
                 <Search
-                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40"
+                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink/40"
                   aria-hidden
                 />
                 <Input
@@ -131,7 +131,7 @@ export function ProductsPage({
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={kind === 'ACCESSORY' ? 'Search gear…' : 'Search parts or SKU…'}
                   aria-label="Search products"
-                  className="min-h-11 border-white/25 bg-white/10 pl-9 text-white placeholder:text-white/40 focus-visible:ring-accent-brand"
+                  className="min-h-11 border-line bg-white pl-9 text-ink placeholder:text-ink/40 focus-visible:ring-accent-brand"
                 />
               </div>
             </>
@@ -154,21 +154,21 @@ export function ProductsPage({
               <h2 className="mt-3 font-serif text-xl font-semibold text-ink">
                 We couldn&apos;t load the {nounPlural}
               </h2>
-              <p className="mt-1 text-sm text-[#6E6E6E]">{error} — please try again.</p>
+              <p className="mt-1 text-sm text-[#687780]">{error} — please try again.</p>
               <Button
                 onClick={() => setRetry((r) => r + 1)}
-                className="mt-5 min-h-11 bg-accent-brand px-6 text-white hover:bg-accent-deep"
+                className="mt-5 min-h-11 bg-accent-brand px-6 text-ink hover:bg-accent-deep"
               >
                 Try again
               </Button>
             </div>
           ) : filtered.length === 0 ? (
             <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-line bg-mist/60 px-6 py-14 text-center">
-              <SearchX className="h-8 w-8 text-[#9C9C9C]" aria-hidden />
+              <SearchX className="h-8 w-8 text-ink/35" aria-hidden />
               <p className="font-medium text-ink">
                 {items.length === 0 ? `No ${nounPlural} are listed right now` : 'No products match these filters'}
               </p>
-              <p className="max-w-sm text-sm text-[#6E6E6E]">
+              <p className="max-w-sm text-sm text-[#687780]">
                 {items.length === 0
                   ? 'Please check back soon — new stock arrives regularly.'
                   : 'Try a different category or search term.'}
@@ -205,8 +205,8 @@ function Chip({ label, active, onClick }: { label: string; active: boolean; onCl
       className={cn(
         'min-h-11 shrink-0 whitespace-nowrap rounded-full border px-4 font-mono text-xs uppercase tracking-[0.18em] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent-brand',
         active
-          ? 'border-accent-brand bg-accent-brand text-white'
-          : 'border-white/20 text-white/65 hover:border-white/45 hover:text-white',
+          ? 'border-accent-brand bg-accent-soft font-semibold text-ink'
+          : 'border-line text-ink/60 hover:border-accent-brand hover:text-ink',
       )}
     >
       {label}
