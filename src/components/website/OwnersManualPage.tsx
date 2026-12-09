@@ -33,7 +33,7 @@ function ModelCard({ model }: { model: PublicMotorcycleCard }) {
         <h2 className="font-serif text-lg font-semibold leading-snug text-ink md:text-xl">
           {model.model ?? 'CFMoto'}
         </h2>
-        <p className="mt-1.5 font-mono text-xs uppercase tracking-[0.25em] text-ink/45">
+        <p className="mt-1.5 font-mono text-xs uppercase tracking-[0.25em] text-ink/65">
           {model.year ?? ''} · {model.brand ?? 'CFMoto'}
         </p>
         <p className="mt-3 text-sm leading-relaxed text-ink/65">
@@ -135,7 +135,7 @@ export function OwnersManualPage() {
             </div>
           ) : models.length === 0 ? (
             <div className="flex flex-col items-center rounded-lg border border-line bg-white px-6 py-14 text-center shadow-sm">
-              <FileText className="h-8 w-8 text-ink/40" aria-hidden />
+              <FileText className="h-8 w-8 text-ink/50" aria-hidden />
               <h2 className="mt-3 font-serif text-xl font-semibold text-ink">No models listed yet</h2>
               <p className="mt-1 max-w-md text-sm text-ink/60">
                 Our model list is being updated — please check back soon, or call the showroom and

@@ -516,7 +516,7 @@ export function TestRidePage({ prefillUnitId }: { prefillUnitId?: string }) {
                       <p className="flex gap-3 text-ink/75">
                         <Clock className="mt-0.5 h-4 w-4 shrink-0 text-accent-strong" aria-hidden />
                         <span>
-                          <span className="block text-[10px] tracking-[0.25em] text-ink/50 uppercase">
+                          <span className="block text-[10px] tracking-[0.25em] text-ink/65 uppercase">
                             Hours
                           </span>
                           {SHOWROOM.hours}
@@ -525,7 +525,7 @@ export function TestRidePage({ prefillUnitId }: { prefillUnitId?: string }) {
                       <p className="flex gap-3 text-ink/75">
                         <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-accent-strong" aria-hidden />
                         <span>
-                          <span className="block text-[10px] tracking-[0.25em] text-ink/50 uppercase">
+                          <span className="block text-[10px] tracking-[0.25em] text-ink/65 uppercase">
                             Showroom
                           </span>
                           {SHOWROOM.address}
@@ -537,7 +537,7 @@ export function TestRidePage({ prefillUnitId }: { prefillUnitId?: string }) {
                       >
                         <Phone className="mt-0.5 h-4 w-4 shrink-0 text-accent-strong" aria-hidden />
                         <span>
-                          <span className="block text-[10px] tracking-[0.25em] text-ink/50 uppercase">
+                          <span className="block text-[10px] tracking-[0.25em] text-ink/65 uppercase">
                             Reservations
                           </span>
                           <span className="font-mono">{SHOWROOM.phone}</span>

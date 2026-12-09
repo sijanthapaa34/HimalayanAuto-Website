@@ -90,7 +90,7 @@ export function AboutPage() {
             {STATS.map((s) => (
               <div key={s.label} className="rounded-lg border border-line bg-white p-4 text-center shadow-sm md:p-6">
                 <p className="font-mono text-2xl font-bold text-ink md:text-3xl">{s.value}</p>
-                <p className="mt-1.5 text-xs leading-snug text-ink/55 md:text-[13px]">{s.label}</p>
+                <p className="mt-1.5 text-xs leading-snug text-ink/65 md:text-[13px]">{s.label}</p>
               </div>
             ))}
           </div>

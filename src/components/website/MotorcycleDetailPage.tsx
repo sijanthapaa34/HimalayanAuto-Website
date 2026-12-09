@@ -84,7 +84,7 @@ function ChapterRail({ brand, chapters, active }: { brand: string; chapters: Cha
       aria-label="Page chapters"
       className="pointer-events-none fixed left-3 top-1/2 z-20 hidden -translate-y-1/2 flex-col gap-4 mix-blend-difference xl:flex"
     >
-      <span className="font-mono text-[9px] font-bold tracking-[0.4em] text-white/45 [writing-mode:vertical-rl]">
+      <span className="font-mono text-[9px] font-bold tracking-[0.4em] text-white/60 [writing-mode:vertical-rl]">
         {brand}
       </span>
       <span aria-hidden className="mx-auto h-8 w-px bg-white/30" />
@@ -96,7 +96,7 @@ function ChapterRail({ brand, chapters, active }: { brand: string; chapters: Cha
               aria-current={active === c.id ? 'true' : undefined}
               className={cn(
                 'group flex items-center gap-2 font-mono text-[9px] uppercase tracking-[0.25em] transition-colors',
-                active === c.id ? 'font-bold text-white' : 'text-white/45 hover:text-white/85',
+                active === c.id ? 'font-bold text-white' : 'text-white/60 hover:text-white/85',
               )}
             >
               <span
@@ -200,7 +200,7 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
       <section className="bg-page py-24 text-ink">
         <div className="mx-auto w-full max-w-7xl px-4 md:px-6">
           <div className="mx-auto flex max-w-md flex-col items-center rounded-lg border border-line bg-white p-8 text-center shadow-sm">
-            <SearchX className="h-8 w-8 text-ink/40" aria-hidden />
+            <SearchX className="h-8 w-8 text-ink/65" aria-hidden />
             <h1 className="mt-3 font-serif text-2xl font-semibold">Listing not found</h1>
             <p className="mt-2 text-sm text-ink/60">
               No listing lives at this address. It may have been unpublished by the showroom.
@@ -350,7 +350,7 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
                 {availabilityPill(detail.availability, true).label}
               </span>
               {basePriceLine ? (
-                <p className="font-mono text-sm text-white/50 line-through">{basePriceLine}</p>
+                <p className="font-mono text-sm text-white/60 line-through">{basePriceLine}</p>
               ) : null}
               {priceLine ? (
                 <p className="font-mono text-2xl font-bold tracking-tight text-accent-brand md:text-3xl">
@@ -408,7 +408,7 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
                   <p className="font-mono text-xl leading-tight font-bold text-ink transition-colors duration-300 group-hover:text-accent-strong md:text-2xl">
                     {fact.value}
                   </p>
-                  <p className="mt-1.5 font-mono text-[10px] tracking-[0.25em] text-ink/50 uppercase">
+                  <p className="mt-1.5 font-mono text-[10px] tracking-[0.25em] text-ink/65 uppercase">
                     {fact.label}
                   </p>
                   <span
@@ -426,7 +426,7 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
           <section id="mc-overview" aria-label="Overview" className="scroll-mt-16 bg-page text-ink">
             <div className="mx-auto w-full max-w-7xl px-4 py-16 md:px-6 md:py-24">
               <Reveal className="max-w-3xl">
-                <p className="flex items-center gap-3 font-mono text-xs tracking-[0.35em] text-ink/45 uppercase">
+                <p className="flex items-center gap-3 font-mono text-xs tracking-[0.35em] text-ink/65 uppercase">
                   <span className="h-px w-8 bg-accent-brand" aria-hidden />
                   Overview
                 </p>
@@ -496,7 +496,7 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
           <section id="mc-design" aria-label="Design and styling" className="scroll-mt-16 border-t border-line bg-white">
             <div className="mx-auto w-full max-w-7xl px-4 py-16 md:px-6 md:py-24">
               <Reveal>
-                <p className="flex items-center gap-3 font-mono text-xs tracking-[0.35em] text-ink/45 uppercase">
+                <p className="flex items-center gap-3 font-mono text-xs tracking-[0.35em] text-ink/65 uppercase">
                   <span className="h-px w-8 bg-accent-brand" aria-hidden />
                   Design &amp; styling
                 </p>
@@ -529,7 +529,7 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
           <section id="mc-engine" aria-label="Engine and performance" className="scroll-mt-16 border-t border-line bg-mist">
             <div className="mx-auto w-full max-w-7xl px-4 py-16 md:px-6 md:py-24">
               <Reveal>
-                <p className="flex items-center gap-3 font-mono text-xs tracking-[0.35em] text-ink/45 uppercase">
+                <p className="flex items-center gap-3 font-mono text-xs tracking-[0.35em] text-ink/65 uppercase">
                   <span className="h-px w-8 bg-accent-brand" aria-hidden />
                   Engine &amp; performance
                 </p>
@@ -541,7 +541,7 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
                 {detail.engineSpecs.map((row, i) => (
                   <Reveal key={`${row.label}-${i}`} delay={Math.min(i, 5) * 60}>
                     <div className="group h-full rounded-xl border border-line bg-white p-6 shadow-sm transition-colors duration-300 hover:border-accent-brand">
-                      <p className="font-mono text-[10px] uppercase tracking-[0.25em] text-ink/45">
+                      <p className="font-mono text-[10px] uppercase tracking-[0.25em] text-ink/65">
                         {row.label}
                       </p>
                       <p className="mt-3 font-mono text-2xl font-bold text-ink transition-colors group-hover:text-accent-strong">
@@ -560,7 +560,7 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
           <section id="mc-features" aria-label="Features and technology" className="scroll-mt-16 bg-page text-ink">
             <div className="mx-auto w-full max-w-7xl px-4 py-16 md:px-6 md:py-24">
               <Reveal className="max-w-2xl">
-                <p className="flex items-center gap-3 font-mono text-xs tracking-[0.35em] text-ink/45 uppercase">
+                <p className="flex items-center gap-3 font-mono text-xs tracking-[0.35em] text-ink/65 uppercase">
                   <span className="h-px w-8 bg-accent-brand" aria-hidden />
                   Features &amp; technology
                 </p>
@@ -589,7 +589,7 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
           <section id="mc-lifestyle" aria-label="Lifestyle photography" className="scroll-mt-16 border-t border-line bg-white">
             <div className="mx-auto w-full max-w-7xl px-4 py-16 md:px-6 md:py-24">
               <Reveal>
-                <p className="flex items-center gap-3 font-mono text-xs tracking-[0.35em] text-ink/45 uppercase">
+                <p className="flex items-center gap-3 font-mono text-xs tracking-[0.35em] text-ink/65 uppercase">
                   <span className="h-px w-8 bg-accent-brand" aria-hidden />
                   Lifestyle
                 </p>
@@ -620,7 +620,7 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
             <div className="mx-auto w-full max-w-7xl px-4 py-14 md:px-6 md:py-20">
               <Reveal className="flex flex-wrap items-end justify-between gap-4">
                 <div>
-                  <p className="flex items-center gap-3 font-mono text-xs tracking-[0.35em] text-ink/45 uppercase">
+                  <p className="flex items-center gap-3 font-mono text-xs tracking-[0.35em] text-ink/65 uppercase">
                     <span className="h-px w-8 bg-accent-brand" aria-hidden />
                     Colours
                   </p>
@@ -628,7 +628,7 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
                     Pick your shade.
                   </h2>
                 </div>
-                <p className="font-mono text-xs tracking-[0.25em] text-ink/45 uppercase">
+                <p className="font-mono text-xs tracking-[0.25em] text-ink/65 uppercase">
                   {detail.colors.length} option{detail.colors.length === 1 ? '' : 's'}
                 </p>
               </Reveal>
@@ -655,7 +655,7 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
           <section id="mc-specs" aria-label="Technical specifications" className="scroll-mt-16 bg-page text-ink">
             <div className="mx-auto w-full max-w-7xl px-4 py-16 md:px-6 md:py-24">
               <Reveal className="max-w-2xl">
-                <p className="flex items-center gap-3 font-mono text-xs tracking-[0.35em] text-ink/45 uppercase">
+                <p className="flex items-center gap-3 font-mono text-xs tracking-[0.35em] text-ink/65 uppercase">
                   <span className="h-px w-8 bg-accent-brand" aria-hidden />
                   Specifications
                 </p>
@@ -676,7 +676,7 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
                             key={`${row.label}-${i}`}
                             className="flex flex-col gap-1 border-b border-line/70 py-3 last:border-0"
                           >
-                            <dt className="font-mono text-[11px] uppercase tracking-[0.15em] text-ink/50">
+                            <dt className="font-mono text-[11px] uppercase tracking-[0.15em] text-ink/65">
                               {row.label}
                             </dt>
                             <dd className="text-sm font-medium text-ink">{row.value}</dd>
@@ -696,7 +696,7 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
           <div className="mx-auto w-full max-w-7xl px-4 py-16 md:px-6 md:py-24">
             <Reveal className="flex flex-wrap items-end justify-between gap-4">
               <div className="max-w-xl">
-                <p className="flex items-center gap-3 font-mono text-xs tracking-[0.35em] text-ink/45 uppercase">
+                <p className="flex items-center gap-3 font-mono text-xs tracking-[0.35em] text-ink/65 uppercase">
                   <span className="h-px w-8 bg-accent-brand" aria-hidden />
                   Availability
                 </p>
@@ -704,7 +704,7 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
                   On the floor today
                 </h2>
               </div>
-              <p className="font-mono text-xs tracking-[0.25em] text-ink/45 uppercase">
+              <p className="font-mono text-xs tracking-[0.25em] text-ink/65 uppercase">
                 Live stock · Buddha Chowk
               </p>
             </Reveal>
@@ -749,7 +749,7 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
         <section id="inquiry" aria-label="Enquire" className="scroll-mt-16 border-t border-line bg-mist">
           <div className="mx-auto w-full max-w-7xl px-4 py-16 md:px-6 md:py-24">
             <Reveal className="max-w-2xl">
-              <p className="flex items-center gap-3 font-mono text-xs tracking-[0.35em] text-ink/45 uppercase">
+              <p className="flex items-center gap-3 font-mono text-xs tracking-[0.35em] text-ink/65 uppercase">
                 <span className="h-px w-8 bg-accent-brand" aria-hidden />
                 Enquiries
               </p>
@@ -862,7 +862,7 @@ function SiblingRow({
           <p className="mt-2 text-sm text-ink/70">{unit.color}</p>
         ) : null}
         {unit.highlights.length > 0 ? (
-          <p className="mt-1 line-clamp-1 text-xs text-ink/50">{unit.highlights.join(' · ')}</p>
+          <p className="mt-1 line-clamp-1 text-xs text-ink/65">{unit.highlights.join(' · ')}</p>
         ) : null}
       </div>
 
@@ -888,11 +888,11 @@ function SiblingRow({
 function BrandMarkWatermark() {
   return (
     <span className="flex flex-col items-center gap-6">
-      <svg viewBox="0 0 28 28" aria-hidden className="h-24 w-24 text-white/40">
+      <svg viewBox="0 0 28 28" aria-hidden className="h-24 w-24 text-white/55">
         <rect x="1.25" y="1.25" width="25.5" height="25.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
         <path d="M4.5 21.75 L11.5 9 L15.75 15.5 L18.25 12 L23.5 21.75 Z" fill="currentColor" />
       </svg>
-      <span className="font-mono text-sm font-bold tracking-[0.5em] text-white/40 uppercase">
+      <span className="font-mono text-sm font-bold tracking-[0.5em] text-white/55 uppercase">
         {SHOWROOM.name}
       </span>
     </span>

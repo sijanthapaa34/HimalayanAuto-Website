@@ -145,7 +145,7 @@ export function InquiryForm({
                 'mt-4 min-h-11',
                 dark
                   ? 'border-white/25 bg-transparent text-white hover:bg-white/10 hover:text-white'
-                  : 'border-[#BFD0D9] bg-transparent text-ink hover:bg-accent-wash hover:text-ink',
+                  : 'border-[#C6D4DC] bg-transparent text-ink hover:bg-accent-wash hover:text-ink',
               )}
             >
               Send another
@@ -157,10 +157,10 @@ export function InquiryForm({
   }
 
   const fieldClasses = dark
-    ? 'min-h-11 border-white/15 bg-white/5 text-white placeholder:text-white/40'
-    : 'min-h-11 border-[#E1E8EC] bg-white text-[#252B30] placeholder:text-[#687780]';
+    ? 'min-h-11 border-white/15 bg-white/5 text-white placeholder:text-white/55'
+    : 'min-h-11 border-[#DCE4E9] bg-white text-[#252C32] placeholder:text-[#687780]';
   const labelClasses = dark ? 'text-white/80' : 'text-ink';
-  const hintClasses = dark ? 'text-white/40' : 'text-[#687780]';
+  const hintClasses = dark ? 'text-white/55' : 'text-[#687780]';
 
   return (
     <form onSubmit={handleSubmit} noValidate className={cn(compact ? 'space-y-3' : 'space-y-4')}>
@@ -227,7 +227,7 @@ export function InquiryForm({
           {errors.phone ? (
             <FieldError dark={dark}>{errors.phone}</FieldError>
           ) : (
-            <p className={cn('text-xs', dark ? 'text-white/50' : 'text-[#687780]')}>
+            <p className={cn('text-xs', dark ? 'text-white/65' : 'text-[#687780]')}>
               Mobile or landline — we call you back.
             </p>
           )}
@@ -266,7 +266,7 @@ export function InquiryForm({
           onChange={(e) => setMessage(e.target.value)}
           aria-required="true"
           aria-invalid={Boolean(errors.message)}
-          className={cn(dark ? 'border-white/15 bg-white/5 text-white placeholder:text-white/40' : 'border-[#E1E8EC] bg-white text-[#252B30] placeholder:text-[#687780]')}
+          className={cn(dark ? 'border-white/15 bg-white/5 text-white placeholder:text-white/55' : 'border-[#DCE4E9] bg-white text-[#252C32] placeholder:text-[#687780]')}
         />
         {errors.message ? <FieldError dark={dark}>{errors.message}</FieldError> : null}
       </div>

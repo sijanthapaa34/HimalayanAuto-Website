@@ -363,7 +363,7 @@ export function CatalogMenu({
           <nav aria-label={cfg.itemsLabel(currentLabel)} className="border-t border-line lg:border-l lg:border-t-0">
             <ul className="px-4 py-4 md:px-10 lg:py-14 lg:pr-14">
               {rows.length === 0 ? (
-                <li className="py-6 text-sm text-ink/55">{cfg.emptyText}</li>
+                <li className="py-6 text-sm text-ink/65">{cfg.emptyText}</li>
               ) : (
                 rows.map((row) => (
                   <li key={row.key}>
@@ -377,13 +377,13 @@ export function CatalogMenu({
                     >
                       <span className="min-w-0 text-sm uppercase tracking-[0.14em] text-ink transition-colors group-hover:text-accent-strong md:text-[15px]">
                         {row.label}
-                        <span className="whitespace-normal font-mono text-[11px] tracking-[0.16em] text-ink/50">
+                        <span className="whitespace-normal font-mono text-[11px] tracking-[0.16em] text-ink/65">
                           {' '}
                           — {row.meta}
                         </span>
                       </span>
                       <ChevronRight
-                        className="h-4 w-4 shrink-0 text-ink/35 transition-all group-hover:translate-x-0.5 group-hover:text-accent-strong"
+                        className="h-4 w-4 shrink-0 text-ink/45 transition-all group-hover:translate-x-0.5 group-hover:text-accent-strong"
                         aria-hidden
                       />
                     </button>

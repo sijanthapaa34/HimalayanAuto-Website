@@ -75,7 +75,7 @@ function LogoMark({ onHome }: { onHome: () => void }) {
       aria-label="Himalayan Auto Nexus — go to homepage"
       className="flex items-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-accent-brand"
     >
-      <BrandMark tone="light" />
+      <BrandMark tone="dark" />
     </button>
   );
 }
@@ -94,7 +94,7 @@ function SiteFooter({ onNavigate }: { onNavigate: (route: WebsiteRoute) => void 
           </div>
 
           <nav aria-label="Footer quick links">
-            <h2 className="font-mono text-xs uppercase tracking-[0.25em] text-white/50">Quick links</h2>
+            <h2 className="font-mono text-xs uppercase tracking-[0.25em] text-white/60">Quick links</h2>
             <ul className="mt-4 space-y-2 text-sm">
               {FOOTER_LINKS.map((link) => (
                 <li key={link.page}>
@@ -111,7 +111,7 @@ function SiteFooter({ onNavigate }: { onNavigate: (route: WebsiteRoute) => void 
           </nav>
 
           <div>
-            <h2 className="font-mono text-xs uppercase tracking-[0.25em] text-white/50">Contact</h2>
+            <h2 className="font-mono text-xs uppercase tracking-[0.25em] text-white/60">Contact</h2>
             <ul className="mt-4 space-y-3 text-sm">
               <li className="flex gap-2.5">
                 <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-accent-brand" aria-hidden />
@@ -136,7 +136,7 @@ function SiteFooter({ onNavigate }: { onNavigate: (route: WebsiteRoute) => void 
           </div>
 
           <div>
-            <h2 className="font-mono text-xs uppercase tracking-[0.25em] text-white/50">Hours</h2>
+            <h2 className="font-mono text-xs uppercase tracking-[0.25em] text-white/60">Hours</h2>
             <p className="mt-4 flex gap-2.5 text-sm">
               <Clock className="mt-0.5 h-4 w-4 shrink-0 text-accent-brand" aria-hidden />
               <span>{SHOWROOM.hours}</span>
@@ -146,7 +146,7 @@ function SiteFooter({ onNavigate }: { onNavigate: (route: WebsiteRoute) => void 
       </div>
 
       <div className="border-t border-white/10">
-        <div className="mx-auto w-full max-w-7xl px-4 py-4 text-xs text-white/50 md:px-6">
+        <div className="mx-auto w-full max-w-7xl px-4 py-4 text-xs text-white/60 md:px-6">
           <p>© {year} {SHOWROOM.name}. All rights reserved.</p>
         </div>
       </div>
@@ -304,7 +304,7 @@ export function WebsiteApp() {
 
   return (
     <div className="flex min-h-screen flex-col bg-page text-ink">
-      <header className="sticky top-0 z-40 border-b border-line bg-page/90 backdrop-blur-md">
+      <header className="sticky top-0 z-40 border-b border-white/10 bg-ink/95 text-white backdrop-blur-md">
         <div className="relative mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-3 px-4 md:px-6">
           <LogoMark onHome={() => go({ page: 'home' })} />
 
@@ -327,8 +327,8 @@ export function WebsiteApp() {
                   className={cn(
                     'whitespace-nowrap rounded-md px-2.5 py-2 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent-brand xl:px-3',
                     active
-                      ? 'bg-accent-soft/80 font-medium text-ink'
-                      : 'text-ink/65 hover:bg-accent-wash hover:text-ink',
+                      ? 'bg-accent-brand/25 font-medium text-white ring-1 ring-inset ring-accent-brand/40'
+                      : 'text-white/70 hover:bg-white/10 hover:text-white',
                   )}
                 >
                   {item.label}
@@ -350,7 +350,7 @@ export function WebsiteApp() {
               onClick={toggleMobile}
               aria-expanded={mobileOpen}
               aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
-              className="text-ink hover:bg-accent-wash hover:text-ink lg:hidden"
+              className="text-white hover:bg-white/10 hover:text-white lg:hidden"
             >
               {mobileOpen ? <X className="h-5 w-5" aria-hidden /> : <Menu className="h-5 w-5" aria-hidden />}
             </Button>

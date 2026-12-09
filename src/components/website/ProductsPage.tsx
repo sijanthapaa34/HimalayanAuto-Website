@@ -98,7 +98,7 @@ export function ProductsPage({
           <h1 className="mt-3 font-mono text-4xl font-bold uppercase leading-[0.95] tracking-tight break-words sm:text-5xl md:text-6xl">
             {kind === 'ACCESSORY' ? 'Accessories' : 'Spare parts'}
           </h1>
-          <p className="mt-4 font-mono text-xs uppercase tracking-[0.25em] text-ink/55">
+          <p className="mt-4 font-mono text-xs uppercase tracking-[0.25em] text-ink/65">
             {loading
               ? 'Loading the showroom…'
               : error
@@ -122,7 +122,7 @@ export function ProductsPage({
 
               <div className="relative mt-6 max-w-md">
                 <Search
-                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink/40"
+                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink/50"
                   aria-hidden
                 />
                 <Input
@@ -131,7 +131,7 @@ export function ProductsPage({
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={kind === 'ACCESSORY' ? 'Search gear…' : 'Search parts or SKU…'}
                   aria-label="Search products"
-                  className="min-h-11 border-line bg-white pl-9 text-ink placeholder:text-ink/40 focus-visible:ring-accent-brand"
+                  className="min-h-11 border-line bg-white pl-9 text-ink placeholder:text-ink/50 focus-visible:ring-accent-brand"
                 />
               </div>
             </>
@@ -164,7 +164,7 @@ export function ProductsPage({
             </div>
           ) : filtered.length === 0 ? (
             <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-line bg-mist/60 px-6 py-14 text-center">
-              <SearchX className="h-8 w-8 text-ink/35" aria-hidden />
+              <SearchX className="h-8 w-8 text-ink/45" aria-hidden />
               <p className="font-medium text-ink">
                 {items.length === 0 ? `No ${nounPlural} are listed right now` : 'No products match these filters'}
               </p>

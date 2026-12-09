@@ -151,7 +151,7 @@ export function ProductDetailPage({ slug }: { slug: string }) {
           <button
             type="button"
             onClick={() => navigate({ page: backPage })}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-md font-mono text-[11px] uppercase tracking-[0.25em] text-ink/55 outline-none transition-colors hover:text-accent-strong focus-visible:ring-2 focus-visible:ring-accent-brand"
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-md font-mono text-[11px] uppercase tracking-[0.25em] text-ink/65 outline-none transition-colors hover:text-accent-strong focus-visible:ring-2 focus-visible:ring-accent-brand"
           >
             <ChevronLeft className="h-4 w-4" aria-hidden />
             {backLabel}

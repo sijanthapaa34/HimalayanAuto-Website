@@ -9,25 +9,27 @@
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-serif: var(--font-plex-serif), Georgia, serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
-  /* Himalayan Auto Nexus "Soft Sky" design tokens — very light, airy, blue-
-     first identity: cloud-white page, pale sky washes for sections/cards,
-     powder-sky interactive fills with graphite text, and deep graphite
-     (#252B30) for headings, dark sections and the cinematic hero chrome.
-     State shades: brand (base fill) → deep (hover fill) → soft (pale
-     highlight) → wash (pale section bg) → strong (readable sky for links /
-     active text on light surfaces). */
-  --color-accent-brand: #A9D5ED;
-  --color-accent-deep: #7CB8D9;
-  --color-accent-soft: #C4E4F5;
-  --color-accent-wash: #EAF6FC;
-  --color-accent-strong: #3E7CA5;
-  --color-ink: #252B30;
-  --color-steel: #39434B;
-  --color-page: #F8F9FA;
-  --color-cream: #FBFDFE;
-  --color-mist: #EAF6FC;
-  --color-cloud: #D9EFFB;
-  --color-line: #E1E8EC;
+  /* Himalayan Auto Nexus "Refined Ice Sky" design tokens — a confident,
+     premium blue identity: cool ice-blue page (#F4F7F9), crisp white content
+     surfaces, ice-blue section washes (#E1EFF7), a stronger sky-blue accent
+     (#78B5D8) for buttons/active fills with graphite text, secondary sky
+     (#B7D9EC) for highlights, and deep graphite (#252C32) for headings,
+     navigation, footer and the cinematic hero chrome.
+     State shades: brand (base fill) → deep (hover fill) → soft (secondary
+     blue highlight) → wash (ice-blue section bg) → strong (deep, readable
+     sky for links / active text on light surfaces). */
+  --color-accent-brand: #78B5D8;
+  --color-accent-deep: #5CA3CC;
+  --color-accent-soft: #B7D9EC;
+  --color-accent-wash: #E1EFF7;
+  --color-accent-strong: #356E93;
+  --color-ink: #252C32;
+  --color-steel: #3A434B;
+  --color-page: #F4F7F9;
+  --color-cream: #FBFCFD;
+  --color-mist: #E1EFF7;
+  --color-cloud: #B7D9EC;
+  --color-line: #DCE4E9;
   --color-ok: #2E9E5B;
   --color-warn: #FAAA20;
   --color-bad: #C63B35;
@@ -69,71 +71,71 @@
 
 :root {
   --radius: 0.625rem;
-  --background: #F8F9FA;
-  --foreground: #252B30;
+  --background: #F4F7F9;
+  --foreground: #252C32;
   --card: #FFFFFF;
-  --card-foreground: #252B30;
+  --card-foreground: #252C32;
   --popover: #FFFFFF;
-  --popover-foreground: #252B30;
-  --primary: #A9D5ED;
-  --primary-foreground: #252B30;
-  --secondary: #EAF6FC;
-  --secondary-foreground: #252B30;
-  --muted: #EFF4F7;
+  --popover-foreground: #252C32;
+  --primary: #78B5D8;
+  --primary-foreground: #252C32;
+  --secondary: #E1EFF7;
+  --secondary-foreground: #252C32;
+  --muted: #EDF2F5;
   --muted-foreground: #687780;
-  --accent: #D9EFFB;
-  --accent-foreground: #252B30;
+  --accent: #B7D9EC;
+  --accent-foreground: #252C32;
   --destructive: #C63B35;
-  --border: #E1E8EC;
-  --input: #C9D6DD;
-  --ring: #7CB8D9;
-  --chart-1: #7CB8D9;
-  --chart-2: #3E7CA5;
-  --chart-3: #A9D5ED;
-  --chart-4: #C4E4F5;
+  --border: #DCE4E9;
+  --input: #C6D4DC;
+  --ring: #78B5D8;
+  --chart-1: #78B5D8;
+  --chart-2: #356E93;
+  --chart-3: #B7D9EC;
+  --chart-4: #9CC6E0;
   --chart-5: #687780;
-  --sidebar: #F8F9FA;
-  --sidebar-foreground: #252B30;
-  --sidebar-primary: #A9D5ED;
-  --sidebar-primary-foreground: #252B30;
-  --sidebar-accent: #D9EFFB;
-  --sidebar-accent-foreground: #252B30;
-  --sidebar-border: #E1E8EC;
-  --sidebar-ring: #7CB8D9;
+  --sidebar: #F4F7F9;
+  --sidebar-foreground: #252C32;
+  --sidebar-primary: #78B5D8;
+  --sidebar-primary-foreground: #252C32;
+  --sidebar-accent: #E1EFF7;
+  --sidebar-accent-foreground: #252C32;
+  --sidebar-border: #DCE4E9;
+  --sidebar-ring: #78B5D8;
 }
 
 .dark {
-  --background: #20262B;
-  --foreground: #EAF6FC;
-  --card: #252B30;
-  --card-foreground: #EAF6FC;
-  --popover: #252B30;
-  --popover-foreground: #EAF6FC;
-  --primary: #A9D5ED;
-  --primary-foreground: #252B30;
-  --secondary: #2B3238;
-  --secondary-foreground: #EAF6FC;
-  --muted: #2B3238;
+  --background: #21282E;
+  --foreground: #E1EFF7;
+  --card: #252C32;
+  --card-foreground: #E1EFF7;
+  --popover: #252C32;
+  --popover-foreground: #E1EFF7;
+  --primary: #78B5D8;
+  --primary-foreground: #252C32;
+  --secondary: #2B333A;
+  --secondary-foreground: #E1EFF7;
+  --muted: #2B333A;
   --muted-foreground: #97A5AE;
-  --accent: #2E3840;
-  --accent-foreground: #C4E4F5;
+  --accent: #2F3942;
+  --accent-foreground: #B7D9EC;
   --destructive: #E0655E;
   --border: oklch(1 0 0 / 12%);
   --input: oklch(1 0 0 / 16%);
-  --ring: #7CB8D9;
-  --chart-1: #A9D5ED;
-  --chart-2: #7CB8D9;
-  --chart-3: #C4E4F5;
-  --chart-4: #3E7CA5;
+  --ring: #78B5D8;
+  --chart-1: #78B5D8;
+  --chart-2: #B7D9EC;
+  --chart-3: #9CC6E0;
+  --chart-4: #356E93;
   --chart-5: #97A5AE;
-  --sidebar: #252B30;
-  --sidebar-foreground: #EAF6FC;
-  --sidebar-primary: #A9D5ED;
-  --sidebar-primary-foreground: #252B30;
-  --sidebar-accent: #2E3840;
-  --sidebar-accent-foreground: #C4E4F5;
+  --sidebar: #252C32;
+  --sidebar-foreground: #E1EFF7;
+  --sidebar-primary: #78B5D8;
+  --sidebar-primary-foreground: #252C32;
+  --sidebar-accent: #2F3942;
+  --sidebar-accent-foreground: #B7D9EC;
   --sidebar-border: oklch(1 0 0 / 12%);
-  --sidebar-ring: #7CB8D9;
+  --sidebar-ring: #78B5D8;
 }
 
 @layer base {
@@ -145,22 +147,15 @@
     font-feature-settings: 'cv11', 'ss01';
   }
   ::selection {
-    background: #A9D5ED;
-    color: #252B30;
+    background: #78B5D8;
+    color: #252C32;
   }
-}
-
-/* Sky-brand tint lift: on deep graphite surfaces (hero cover, footer,
-   maintenance screen) powder-blue text/icons read low-contrast, so they lift
-   to the pale accent-soft tone. Solid fills (buttons/chips) are untouched. */
-:where(.bg-ink, .bg-steel, [class*='bg-ink/'], .dark) [class*='text-accent-brand'] {
-  color: var(--color-accent-soft);
 }
 
 /* Custom scrollbar styling for long scroll areas */
 .scroll-area {
   scrollbar-width: thin;
-  scrollbar-color: #E1E8EC transparent;
+  scrollbar-color: #DCE4E9 transparent;
 }
 .scroll-area::-webkit-scrollbar {
   width: 8px;
@@ -170,11 +165,11 @@
   background: transparent;
 }
 .scroll-area::-webkit-scrollbar-thumb {
-  background: #E1E8EC;
+  background: #DCE4E9;
   border-radius: 999px;
 }
 .scroll-area::-webkit-scrollbar-thumb:hover {
-  background: #B9C9D3;
+  background: #B4C6D2;
 }
 .scroll-area-dark {
   scrollbar-width: thin;
@@ -236,8 +231,8 @@
 
 /* ── Model detail page — CFMOTO-style topographic contour band ──────── */
 .topo-band {
-  background-color: #EAF6FC;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='640' viewBox='0 0 640 640'%3E%3Cg fill='none' stroke='%23252B30' stroke-opacity='.06' stroke-width='1.2'%3E%3Cpath d='M80 120c40-50 140-50 180 0s-20 110-90 105S40 170 80 120Z'/%3E%3Cpath d='M70 115c50-65 170-60 215 5s-15 130-105 125S20 180 70 115Z'/%3E%3Cpath d='M55 110c65-85 205-75 255 10s-10 155-125 148S-10 195 55 110Z'/%3E%3Cpath d='M430 400c30-40 110-40 145 5s-15 90-70 86S400 440 430 400Z'/%3E%3Cpath d='M420 395c40-55 130-50 170 8s-12 105-85 100S380 450 420 395Z'/%3E%3Cpath d='M410 390c50-70 155-62 200 12s-8 122-100 115S360 460 410 390Z'/%3E%3Cpath d='M0 560c90-40 180-40 270 0s190 40 280 0'/%3E%3Cpath d='M0 600c90-40 180-40 270 0s190 40 280 0'/%3E%3C/g%3E%3C/svg%3E");
+  background-color: #E1EFF7;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='640' viewBox='0 0 640 640'%3E%3Cg fill='none' stroke='%23252C32' stroke-opacity='.06' stroke-width='1.2'%3E%3Cpath d='M80 120c40-50 140-50 180 0s-20 110-90 105S40 170 80 120Z'/%3E%3Cpath d='M70 115c50-65 170-60 215 5s-15 130-105 125S20 180 70 115Z'/%3E%3Cpath d='M55 110c65-85 205-75 255 10s-10 155-125 148S-10 195 55 110Z'/%3E%3Cpath d='M430 400c30-40 110-40 145 5s-15 90-70 86S400 440 430 400Z'/%3E%3Cpath d='M420 395c40-55 130-50 170 8s-12 105-85 100S380 450 420 395Z'/%3E%3Cpath d='M410 390c50-70 155-62 200 12s-8 122-100 115S360 460 410 390Z'/%3E%3Cpath d='M0 560c90-40 180-40 270 0s190 40 280 0'/%3E%3Cpath d='M0 600c90-40 180-40 270 0s190 40 280 0'/%3E%3C/g%3E%3C/svg%3E");
   background-size: 640px 640px;
 }
 

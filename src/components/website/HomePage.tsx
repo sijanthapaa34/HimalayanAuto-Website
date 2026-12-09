@@ -323,7 +323,7 @@ function SectionHeader({
         <h2 id={titleId} className="mt-3 font-serif text-3xl font-bold tracking-tight text-ink md:text-4xl">
           {title}
         </h2>
-        {lede ? <p className="mt-2 max-w-xl text-sm leading-relaxed text-ink/60 md:text-[15px]">{lede}</p> : null}
+        {lede ? <p className="mt-2 max-w-xl text-sm leading-relaxed text-ink/70 md:text-[15px]">{lede}</p> : null}
       </div>
       {actions.length > 0 ? (
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2 pb-1">
@@ -500,7 +500,7 @@ function FeaturedSpotlight({
                 {priceLine.final ?? 'Price on request'}
               </p>
               {priceLine.base ? (
-                <span className="text-sm text-ink/45 line-through">{priceLine.base}</span>
+                <span className="text-sm text-ink/60 line-through">{priceLine.base}</span>
               ) : null}
             </div>
 
@@ -859,13 +859,13 @@ export function HomePage() {
       <section className="bg-accent-brand">
         <div className="mx-auto flex w-full max-w-7xl flex-col items-center justify-between gap-5 px-4 py-10 text-center md:flex-row md:px-6 md:py-12 md:text-left">
           <div>
-            <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-ink/60">
+            <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-ink/75">
               Free guided rides
             </p>
             <h2 className="mt-1.5 font-serif text-2xl font-bold tracking-tight text-ink md:text-3xl">
               Ride before you decide.
             </h2>
-            <p className="mt-1 text-sm text-ink/70">Book a free test ride at Buddha Chowk.</p>
+            <p className="mt-1 text-sm text-ink/85">Book a free test ride at Buddha Chowk.</p>
           </div>
           <Button
             onClick={() => navigate({ page: 'test-ride' })}

@@ -69,7 +69,7 @@ export function MotorcyclesPage({ initialCategory: _initialCategory }: { initial
           <h1 className="mt-3 font-mono text-4xl font-bold uppercase leading-[0.95] tracking-tight break-words sm:text-5xl md:text-6xl">
             The lineup
           </h1>
-          <p className="mt-4 font-mono text-xs uppercase tracking-[0.25em] text-ink/55">
+          <p className="mt-4 font-mono text-xs uppercase tracking-[0.25em] text-ink/65">
             {loading
               ? 'Loading the showroom…'
               : error
@@ -80,7 +80,7 @@ export function MotorcyclesPage({ initialCategory: _initialCategory }: { initial
           {!error ? (
             <div className="relative mt-8 max-w-md">
               <Search
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink/40"
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink/50"
                 aria-hidden
               />
               <Input
@@ -89,7 +89,7 @@ export function MotorcyclesPage({ initialCategory: _initialCategory }: { initial
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search models…"
                 aria-label="Search models"
-                className="min-h-11 border-line bg-white pl-9 text-ink placeholder:text-ink/40 focus-visible:ring-accent-brand"
+                className="min-h-11 border-line bg-white pl-9 text-ink placeholder:text-ink/50 focus-visible:ring-accent-brand"
               />
             </div>
           ) : null}
