@@ -7,8 +7,10 @@
 //     The hero stays cinematic: full-bleed dark photography with elegant
 //     text overlays (one of the few deliberately dark surfaces on the site).
 //   • "Featured motorcycles" — interactive SPOTLIGHT: a large photo panel of
-//     the staff-starred listing with price, availability, highlights and
-//     test-ride CTAs always visible; switch bikes via the thumbnail rail.
+//     the staff-starred listing with price, highlights and test-ride CTAs
+//     always visible; switch bikes via the thumbnail rail. Presented as a
+//     premium product showcase — no inventory-status badges here (availability
+//     stays on the motorcycle detail pages and staff inventory screens).
 //   • Promotional sections — HOME page content sections from Pages & Settings.
 //   • "Featured gear & parts" — clean white PRODUCT-CARD GRID of staff-starred
 //     products, topped up with live accessory / spare-part inventory.
@@ -103,13 +105,6 @@ function ctaRoute(view: string | null): WebsiteRoute {
     default:
       return { page: 'contact' };
   }
-}
-
-/** Availability chip tone shared by the spotlight and detail surfaces. */
-function availabilityTone(availability: string): string {
-  return availability === 'RESERVED'
-    ? 'bg-amber-400/20 text-amber-700'
-    : 'bg-ok/10 text-ok';
 }
 
 // ─── Hero slideshow (the cinematic header) ─────────────────────────────
@@ -393,7 +388,6 @@ function FeaturedSpotlight({
   const idx = Math.min(rawIdx, count - 1);
   const bike = listings[idx];
   const priceLine = formatPublicPrice(bike.price, bike.basePrice, bike.discountPercent);
-  const pill = availabilityTone(bike.availability);
   const meta = [bike.brand ?? 'CFMOTO', bike.year ? `MY${bike.year}` : null, bike.variant]
     .filter(Boolean)
     .join(' · ');
@@ -423,15 +417,6 @@ function FeaturedSpotlight({
                 alt={`${bike.model ?? 'Motorcycle'} — featured unit`}
                 className="kenburns-loop aspect-[16/11] w-full object-cover"
               />
-              <span
-                className={cn(
-                  'absolute left-4 top-4 inline-flex items-center rounded-full px-3 py-1.5 text-xs font-medium shadow-sm backdrop-blur-sm',
-                  pill,
-                )}
-              >
-                <span className="dot mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-current" aria-hidden />
-                {bike.availability === 'AVAILABLE' ? 'Available now' : 'Reserved'}
-              </span>
               {priceLine.percent > 0 ? (
                 <span className="absolute right-4 top-4 rounded bg-accent-brand px-2.5 py-1.5 font-mono text-[11px] font-bold tracking-[0.15em] text-ink uppercase shadow-sm">
                   {priceLine.percent}% off
@@ -495,7 +480,7 @@ function FeaturedSpotlight({
               </p>
             ) : null}
 
-            <div className="mt-6 flex flex-wrap items-baseline gap-x-3 gap-y-1.5">
+            <div className="mt-8 flex flex-wrap items-baseline gap-x-3 gap-y-1.5">
               <p className="font-mono text-2xl font-bold tracking-tight text-ink md:text-3xl">
                 {priceLine.final ?? 'Price on request'}
               </p>
@@ -505,7 +490,7 @@ function FeaturedSpotlight({
             </div>
 
             {bike.highlights.length > 0 ? (
-              <ul className="mt-6 space-y-2.5 border-t border-line pt-6">
+              <ul className="mt-7 space-y-3 border-t border-line pt-7">
                 {bike.highlights.slice(0, 3).map((h, i) => (
                   <li key={i} className="flex items-start gap-2.5 text-sm text-ink/75">
                     <span aria-hidden className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-accent-brand" />
