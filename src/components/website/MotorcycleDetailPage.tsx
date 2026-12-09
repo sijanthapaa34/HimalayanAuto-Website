@@ -1,9 +1,8 @@
 'use client';
 
-// Motorcycle LISTING DETAIL page — CFMOTO-style editorial presentation on the
-// soft-sky theme: a cinematic dark hero + ink title cover, then airy white /
-// pale-blue content chapters (the graphite title cover is the only large
-// dark surface below the hero).
+// Motorcycle LISTING DETAIL page — premium automotive product presentation on
+// the soft-sky theme: a clean two-column product header (photo gallery beside
+// the product information column), then airy white / pale-blue chapters.
 //
 // Data source (the contract, see src/lib/backend/types.ts):
 // - websiteService.motorcycleDetail(id) → PublicMotorcycleDetail: one staff-
@@ -13,11 +12,14 @@
 // - websiteService.motorcycles() → sibling listings of the same model for the
 //   "On the floor today" availability rows, and related listings for the rail.
 //
-// Structure: sticky full-viewport hero that the ink cover slides up over,
-// chapter rail with scroll-spy on the left edge, topo-band facts strip,
-// overview chapter with CTA strip, staff content chapters (design / engine /
-// features / lifestyle / colours / specifications), sibling unit rows,
-// inquiry chapter (shared InquiryForm) and a related-listings rail.
+// Structure: breadcrumb → two-column product header (gallery with thumbnail
+// rail + information column: brand/model year, subtle availability indicator,
+// prominent name, tagline, variant selector, prominent price with discount
+// info only when genuinely applicable, booking/enquiry actions and a quiet
+// phone line) → chapter rail with scroll-spy on the left edge, overview
+// chapter with CTA strip, staff content chapters (design / engine / features /
+// lifestyle / colours / specifications), sibling unit rows, inquiry chapter
+// (shared InquiryForm) and a related-listings rail.
 
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -123,6 +125,7 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [retry, setRetry] = useState(0);
   const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
+  const [activeImg, setActiveImg] = useState(0);
   const [activeChapter, setActiveChapter] = useState('hero');
 
   // Parallel fetch: this listing + the full published list (siblings + related).
@@ -133,6 +136,7 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
       setDetail(null);
       setAllListings([]);
       setSelectedUnitId(null);
+      setActiveImg(0);
       setActiveChapter('hero');
       window.scrollTo({ top: 0 });
       try {
@@ -248,16 +252,49 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
 
   // ── Ready: derive everything from the staff-curated listing ────────────
   const name = detail.model ?? 'CFMoto motorcycle';
-  const priceLine =
-    detail.price !== null ? formatNpr(detail.price) : null;
-  const basePriceLine =
-    detail.discountPercent > 0 && detail.basePrice !== null && detail.basePrice > (detail.price ?? 0)
-      ? formatNpr(detail.basePrice)
+  const available = detail.availability === 'AVAILABLE';
+
+  // Header gallery: the staff hero photo first, then the listing photos.
+  const galleryImages = Array.from(
+    new Set([detail.heroImage, ...detail.images].filter((src): src is string => Boolean(src))),
+  );
+
+  // Pricing straight from backend numbers. A discount line only appears when
+  // the original price is genuinely higher than the selling price, and the
+  // percentage is computed from those two prices — never hardcoded.
+  const sellingPriceLine = detail.price !== null ? formatNpr(detail.price) : null;
+  const discount =
+    detail.price !== null && detail.basePrice !== null && detail.basePrice > detail.price
+      ? {
+          original: formatNpr(detail.basePrice),
+          percent: Math.round(((detail.basePrice - detail.price) / detail.basePrice) * 100),
+        }
       : null;
-  const kicker = [detail.brand ?? 'CFMoto', detail.year ? `MY${detail.year}` : null, detail.variant]
-    .filter(Boolean)
-    .join(' · ');
-  const heroUrl = assetUrl(detail.heroImage) ?? assetUrl(detail.images[0] ?? null);
+
+  // Variants: every published listing of this model is a real variant record
+  // (its own variant/colour/price/photos). The current listing leads; picking
+  // another opens its listing page so all product information updates.
+  const variantListings = [
+    detail,
+    ...allListings.filter(
+      (l) => l.id !== detail.id && l.brand === detail.brand && l.model === detail.model,
+    ),
+  ];
+  const baseCounts = new Map<string, number>();
+  for (const v of variantListings) {
+    const base = v.variant ?? v.color ?? v.model ?? 'Standard';
+    baseCounts.set(base, (baseCounts.get(base) ?? 0) + 1);
+  }
+  const variantChips = variantListings.map((v) => {
+    const base = v.variant ?? v.color ?? v.model ?? 'Standard';
+    const ambiguous = (baseCounts.get(base) ?? 0) > 1;
+    return {
+      id: v.id,
+      availability: v.availability,
+      label: ambiguous ? [v.variant, v.color].filter(Boolean).join(' · ') || base : base,
+    };
+  });
+
   const gallery = detail.designGallery.length > 0 ? detail.designGallery : detail.images.slice(1);
   const paragraphs = (detail.overview ?? detail.description ?? '')
     .split('\n\n')
@@ -274,152 +311,225 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
     .filter((l) => l.id !== detail.id && !(l.brand === detail.brand && l.model === detail.model))
     .slice(0, 3);
 
-  const facts: { label: string; value: string }[] = [];
-  facts.push({
-    label: 'Availability',
-    value: detail.availability === 'AVAILABLE' ? 'On the floor' : 'Reserved',
-  });
-  if (detail.year) facts.push({ label: 'Model year', value: String(detail.year) });
-  if (detail.color) facts.push({ label: 'Colour', value: detail.color });
-  if (priceLine) facts.push({ label: detail.discountPercent > 0 ? 'Offer price' : 'Price', value: priceLine });
-
   return (
     <article className="bg-page text-ink">
       <ChapterRail brand={(detail.brand ?? 'CFMOTO').toUpperCase()} chapters={chapters} active={activeChapter} />
 
-      {/* ── Sticky hero — the photo stays pinned while the ink cover below
-          slides up over it. Only a bottom scrim touches the photo. ──────── */}
-      <header id="mc-hero" className="sticky top-0 z-0 h-svh w-full overflow-hidden">
-        {heroUrl ? (
-          <SafeImage
-            src={heroUrl}
-            alt={`${name} — hero`}
-            className="kenburns-loop h-full w-full object-cover object-center"
-            loading="eager"
-          />
-        ) : (
-          <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#3A4550] via-[#2B343C] to-[#1F262C]">
-            <span className="scale-125 opacity-30 md:scale-150" aria-hidden>
-              <BrandMarkWatermark />
-            </span>
-          </div>
-        )}
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-36 bg-gradient-to-t from-ink/80 via-ink/35 to-transparent"
-        />
-        <div
-          aria-hidden
-          className="pointer-events-none absolute bottom-24 left-1/2 hidden -translate-x-1/2 flex-col items-center gap-2 drop-shadow-[0_1px_10px_rgba(0,0,0,0.65)] lg:flex"
-        >
-          <span className="font-mono text-[10px] tracking-[0.35em] text-white uppercase">Scroll</span>
-          <span className="flex h-9 w-5 items-start justify-center rounded-full border border-white/60 p-1.5">
-            <span className="scroll-dot h-2 w-1 rounded-full bg-white" />
-          </span>
-        </div>
-      </header>
+      {/* ── Product header — gallery beside the information column ──────── */}
+      <section
+        id="mc-hero"
+        aria-label={`${name} product overview`}
+        className="scroll-mt-16 border-b border-line bg-white"
+      >
+        <div className="mx-auto w-full max-w-7xl px-4 pt-6 pb-14 md:px-6 md:pt-10 md:pb-20">
+          {/* Breadcrumb */}
+          <nav
+            aria-label="Breadcrumb"
+            className="font-mono text-[10px] tracking-[0.25em] text-ink/55 uppercase md:text-[11px]"
+          >
+            <ol className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <li>
+                <button
+                  type="button"
+                  onClick={() => navigate({ page: 'home' })}
+                  className="transition-colors hover:text-accent-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-brand"
+                >
+                  Home
+                </button>
+              </li>
+              <li aria-hidden>/</li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => navigate({ page: 'motorcycles' })}
+                  className="transition-colors hover:text-accent-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-brand"
+                >
+                  Motorcycles
+                </button>
+              </li>
+              <li aria-hidden>/</li>
+              <li aria-current="page" className="font-bold text-ink">
+                {name}
+              </li>
+            </ol>
+          </nav>
 
-      {/* ── Ink cover — title block slides up over the pinned hero ───────── */}
-      <div className="relative z-10 bg-ink text-white">
-        <section aria-label={`${name} title`} className="border-t border-white/10 bg-ink">
-          <Reveal className="mx-auto w-full max-w-7xl px-4 pt-16 pb-10 md:px-6 md:pt-20 md:pb-12">
-            {kicker ? (
-              <p className="flex items-center gap-3 font-mono text-[11px] tracking-[0.3em] text-white/70 uppercase md:text-xs">
-                <span className="h-px w-8 bg-accent-brand" aria-hidden />
-                {kicker}
-              </p>
-            ) : null}
-            <h1 className="mt-4 font-serif text-5xl leading-[0.95] font-bold tracking-tight break-words md:text-7xl">
-              {name}
-            </h1>
-            {detail.tagline ? (
-              <p className="mt-3 max-w-xl font-serif text-lg italic text-white/75 md:text-xl">
-                &ldquo;{detail.tagline}&rdquo;
-              </p>
-            ) : null}
-            {/* Price + availability — the second-most prominent line on the
-                page, immediately under the name/tagline. */}
-            <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3">
-              <span
-                className={cn(
-                  'inline-flex items-center rounded-full px-3 py-1 text-xs font-medium',
-                  availabilityPill(detail.availability, true).tone,
-                )}
-              >
-                <span className="dot mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-current" aria-hidden />
-                {availabilityPill(detail.availability, true).label}
-              </span>
-              {basePriceLine ? (
-                <p className="font-mono text-sm text-white/60 line-through">{basePriceLine}</p>
-              ) : null}
-              {priceLine ? (
-                <p className="font-mono text-2xl font-bold tracking-tight text-accent-brand md:text-3xl">
-                  {priceLine}
-                </p>
-              ) : (
-                <p className="font-mono text-xl font-semibold text-white/70">Price on request</p>
-              )}
-              {detail.discountPercent > 0 ? (
-                <span className="rounded bg-accent-brand px-2 py-1 font-mono text-[10px] font-bold tracking-[0.15em] text-ink uppercase">
-                  {detail.discountPercent}% off
-                </span>
-              ) : null}
-            </div>
-            {/* Primary actions — test ride and enquiry right at the top. */}
-            <div className="mt-7 flex flex-wrap gap-3">
-              <Button
-                onClick={() => navigate({ page: 'test-ride', prefillUnitId: detail.id })}
-                className="min-h-12 bg-accent-brand px-7 text-ink hover:bg-accent-deep"
-              >
-                <CalendarClock className="h-4 w-4" aria-hidden />
-                Book a test ride
-              </Button>
-              <Button
-                onClick={() => scrollToInquiry()}
-                variant="outline"
-                className="min-h-12 border-white/40 bg-transparent px-6 text-white hover:border-white hover:bg-white/10 hover:text-white"
-              >
-                <MessagesSquare className="h-4 w-4" aria-hidden />
-                Ask a question
-              </Button>
-              <Button
-                asChild
-                variant="ghost"
-                className="min-h-12 px-4 text-white/80 hover:bg-white/10 hover:text-white"
-              >
-                <a href={SHOWROOM.phoneHref}>
-                  <Phone className="h-4 w-4" aria-hidden />
-                  {SHOWROOM.phone}
-                </a>
-              </Button>
-            </div>
-          </Reveal>
-        </section>
-
-        {/* ── Facts strip — topo contour band, real backend data only ────── */}
-        <section aria-label="Key facts" className="topo-band border-y border-ink/10">
-          <div className="mx-auto flex w-full max-w-7xl flex-col divide-y divide-ink/10 px-4 md:px-6 sm:flex-row sm:divide-y-0">
-            {facts.map((fact, i) => (
-              <div
-                key={fact.label}
-                className={cn('group relative flex-1 overflow-hidden px-1 py-6 md:py-9', i > 0 && 'sm:border-l sm:border-ink/10 sm:pl-6')}
-              >
-                <Reveal delay={i * 70}>
-                  <p className="font-mono text-xl leading-tight font-bold text-ink transition-colors duration-300 group-hover:text-accent-strong md:text-2xl">
-                    {fact.value}
-                  </p>
-                  <p className="mt-1.5 font-mono text-[10px] tracking-[0.25em] text-ink/65 uppercase">
-                    {fact.label}
-                  </p>
-                  <span
-                    aria-hidden
-                    className="absolute bottom-0 left-0 h-[2px] w-0 bg-accent-brand transition-[width] duration-500 ease-out group-hover:w-full sm:left-6"
+          <div className="mt-6 grid grid-cols-1 items-start gap-8 md:mt-8 lg:grid-cols-12 lg:gap-12">
+            {/* Gallery — hero photo, listing photos, thumbnail rail */}
+            <Reveal className="min-w-0 lg:col-span-7">
+              <div className="overflow-hidden rounded-xl border border-line bg-mist shadow-sm">
+                {galleryImages.length === 0 ? (
+                  <div className="flex aspect-[4/3] w-full items-center justify-center bg-gradient-to-br from-[#3A4550] via-[#2B343C] to-[#1F262C]">
+                    <span className="scale-110 opacity-30 md:scale-125" aria-hidden>
+                      <BrandMarkWatermark />
+                    </span>
+                  </div>
+                ) : (
+                  <SafeImage
+                    key={galleryImages[Math.min(activeImg, galleryImages.length - 1)]}
+                    src={assetUrl(galleryImages[Math.min(activeImg, galleryImages.length - 1)])}
+                    alt={`${name} — photo ${Math.min(activeImg, galleryImages.length - 1) + 1}`}
+                    className="aspect-[4/3] w-full object-cover"
+                    loading="eager"
                   />
-                </Reveal>
+                )}
               </div>
-            ))}
+              {galleryImages.length > 1 ? (
+                <div
+                  role="group"
+                  aria-label={`${name} photos`}
+                  className="mt-4 flex gap-3 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                >
+                  {galleryImages.map((img, i) => (
+                    <button
+                      key={img}
+                      type="button"
+                      onClick={() => setActiveImg(i)}
+                      aria-label={`Show photo ${i + 1} of ${name}`}
+                      aria-current={i === activeImg ? 'true' : undefined}
+                      className={cn(
+                        'h-20 w-28 shrink-0 overflow-hidden rounded-lg border-2 transition duration-200 outline-none focus-visible:ring-2 focus-visible:ring-accent-brand',
+                        i === activeImg
+                          ? 'border-accent-strong opacity-100 shadow-sm'
+                          : 'border-line opacity-65 hover:opacity-100',
+                      )}
+                    >
+                      <SafeImage src={assetUrl(img)} alt="" className="h-full w-full object-cover" />
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+            </Reveal>
+
+            {/* Information column — identity → variant → price → actions */}
+            <Reveal delay={100} className="min-w-0 lg:col-span-5">
+              <p className="flex items-center gap-3 font-mono text-[11px] tracking-[0.3em] text-ink/65 uppercase md:text-xs">
+                <span aria-hidden className="h-px w-8 bg-accent-brand" />
+                {[detail.brand ?? 'CFMoto', detail.year ? `MY${detail.year}` : null]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
+              {/* Subtle availability — quiet dot + text, no badge */}
+              <p className="mt-4 flex items-center gap-2 text-xs font-medium tracking-wide text-ink/60">
+                <span
+                  aria-hidden
+                  className={cn('h-1.5 w-1.5 rounded-full', available ? 'bg-ok' : 'bg-warn')}
+                />
+                {available ? 'Available now' : 'Reserved'}
+              </p>
+
+              <h1 className="mt-3 font-serif text-5xl leading-[0.95] font-bold tracking-tight break-words text-ink md:text-6xl">
+                {name}
+              </h1>
+              {detail.tagline ? (
+                <p className="mt-3 max-w-md font-serif text-lg italic leading-relaxed text-ink/70 md:text-xl">
+                  &ldquo;{detail.tagline}&rdquo;
+                </p>
+              ) : null}
+
+              {/* Variant — the selected unit, switchable when siblings exist */}
+              <div className="mt-6">
+                {variantChips.length > 1 ? (
+                  <div>
+                    <p className="font-mono text-[10px] tracking-[0.25em] text-ink/55 uppercase">
+                      Variant
+                    </p>
+                    <div
+                      role="radiogroup"
+                      aria-label={`${name} variants`}
+                      className="mt-2.5 flex flex-wrap gap-2"
+                    >
+                      {variantChips.map((v) => (
+                        <button
+                          key={v.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={v.id === detail.id}
+                          onClick={() => {
+                            if (v.id !== detail.id) navigate({ page: 'motorcycle-detail', slug: v.id });
+                          }}
+                          className={cn(
+                            'inline-flex min-h-9 items-center gap-2 rounded-full border px-4 text-xs font-semibold transition-colors duration-200 outline-none focus-visible:ring-2 focus-visible:ring-accent-brand',
+                            v.id === detail.id
+                              ? 'border-ink bg-ink text-white'
+                              : 'border-line bg-white text-ink/75 hover:border-accent-strong hover:text-ink',
+                          )}
+                        >
+                          <span
+                            aria-hidden
+                            className={cn(
+                              'h-1.5 w-1.5 rounded-full',
+                              v.availability === 'AVAILABLE' ? 'bg-ok' : 'bg-warn',
+                            )}
+                          />
+                          {v.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : detail.variant || detail.color ? (
+                  <p className="flex flex-wrap items-baseline gap-x-2 font-mono text-xs tracking-[0.2em] text-ink/65 uppercase">
+                    <span>Variant — {detail.variant ?? detail.color}</span>
+                    {detail.color && detail.color !== detail.variant ? (
+                      <span>· {detail.color}</span>
+                    ) : null}
+                  </p>
+                ) : null}
+              </div>
+
+              {/* Price — prominent; discount only when genuinely applicable */}
+              <div className="mt-8 border-t border-line pt-6">
+                {sellingPriceLine ? (
+                  <p className="font-mono text-3xl font-bold tracking-tight text-ink md:text-4xl">
+                    {sellingPriceLine}
+                  </p>
+                ) : (
+                  <p className="font-mono text-2xl font-semibold text-ink/70">Price on request</p>
+                )}
+                {discount ? (
+                  <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                    <span className="text-sm text-ink/55 line-through">{discount.original}</span>
+                    <span className="font-mono text-[11px] font-bold tracking-[0.15em] text-accent-strong uppercase">
+                      Save {discount.percent}%
+                    </span>
+                  </div>
+                ) : null}
+              </div>
+
+              {/* Actions — primary booking, secondary enquiry, quiet phone line */}
+              <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+                <Button
+                  onClick={() => navigate({ page: 'test-ride', prefillUnitId: detail.id })}
+                  className="min-h-12 w-full bg-accent-brand px-7 text-ink hover:bg-accent-deep sm:w-auto"
+                >
+                  <CalendarClock className="h-4 w-4" aria-hidden />
+                  Book a test ride
+                </Button>
+                <Button
+                  onClick={() => scrollToInquiry()}
+                  variant="outline"
+                  className="min-h-12 w-full border-ink/25 bg-transparent px-6 text-ink hover:border-ink hover:bg-ink hover:text-white sm:w-auto"
+                >
+                  <MessagesSquare className="h-4 w-4" aria-hidden />
+                  Enquire now
+                </Button>
+              </div>
+              <p className="mt-4 text-sm text-ink/60">
+                Prefer to talk it through?{' '}
+                <a
+                  href={SHOWROOM.phoneHref}
+                  className="font-semibold text-ink underline decoration-line underline-offset-4 transition-colors hover:text-accent-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-brand"
+                >
+                  Call {SHOWROOM.phone}
+                </a>
+              </p>
+            </Reveal>
           </div>
-        </section>
+        </div>
+      </section>
+
+      {/* ── Content chapters ──────────────────────────────────────────────── */}
+      <div>
 
         {/* ── Chapter · Overview — serif lead + CTA strip ─────────────────── */}
         {lead || rest.length > 0 ? (
@@ -902,11 +1012,21 @@ function BrandMarkWatermark() {
 function DetailSkeleton() {
   return (
     <div aria-hidden className="bg-page">
-      <div className="h-svh w-full bg-accent-wash" />
-      <div className="mx-auto w-full max-w-7xl px-4 pt-16 md:px-6">
-        <Skeleton className="h-4 w-52 bg-accent-wash" />
-        <Skeleton className="mt-5 h-14 w-80 max-w-full bg-accent-wash md:h-20" />
-        <Skeleton className="mt-6 h-4 w-64 bg-accent-wash" />
+      <div className="mx-auto w-full max-w-7xl px-4 pt-6 md:px-6 md:pt-10">
+        <Skeleton className="h-4 w-56 bg-accent-wash" />
+        <div className="mt-6 grid grid-cols-1 items-start gap-8 md:mt-8 lg:grid-cols-12 lg:gap-12">
+          <Skeleton className="aspect-[4/3] w-full rounded-xl bg-accent-wash lg:col-span-7" />
+          <div className="space-y-4 lg:col-span-5">
+            <Skeleton className="h-4 w-44 bg-accent-wash" />
+            <Skeleton className="h-3 w-28 bg-accent-wash" />
+            <Skeleton className="h-14 w-72 max-w-full bg-accent-wash" />
+            <Skeleton className="h-4 w-60 bg-accent-wash" />
+            <Skeleton className="h-3 w-52 bg-accent-wash" />
+            <Skeleton className="h-9 w-44 bg-accent-wash" />
+            <Skeleton className="h-10 w-44 bg-accent-wash" />
+            <Skeleton className="h-12 w-full max-w-sm bg-accent-wash" />
+          </div>
+        </div>
       </div>
       <div className="mx-auto mt-12 w-full max-w-7xl px-4 md:px-6">
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
