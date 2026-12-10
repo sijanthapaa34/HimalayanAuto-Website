@@ -201,9 +201,22 @@ function PhotoSlideshow({ slides, heightClass, label }: {
               <p className="border-l-2 border-accent-brand pl-3 font-mono text-[11px] uppercase tracking-[0.3em] text-white/90 md:text-xs">
                 {slide.kicker}
               </p>
-              <h2 className="mt-4 max-w-2xl font-serif text-4xl leading-[1.02] font-bold tracking-tight text-white md:text-6xl">
-                {slide.title}
-              </h2>
+              {/* The hero slide title is the page's primary H1. Only the
+                  active slide keeps the H1 element — hidden carousel
+                  siblings render the same copy as a plain paragraph so the
+                  page has exactly one H1 at any time. */}
+              {i === active ? (
+                <h1 className="mt-4 max-w-2xl font-serif text-4xl leading-[1.02] font-bold tracking-tight text-white md:text-6xl">
+                  {slide.title}
+                </h1>
+              ) : (
+                <p
+                  className="mt-4 max-w-2xl font-serif text-4xl leading-[1.02] font-bold tracking-tight text-white md:text-6xl"
+                  aria-hidden="true"
+                >
+                  {slide.title}
+                </p>
+              )}
               <p className="mt-4 max-w-xl text-sm leading-relaxed text-white/85 line-clamp-3 md:text-base">
                 {slide.blurb}
               </p>

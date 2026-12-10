@@ -1,0 +1,432 @@
+================================================================================
+SEO IMPLEMENTATION REPORT — HIMALAYAN AUTO NEXUS PUBLIC WEBSITE
+================================================================================
+Project        : /home/z/my-project (Himalayan Auto Nexus — public dealership site)
+Framework      : Next.js 16.1.1 (App Router, React 19, TypeScript 5)
+Architecture   : Single-route client-side application shell — every public
+                 view (home, models, model detail, accessories, spare parts,
+                 product detail, after sales, owner's manual, about, test
+                 ride, contact) renders at "/" via in-memory state routing
+                 (AppProvider). Data comes client-side from the Spring Boot
+                 backend through the same-origin /bapi proxy
+                 (PublicApiController /api/public/website/**).
+Date           : December 2025
+Scope          : SEO audit and implementation only. No design, branding,
+                 functionality, backend, or API-contract changes.
+
+NOTE ON ROUTING: Per the project's constraints, the state-based navigation
+architecture was NOT migrated. Everything below is implemented within the
+existing single-route architecture. See sections 10-11 for the URL-routing
+follow-up that would unlock per-page/per-product canonical URLs.
+
+--------------------------------------------------------------------------------
+1. EXISTING SEO AUDIT FINDINGS (BEFORE)
+--------------------------------------------------------------------------------
+What was already in place:
+  * Next.js App Router with a server-rendered root layout (metadata in the
+    initial HTML, not client-JS-only).
+  * Correct <html lang="en"> attribute.
+  * A single static title + description + keywords block (home-focused).
+  * public/robots.txt: allow-all for Googlebot/Bingbot/social scrapers.
+  * Fully responsive, mobile-first Tailwind layout.
+  * Consistent image alt attributes (SafeImage requires alt by type).
+  * Verified dealership identity data in src/lib/site-identity.ts
+    (name, address, phone, email, hours) — used verbatim, nothing invented.
+  * Lazy image loading by default (SafeImage loading="lazy").
+
+Problems identified:
+  P1  No canonical URL, no metadataBase — duplicate-URL signalling absent.
+  P2  No Open Graph or Twitter Card metadata at all.
+  P3  No favicon/website identity (no favicon.ico, no icon links, no
+      apple-touch-icon); logo.svg is a wide 320x64 lockup unsuitable for icons.
+  P4  No XML sitemap.
+  P5  robots.txt had no Sitemap directive and did not disallow internal API
+      surfaces (/bapi proxy, /api/health).
+  P6  No Schema.org structured data anywhere (no Organization, LocalBusiness,
+      WebSite, Product, Offer).
+  P7  Homepage could render with ZERO <h1> elements: the hero carousel
+      rendered slide titles as <h2>; the fallback branch's <h1> only rendered
+      when no banners/listings existed. Hidden carousel slides duplicated
+      heading elements in the DOM.
+  P8  Client-side document.title strings were inconsistent with the
+      server-rendered title (title flicker between loads; "Book a Test Ride"
+      vs the layout copy).
+  P9  Meta description was never updated per view (one static description
+      for the whole session).
+  P10 No social-share image asset; nothing suitable in public/images for OG
+      (1.91:1) previews.
+  P11 Internal API routes (/bapi/**, /api/**) served no noindex signal.
+  P12 Per-page and per-product metadata (title/description/canonical per
+      product) is architecturally impossible: all views share the single URL
+      "/" and the URL never changes (no history API, no hash). Detail-page
+      titles existed client-side only, invisible to crawlers.
+
+--------------------------------------------------------------------------------
+2. SEO ISSUES IDENTIFIED -> STATUS
+--------------------------------------------------------------------------------
+  P1..P6, P8, P10, P11 : IMPLEMENTED (see section 3).
+  P7  : IMPLEMENTED (hero slide title is now the page H1; only the active
+        slide keeps the H1 element, so there is exactly one H1 at any time).
+  P9  : IMPLEMENTED client-side (descriptions sync per view; crawler-visible
+        description remains the server-rendered home default).
+  P12 : PARTIALLY MITIGATED, FUNDAMENTALLY OPEN (see sections 10-11).
+        Detail views now sync title + description to real product data
+        client-side; distinct crawlable per-product URLs require URL routing.
+
+--------------------------------------------------------------------------------
+3. SEO IMPROVEMENTS IMPLEMENTED
+--------------------------------------------------------------------------------
+Server-rendered, crawler-visible (no JavaScript required):
+  * Full Next.js Metadata API configuration in src/app/layout.tsx:
+      - metadataBase from NEXT_PUBLIC_SITE_URL (default https://
+        www.himalayanauto.com — the dealership's canonical domain; set the
+        env var to the confirmed production origin at deploy time).
+      - Title template "%s — Himalayan Auto Nexus" + full default title.
+      - Meta description (unique, local, home-focused).
+      - Canonical URL: alternates.canonical = "/" (resolved against
+        metadataBase), covering trailing-slash/query duplication for the
+        single public URL.
+      - Robots directives: index, follow + googleBot with max-image-preview
+        large, max-snippet -1.
+      - Open Graph: type website, url, siteName, locale en_US, title,
+        description, 1200x630 JPEG cover with width/height/type/alt.
+      - Twitter/X: summary_large_image card with title/description/image.
+      - Icons: SVG favicon (square twin-peak brand mark) + 180x180
+        apple-touch-icon, both generated on-brand (see section 9).
+      - applicationName, expanded keyword set (natural, no stuffing).
+      - Viewport export with themeColor (#1a1b1c, brand ink).
+  * Server-side JSON-LD on the homepage (src/app/page.tsx is now an async
+    server component; the client shell is unchanged):
+      - @graph with AutoDealer/LocalBusiness/Organization node built
+        exclusively from verified facts (site-identity.ts + live staff
+        settings), WebSite node, and ItemLists of the featured motorcycles
+        and products actually displayed on the page (Product + Offer).
+      - JSON emitted with "<" escaped (no script-tag breakouts).
+      - Fail-open: if the backend is unreachable, the page renders and the
+        structured data is simply omitted — never stale, never fabricated.
+  * robots.txt via src/app/robots.ts (App Router convention): allow "/",
+    disallow "/api/" and "/bapi/", Sitemap directive. The shadowing static
+    public/robots.txt was removed (static files take precedence over the
+    convention route in Next.js).
+  * Dynamic sitemap.xml via src/app/sitemap.ts (see section 7).
+  * X-Robots-Tag "noindex, nofollow" response headers for /api/* and /bapi/*
+    in next.config.ts — internal surfaces cannot be indexed even if linked.
+
+Client-side (consistent user experience; crawlers only ever see "/"):
+  * Per-view titles + descriptions centralized in src/lib/seo.ts (PAGE_SEO,
+    one entry per view) — unique copy per view, local terms used naturally.
+  * WebsiteApp syncs document.title AND the meta description on every view
+    change (previously title-only, with different strings than the server).
+  * MotorcycleDetailPage / ProductDetailPage now also sync the meta
+    description to the listing's own staff-curated copy (description or
+    tagline) once the real product data loads — no hardcoded product text.
+  * TestRidePage title/description aligned to the shared PAGE_SEO copy.
+  * Heading fix: hero slide title promoted to <h1>; hidden carousel slides
+    render the same copy as an aria-hidden <p>, so exactly one H1 exists
+    whether staff banners, listing slides, or the fallback is active.
+  * SafeImage: decoding="async" added (marginal paint-thread relief).
+
+--------------------------------------------------------------------------------
+4. PAGE-BY-PAGE METADATA STRATEGY
+--------------------------------------------------------------------------------
+The site is a single-URL application shell; "/" carries the server-rendered
+metadata (title/description/canonical/OG/Twitter). Each client view then
+syncs its own title + description from PAGE_SEO as the visitor navigates:
+
+  * Home            "Himalayan Auto Nexus — Authorized CFMoto Showroom in
+                     Pokhara, Nepal" — the canonical page for the whole site.
+  * Models          "CFMoto Motorcycle Models — Himalayan Auto Nexus Pokhara"
+  * Model detail    "CFMoto Motorcycle Details — Himalayan Auto Nexus"
+                     then overridden client-side to "<Model> — Himalayan
+                     Auto Nexus" with the listing's own description.
+  * Accessories     "Genuine Motorcycle Accessories — Himalayan Auto Nexus
+                     Pokhara"
+  * Spare Parts     "Genuine Motorcycle Spare Parts — Himalayan Auto Nexus
+                     Pokhara"
+  * Product detail  "Product Details — Himalayan Auto Nexus" then overridden
+                     client-side to "<Product name> — Himalayan Auto Nexus"
+                     with the product's own description.
+  * After Sales     "Motorcycle Servicing & After-Sales Support — Himalayan
+                     Auto Nexus Pokhara"
+  * Owner's Manual  "CFMoto Owner's Manuals — Himalayan Auto Nexus"
+  * About           "About Himalayan Auto Nexus — CFMoto Dealership in
+                     Pokhara"
+  * Test Ride       "Book a CFMoto Test Ride in Pokhara — Himalayan Auto
+                     Nexus"
+  * Contact         "Contact Himalayan Auto Nexus — CFMoto Showroom Pokhara"
+
+Every description is unique, mentions location only where natural, and
+contains no keyword stuffing. Category pre-filters (e.g. models filtered by
+class) are view state on the same URL — they intentionally share the view's
+metadata rather than fabricating distinct category metadata.
+
+--------------------------------------------------------------------------------
+5. DYNAMIC PRODUCT SEO IMPLEMENTATION
+--------------------------------------------------------------------------------
+Within the current architecture, product metadata is client-side only:
+  * Titles/descriptions are generated from ACTUAL API data
+    (websiteService.motorcycleDetail / productDetail): brand, model,
+    variant, price, availability, and the staff-curated description/tagline.
+  * Nothing is hardcoded; when a field is missing the view falls back to
+    the generic-but-accurate view default (PAGE_SEO), never to empty or
+    fabricated copy. 404 views keep the view's default metadata.
+  * "Metadata updates correctly when navigating between products" is
+    satisfied at the UX level: the effects run per loaded product, verified
+    in the browser (450NK listing vs helmet product).
+  * Product images for social sharing: NOT possible per product — social
+    scrapers fetch the server HTML of "/", which carries the site OG cover.
+    See section 11.
+  * The homepage server-side JSON-LD (section 6) is the crawler-visible
+    product data surface: it reflects the featured listings/products the
+    page actually shows, with real prices/availability.
+
+--------------------------------------------------------------------------------
+6. STRUCTURED DATA IMPLEMENTATION (SCHEMA.ORG JSON-LD)
+--------------------------------------------------------------------------------
+Emitted server-side on "/" as one @graph (one <script type=
+"application/ld+json">), built in src/lib/seo.ts:
+
+  1) Dealership node — @type ["AutoDealer","LocalBusiness","Organization"]:
+       name, description, url, telephone (+977 61 560 789), email
+       (sales@cfmotopokhara.com.np), PostalAddress (Buddha Chowk-10,
+       Pokhara, Gandaki Province, NP), areaServed (City Pokhara;
+       AdministrativeArea Gandaki Province), OpeningHoursSpecification
+       (Sun-Fri 10:00-18:00 — Saturday closed, matching the verified hours),
+       and sameAs social links ONLY when staff have configured them in the
+       backend website settings.
+       AutoDealer is the schema.org subtype for vehicle dealerships; it
+       extends LocalBusiness -> Organization, so one node covers all three
+       without duplicate or conflicting entities.
+  2) WebSite node: name, url, inLanguage "en", publisher -> dealership @id.
+  3) ItemList "Featured CFMoto motorcycles": ListItem -> Product for each
+       featured motorcycle shown on the page — name (brand + model, with the
+       variant appended only when it adds information beyond the model, e.g.
+       "CFMoto 450NK", not "CFMoto 450NK 450NK Standard"), image (absolute
+       URL), staff description, and Offer with real price (NPR),
+       itemCondition NewCondition (the showroom sells new bikes — stated on
+       About) and availability InStock ONLY when the listing status is
+       AVAILABLE; RESERVED listings omit availability rather than guess.
+  4) ItemList "Featured accessories and spare parts": ListItem -> Product
+       for each featured product — name, sku, Brand (when present),
+       category, image, description, and Offer with real price (NPR) and
+       availability mapped from the staff-managed inStock flag
+       (InStock / OutOfStock).
+
+Guarantees: no ratings, no reviews, no fabricated prices/stock/business
+details; every value originates in site-identity.ts or the backend's
+published data; structured data matches the visible page content.
+BreadcrumbList was deliberately NOT emitted: the site has a single URL and
+no breadcrumb hierarchy exists to describe truthfully.
+
+--------------------------------------------------------------------------------
+7. SITEMAP AND ROBOTS.TXT IMPLEMENTATION
+--------------------------------------------------------------------------------
+  * /robots.txt (src/app/robots.ts):
+        User-Agent: *
+        Allow: /
+        Disallow: /api/
+        Disallow: /bapi/
+        Sitemap: https://www.himalayanauto.com/sitemap.xml
+    The Sitemap URL is derived from the same canonical origin. Verified
+    served correctly (see section 13).
+  * /sitemap.xml (src/app/sitemap.ts): MetadataRoute.Sitemap listing the
+    site root (lastModified = now, changeFrequency weekly, priority 1).
+    With the single-route architecture "/" is the only indexable URL, so
+    the sitemap honestly contains exactly that. Revisit after URL routing
+    (section 11) to enumerate models/products.
+  * next.config.ts adds X-Robots-Tag: noindex, nofollow to /api/* and
+    /bapi/* responses; combined with the robots.txt disallow, internal
+    endpoints are excluded from indexing by both mechanisms.
+
+--------------------------------------------------------------------------------
+8. LOCAL SEO IMPROVEMENTS (POKHARA / GANDAKI PROVINCE)
+--------------------------------------------------------------------------------
+  * Titles/descriptions across all views now naturally carry the local
+    terms: "CFMoto ... Pokhara", "Gandaki Province", "Buddha Chowk",
+    "Nepal" — each used once where relevant, no stuffing, no repeated
+    location strings.
+  * JSON-LD PostalAddress + areaServed (Pokhara, Gandaki Province) +
+    verified opening hours give search engines a structured local entity.
+  * Keyword metadata extended with local-intent phrases (CFMoto dealership
+    Pokhara, motorcycle accessories/spare parts Pokhara).
+  * Business facts used EXCLUSIVELY from src/lib/site-identity.ts and the
+    backend's staff settings. No address, phone, email, hours, or geo data
+    was invented.
+
+  INFORMATION THAT REQUIRES CONFIRMATION (NOT invented anywhere):
+    - Exact geo coordinates of the Buddha Chowk showroom (would enrich the
+      LocalBusiness node with geo/hasMap).
+    - Final production domain + www-vs-apex choice (see section 10).
+    - Social profile URLs (schema sameAs auto-includes them once staff set
+      facebook/instagram/youtube/tiktok in Website Management > Settings).
+    - Google Business Profile entry for the showroom (external task).
+
+--------------------------------------------------------------------------------
+9. IMAGE SEO AND PERFORMANCE IMPROVEMENTS
+--------------------------------------------------------------------------------
+  * New on-brand identity assets (generated with the project's existing
+    sharp dependency from the brand lockup geometry — no new packages,
+    no AI-fabricated imagery):
+      - public/images/icon-mark.svg   square twin-peak favicon mark
+      - public/images/apple-icon.png  180x180 touch icon
+      - public/images/og-cover.jpg    1200x630 JPEG (143 KB) built from the
+        existing showroom hero: cropped to the OG ratio, subtle bottom
+        scrim, brand accent bar and twin-peak mark. No text baked in.
+  * OG/Twitter images are referenced as site-absolute URLs resolved by
+    metadataBase (valid absolute URLs in production).
+  * All product/bike images already: have descriptive alt text (SafeImage
+    requires alt), lazy-load below the fold, eager-load the first hero
+    slide, and fail over to a branded tile. decoding="async" added.
+  * No layout-shift regressions introduced (hero heading swap kept identical
+    classes; verified by screenshot comparison).
+  * No unnecessary JavaScript added to public pages: page.tsx adds one
+    server-side fetch (homepage bundle, already fetched client-side by the
+    shell) and one JSON-LD script.
+
+--------------------------------------------------------------------------------
+10. HOSTING-LEVEL REQUIREMENTS (NOT COMPLETED IN CODE — EXTERNAL)
+--------------------------------------------------------------------------------
+None of the following are configured or verifiable from this codebase;
+all remain OPEN:
+  1. Canonical domain: code defaults to https://www.himalayanauto.com.
+     CONFIRM the final origin (apex vs www) and set NEXT_PUBLIC_SITE_URL
+     accordingly at deploy time.
+  2. 301 redirects apex <-> www and http -> HTTPS (host/web-server config).
+  3. HSTS + TLS certificate coverage for the chosen origin.
+  4. Sitemap + robots.txt must be reachable at the production origin
+     (they are served by the app itself; verify after deploy).
+  5. Google Search Console: domain verification, sitemap submission,
+     monitoring — no verification token was added (none was provided).
+  6. Google Business Profile for the Pokhara showroom (external).
+  7. Production CDN/caching headers and image CDN decisions remain as-is.
+  8. NEXT_PUBLIC_SITE_URL and BACKEND_ORIGIN must be set in the production
+     environment (BACKEND_ORIGIN already followed by the /bapi proxy and
+     now also the server-side JSON-LD fetch).
+
+--------------------------------------------------------------------------------
+11. REMAINING ISSUES AND RECOMMENDED ACTIONS
+--------------------------------------------------------------------------------
+  R1 (Highest impact) Introduce URL-based routing for public views
+      (App Router routes or history-API sync): distinct crawlable URLs per
+      model/product would unlock per-page canonicals, per-product OG images,
+      Product JSON-LD on detail URLs, a full sitemap, and BreadcrumbList.
+      This was explicitly out of scope (architecture migration prohibited).
+  R2 After R1: add generateMetadata per product route + per-product OG
+      images + expanded sitemap (all data already flows from the backend).
+  R3 Confirm production origin and configure NEXT_PUBLIC_SITE_URL + the
+      hosting redirects in section 10.
+  R4 Add showroom geo coordinates to site-identity.ts once confirmed, to
+      enrich the LocalBusiness node.
+  R5 Set social profile URLs in staff Website Management > Settings; the
+      dealership node will pick them up automatically (sameAs).
+  R6 Register Search Console / Bing Webmaster and submit the sitemap after
+      deploy (requires a verified property — external).
+  R7 Product structured data on DETAIL pages: currently Product/Offer is
+      emitted on "/" for featured items only, because "/" is the only URL a
+      crawler sees. After R1, move Product/Offer emission to detail routes.
+  R8 Card titles on listing pages are <h3> under the page <h1> with an <h2>
+      section header present — hierarchy is sequential today, but re-verify
+      after any future card-component restructuring.
+
+--------------------------------------------------------------------------------
+12. FILES CREATED OR MODIFIED
+--------------------------------------------------------------------------------
+Created:
+  src/lib/seo.ts                          Canonical origin, PAGE_SEO copy,
+                                          setMetaDescription helper, JSON-LD
+                                          builders (dealership/website/
+                                          featured ItemLists).
+  src/lib/backend/server.ts               Server-side homepage-bundle fetch
+                                          (fail-open, BACKEND_ORIGIN).
+  src/app/robots.ts                       robots.txt convention route.
+  src/app/sitemap.ts                      sitemap.xml convention route.
+  public/images/icon-mark.svg             Square brand favicon mark.
+  public/images/apple-icon.png            180x180 apple touch icon.
+  public/images/og-cover.jpg              1200x630 Open Graph cover.
+  SEO_IMPLEMENTATION_REPORT.txt           This report.
+Removed:
+  public/robots.txt                       Shadowed app/robots.ts (static
+                                          public files take precedence);
+                                          replaced by the convention route
+                                          with the allow rules preserved.
+Modified:
+  src/app/layout.tsx                      Full Metadata API config
+                                          (metadataBase, canonical, robots,
+                                          OG, Twitter, icons, viewport,
+                                          keywords, applicationName).
+  src/app/page.tsx                        Now an async server component that
+                                          emits the JSON-LD @graph; client
+                                          shell unchanged.
+  next.config.ts                          X-Robots-Tag noindex headers for
+                                          /api/* and /bapi/*.
+  src/components/website/WebsiteApp.tsx   Removed inline title table; titles
+                                          + meta descriptions now sync from
+                                          PAGE_SEO on every view change.
+  src/components/website/MotorcycleDetailPage.tsx
+                                          Meta description synced to the
+                                          listing's own staff-curated copy.
+  src/components/website/ProductDetailPage.tsx
+                                          Meta description synced to the
+                                          product's own description.
+  src/components/website/TestRidePage.tsx Title/description aligned to
+                                          PAGE_SEO['test-ride'].
+  src/components/website/HomePage.tsx     Hero slide title is the page H1
+                                          (active slide only; hidden slides
+                                          use an aria-hidden paragraph).
+  src/components/SafeImage.tsx            decoding="async".
+
+No backend code, API contracts, dependencies, designs, or branding were
+changed. One-off asset generator script was run and removed.
+
+--------------------------------------------------------------------------------
+13. TESTING AND VERIFICATION RESULTS
+--------------------------------------------------------------------------------
+Static checks:
+  * bun run lint      PASS (no errors, no warnings).
+  * bunx tsc --noEmit PASS (exit 0).
+  * Production build (bun run build): NOT RUN — the sandbox runs the dev
+    server on port 3000 continuously and the build script rewrites .next;
+    running it here would disrupt the live preview. Lint + type-check +
+    live verification below stand in for it. Run "bun run build" in a
+    clean CI/deploy environment.
+
+Live verification (curl against the running dev server):
+  * <title>, meta description, robots directive, canonical link, 16 Open
+    Graph/Twitter meta tags, favicon + apple-touch-icon links, theme-color
+    — all present in the initial server HTML (no JS required).
+  * JSON-LD @graph parsed: 4 nodes — AutoDealer/LocalBusiness/Organization
+    (verified name/phone/email/address/hours), WebSite, ItemList featured
+    motorcycles (1 live item: "CFMoto 450NK", price 1349000 NPR, InStock,
+    NewCondition), ItemList featured products (3 live items, e.g. helmet
+    with sku/brand/category/OutOfStock-capable availability).
+  * /robots.txt returns the allow + disallow(/api/, /bapi/) rules and the
+    Sitemap directive.
+  * /sitemap.xml returns a valid XML sitemap listing the site root.
+  * /bapi/** and /api/health responses carry X-Robots-Tag: noindex,
+    nofollow.
+  * /images/icon-mark.svg, /images/og-cover.jpg, /images/apple-icon.png all
+    serve HTTP 200.
+
+Browser verification (agent-browser, Chromium):
+  * Homepage renders pixel-identical to the pre-change design (screenshot
+    compared) — hero, nav, footer unchanged.
+  * Exactly ONE <h1> on every verified view: home (hero slide title),
+    models listing ("THE LINEUP"), accessories listing, 450NK model detail,
+    helmet product detail, about, test ride.
+  * Title + meta description sync verified across navigation:
+      home -> about -> test ride -> models -> 450NK detail
+      ("450NK — Himalayan Auto Nexus" + the listing's own description)
+      -> accessories -> helmet detail
+      ("CFMoto Carbon Full-Face Helmet — Himalayan Auto Nexus" + the
+      product's own description).
+  * Browser console: no errors; dev.log: no runtime errors, all /bapi calls
+    HTTP 200.
+
+Not verifiable in this environment:
+  * Production build output (see above), social-preview rendering on real
+    platforms (Facebook/Twitter debuggers need a public URL), Search
+    Console indexing behaviour, and hosting-level items in section 10.
+
+================================================================================
+END OF REPORT
+================================================================================

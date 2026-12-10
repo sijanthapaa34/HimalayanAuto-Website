@@ -30,6 +30,7 @@ import { ApiError, assetUrl } from '@/lib/backend/client';
 import type { PublicProductDetail } from '@/lib/backend/types';
 import { formatNpr } from '@/lib/format';
 import { SHOWROOM } from '@/lib/site-identity';
+import { setMetaDescription } from '@/lib/seo';
 import { useApp } from '@/components/providers/AppProvider';
 import { SafeImage } from '@/components/SafeImage';
 import { RelatedProducts } from '@/components/website/RelatedProducts';
@@ -59,6 +60,9 @@ export function ProductDetailPage({ slug }: { slug: string }) {
         if (!alive) return;
         setProduct(p);
         document.title = `${p.name} — ${SHOWROOM.name}`;
+        // Sync the meta description to this product's own staff-curated copy.
+        const metaDescription = p.description?.trim() || undefined;
+        if (metaDescription) setMetaDescription(metaDescription);
         setStatus('ready');
       } catch (err) {
         if (!alive) return;

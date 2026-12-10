@@ -15,6 +15,7 @@ import { BrandMark } from '@/components/brand/BrandMark';
 import { useApp } from '@/components/providers/AppProvider';
 import { websiteService } from '@/lib/backend/services';
 import type { PublicWebsiteSettings } from '@/lib/backend/types';
+import { PAGE_SEO, setMetaDescription } from '@/lib/seo';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { AboutPage } from '@/components/website/AboutPage';
@@ -53,19 +54,7 @@ const FOOTER_LINKS: { label: string; page: WebsiteRoute['page'] }[] = [
 const menuVariantFor = (page: WebsiteRoute['page']): MenuVariant | null =>
   page === 'motorcycles' ? 'models' : page === 'accessories' ? 'accessories' : page === 'parts' ? 'parts' : null;
 
-const DEFAULT_TITLES: Record<string, string> = {
-  home: 'Himalayan Auto Nexus — Authorized CFMoto Showroom in Pokhara',
-  motorcycles: 'Models — Himalayan Auto Nexus',
-  'motorcycle-detail': 'Models — Himalayan Auto Nexus',
-  accessories: 'Accessories — Himalayan Auto Nexus',
-  parts: 'Spare Parts — Himalayan Auto Nexus',
-  'product-detail': 'Product — Himalayan Auto Nexus',
-  'after-sales': 'After Sales — Himalayan Auto Nexus',
-  'owners-manual': "Owner's Manual — Himalayan Auto Nexus",
-  about: 'About us — Himalayan Auto Nexus',
-  'test-ride': 'Book a test ride — Himalayan Auto Nexus',
-  contact: 'Contact — Himalayan Auto Nexus',
-};
+
 
 function LogoMark({ onHome }: { onHome: () => void }) {
   return (
@@ -248,10 +237,13 @@ export function WebsiteApp() {
   const mobileOpen = chromeCurrent && mobileOpenRaw;
   const menuOpen = chromeCurrent ? menuOpenRaw : null;
 
-  // Default titles + scroll restoration per page (detail pages override the
-  // title themselves once their own data has loaded).
+  // Default titles + meta descriptions per view, synced as the visitor
+  // navigates (detail pages override the title/description themselves once
+  // their own data has loaded). The crawler-visible defaults live in the
+  // root layout metadata — the copy here matches PAGE_SEO.home exactly.
   useEffect(() => {
-    document.title = DEFAULT_TITLES[route.page] ?? 'Himalayan Auto Nexus';
+    document.title = PAGE_SEO[route.page].title;
+    setMetaDescription(PAGE_SEO[route.page].description);
     window.scrollTo({ top: 0 });
   }, [route.page]);
 

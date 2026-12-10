@@ -27,6 +27,7 @@ import { ApiError } from '@/lib/backend/client';
 import type { PublicMotorcycleCard } from '@/lib/backend/types';
 import { formatDate, isValidNepalPhone, todayIso } from '@/lib/format';
 import { SHOWROOM } from '@/lib/site-identity';
+import { PAGE_SEO, setMetaDescription } from '@/lib/seo';
 import { useApp } from '@/components/providers/AppProvider';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -83,7 +84,8 @@ export function TestRidePage({ prefillUnitId }: { prefillUnitId?: string }) {
   const [success, setSuccess] = useState<BookingSuccess | null>(null);
 
   useEffect(() => {
-    document.title = `Book a Test Ride — ${SHOWROOM.name}`;
+    document.title = PAGE_SEO['test-ride'].title;
+    setMetaDescription(PAGE_SEO['test-ride'].description);
   }, []);
 
   // Load available units; honour the prefilled UNIT id only if it exists.

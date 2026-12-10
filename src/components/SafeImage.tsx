@@ -39,6 +39,7 @@ export function SafeImage({ src, alt, className, fallbackClassName, loading = 'l
       alt={alt}
       className={className}
       loading={loading}
+      decoding="async"
       onError={() => setFailed(true)}
       draggable={false}
     />

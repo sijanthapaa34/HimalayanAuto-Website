@@ -39,6 +39,7 @@ import type {
 } from '@/lib/backend/types';
 import { formatNpr } from '@/lib/format';
 import { SHOWROOM } from '@/lib/site-identity';
+import { setMetaDescription } from '@/lib/seo';
 import { useApp } from '@/components/providers/AppProvider';
 import { SafeImage } from '@/components/SafeImage';
 import { Button } from '@/components/ui/button';
@@ -144,6 +145,9 @@ export function MotorcycleDetailPage({ slug }: { slug: string }) {
         setDetail(d);
         setAllListings(Array.isArray(listings) ? listings : []);
         document.title = `${d.model ?? 'Motorcycle'} — ${SHOWROOM.name}`;
+        // Sync the meta description to this listing's own staff-curated copy.
+        const metaDescription = d.description?.trim() || d.tagline?.trim() || undefined;
+        if (metaDescription) setMetaDescription(metaDescription);
         setStatus('ready');
       } catch (err) {
         if (!alive) return;
