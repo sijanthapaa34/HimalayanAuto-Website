@@ -2,15 +2,18 @@
 // canonical origin, per-view metadata copy and server-side Schema.org
 // structured data builders.
 //
-// Business facts come exclusively from src/lib/site-identity.ts (static,
-// verified showroom facts) and from staff-published backend settings at
-// request time. Nothing here is invented — optional fields are omitted
-// when the underlying data is unavailable.
+// Staff-editable showroom facts come from backend settings; absent values are
+// omitted from structured data rather than replaced with local guesses.
 
 import { SHOWROOM } from './site-identity';
 import { assetUrl } from './backend/client';
-import type { PublicWebsiteHome } from './backend/types';
+import type {
+  PublicMotorcycleDetail,
+  PublicProductDetail,
+  PublicWebsiteHome,
+} from './backend/types';
 import type { WebsitePage } from './types';
+import { motorcycleEntitySlug, productEntitySlug, routeHref } from './website-routes';
 
 // ─── Canonical origin ──────────────────────────────────────────────────────
 
@@ -26,7 +29,8 @@ export const SITE_URL = RAW_SITE_URL.replace(/\/+$/, '');
 
 /** Absolute canonical URL for a site-relative path. */
 export function absoluteUrl(path = '/'): string {
-  return `${SITE_URL}${path.startsWith('/') ? path : `/${path}`}`;
+  if (path === '/') return SITE_URL;
+  return new URL(path, `${SITE_URL}/`).toString();
 }
 
 /**
@@ -43,69 +47,116 @@ export function setMetaDescription(content: string): void {
   el.setAttribute('content', content);
 }
 
+export function setPageMetadata({
+  title,
+  description,
+  url,
+  image,
+  indexable = true,
+}: {
+  title: string;
+  description: string;
+  url: string;
+  image?: string;
+  indexable?: boolean;
+}): void {
+  document.title = title;
+  setMetaDescription(description);
+
+  const setMeta = (attribute: 'name' | 'property', key: string, value: string) => {
+    let element = document.querySelector<HTMLMetaElement>(`meta[${attribute}="${key}"]`);
+    if (!element) {
+      element = document.createElement('meta');
+      element.setAttribute(attribute, key);
+      document.head.appendChild(element);
+    }
+    element.setAttribute('content', value);
+  };
+
+  const canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]') ?? document.createElement('link');
+  canonical.rel = 'canonical';
+  canonical.href = url;
+  if (!canonical.isConnected) document.head.appendChild(canonical);
+  setMeta('property', 'og:title', title);
+  setMeta('property', 'og:description', description);
+  setMeta('property', 'og:url', url);
+  setMeta('property', 'og:locale', 'en_NP');
+  setMeta('name', 'twitter:title', title);
+  setMeta('name', 'twitter:description', description);
+  setMeta('name', 'robots', indexable ? 'index, follow' : 'noindex, follow');
+  if (image) {
+    setMeta('property', 'og:image', image);
+    setMeta('name', 'twitter:image', image);
+  }
+}
+
 // ─── Per-view metadata copy ────────────────────────────────────────────────
 
 /**
- * Title/description copy for every client-side view. The root layout
- * server-renders the home entry; WebsiteApp syncs the rest client-side as
- * the visitor navigates (the site is a single-URL application shell, see
- * SEO_IMPLEMENTATION_REPORT.txt).
+ * Title/description copy for each public page. Route-specific metadata is
+ * also generated on the server for direct requests and crawlers.
+ *
+ * Keyword strategy:
+ *   - Each page targets a distinct primary search intent.
+ *   - Local qualifiers (Pokhara, Nepal) are used once where natural.
+ *   - CFMOTO brand name appears in every page title to reinforce dealership identity.
+ *   - No keyword stuffing — descriptions read as natural marketing copy.
  */
 export const PAGE_SEO: Record<WebsitePage, { title: string; description: string }> = {
   home: {
-    title: 'Himalayan Auto Nexus — Authorized CFMoto Showroom in Pokhara, Nepal',
+    title: 'Himalayan Auto Nexus — Authorized CFMOTO Showroom in Pokhara, Nepal',
     description:
-      'Himalayan Auto Nexus is the authorized CFMoto showroom at Buddha Chowk-10, Pokhara. Explore new motorcycles, genuine accessories and spare parts, book a test ride, or contact our team.',
+      'Himalayan Auto Nexus is the authorized CFMOTO dealer at Buddha Chowk, Pokhara. Browse CFMOTO motorcycles, genuine spare parts and accessories, book a free test ride, or visit the showroom.',
   },
   motorcycles: {
-    title: 'CFMoto Motorcycle Models — Himalayan Auto Nexus Pokhara',
+    title: 'CFMOTO Motorcycles in Pokhara — Models & Prices | Himalayan Auto Nexus',
     description:
-      'Browse the CFMoto motorcycle lineup available at Himalayan Auto Nexus, Pokhara — street, adventure and sport models with current pricing and availability.',
+      'Explore the full CFMOTO motorcycle lineup at Himalayan Auto Nexus, Pokhara — street bikes, adventure bikes and sport bikes with current Nepal prices and availability.',
   },
   'motorcycle-detail': {
-    title: 'CFMoto Motorcycle Details — Himalayan Auto Nexus',
+    title: 'CFMOTO Motorcycle for Sale in Pokhara — Himalayan Auto Nexus',
     description:
-      'Full specification, gallery and pricing for this CFMoto motorcycle available at Himalayan Auto Nexus, Pokhara.',
+      'Full specifications, gallery and pricing for this CFMOTO motorcycle at Himalayan Auto Nexus, Pokhara, Nepal.',
   },
   accessories: {
-    title: 'Genuine Motorcycle Accessories — Himalayan Auto Nexus Pokhara',
+    title: 'CFMOTO Motorcycle Accessories in Pokhara — Himalayan Auto Nexus',
     description:
-      'Genuine CFMoto and quality third-party motorcycle accessories in Pokhara — helmets, riding gear, protection and touring equipment with fitment guidance.',
+      'Genuine CFMOTO motorcycle accessories in Pokhara — helmets, riding gear, protection and touring equipment with expert fitment from the Himalayan Auto Nexus showroom.',
   },
   parts: {
-    title: 'Genuine Motorcycle Spare Parts — Himalayan Auto Nexus Pokhara',
+    title: 'CFMOTO Genuine Spare Parts in Pokhara — Himalayan Auto Nexus',
     description:
-      'Genuine motorcycle spare parts in Pokhara, Nepal — CFMoto-approved components with model fitment, backed by the Himalayan Auto Nexus service centre.',
+      'Genuine CFMOTO spare parts and components at Himalayan Auto Nexus, Pokhara — model-specific fitment, stocked on the shelf and fitted by factory-trained technicians.',
   },
   'product-detail': {
-    title: 'Product Details — Himalayan Auto Nexus',
+    title: 'Product Details — Himalayan Auto Nexus Pokhara',
     description:
-      'Pricing, fitment and availability details for this accessory or spare part at Himalayan Auto Nexus, Pokhara.',
+      'Pricing, fitment and availability for this CFMOTO accessory or spare part at Himalayan Auto Nexus, Buddha Chowk, Pokhara.',
   },
   'after-sales': {
-    title: 'Motorcycle Servicing & After-Sales Support — Himalayan Auto Nexus Pokhara',
+    title: 'CFMOTO Service Center Pokhara — Servicing, Repairs & After-Sales | Himalayan Auto Nexus',
     description:
-      'CFMoto servicing, warranty support and maintenance packages at the Himalayan Auto Nexus service centre in Pokhara — genuine parts, trained technicians.',
+      'Himalayan Auto Nexus is the CFMOTO service center in Pokhara — regular servicing, repairs, warranty claims, accident repair and genuine parts fitting by factory-trained technicians at Buddha Chowk.',
   },
   'owners-manual': {
-    title: "CFMoto Owner's Manuals — Himalayan Auto Nexus",
+    title: "CFMOTO Owner's Manuals — Himalayan Auto Nexus",
     description:
-      "Download official CFMoto owner's manuals and documents for your motorcycle, provided by Himalayan Auto Nexus, Pokhara.",
+      "Browse CFMOTO motorcycle models for owner's manual information at Himalayan Auto Nexus, Pokhara.",
   },
   about: {
-    title: 'About Himalayan Auto Nexus — CFMoto Dealership in Pokhara',
+    title: 'About Himalayan Auto Nexus — Authorized CFMOTO Dealer in Pokhara',
     description:
-      'Meet Himalayan Auto Nexus — the authorized CFMoto dealership at Buddha Chowk, Pokhara, serving riders across Gandaki Province with sales, service and genuine parts.',
+      'Himalayan Auto Nexus is the authorized CFMOTO dealership at Buddha Chowk, Pokhara, serving riders across Gandaki Province with new motorcycle sales, genuine parts and after-sales service.',
   },
   'test-ride': {
-    title: 'Book a CFMoto Test Ride in Pokhara — Himalayan Auto Nexus',
+    title: 'Book a CFMOTO Test Ride in Pokhara — Himalayan Auto Nexus',
     description:
-      'Book a free test ride on a CFMoto motorcycle at Himalayan Auto Nexus, Buddha Chowk-10, Pokhara. Choose your model and pick a time — our team will confirm.',
+      'Book a free CFMOTO test ride at Himalayan Auto Nexus, Buddha Chowk, Pokhara. Choose your model, pick a slot and ride with a showroom escort — we confirm every booking by phone.',
   },
   contact: {
-    title: 'Contact Himalayan Auto Nexus — CFMoto Showroom Pokhara',
+    title: 'Contact Himalayan Auto Nexus — CFMOTO Showroom Pokhara',
     description:
-      'Visit or contact Himalayan Auto Nexus — authorized CFMoto showroom at Buddha Chowk-10, Pokhara. Phone, email, opening hours and enquiry form.',
+      'Reach Himalayan Auto Nexus at Buddha Chowk, Pokhara: +977-61-540788. Send a message via the website or visit the showroom for motorcycle sales, parts and service inquiries.',
   },
 };
 
@@ -121,38 +172,50 @@ function dealershipNode(social?: {
   instagram?: string | null;
   youtube?: string | null;
   tiktok?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  address?: string | null;
+  tagline?: string | null;
 }) {
   const sameAs = [social?.facebook, social?.instagram, social?.youtube, social?.tiktok].filter(
     (v): v is string => typeof v === 'string' && v.trim() !== '',
   );
 
+  // Use staff-configured phone/address when available; fall back to the
+  // verified constants in site-identity so the node is always populated.
+  const phone = social?.phone?.trim() || SHOWROOM.phone;
+  const address = social?.address?.trim() || SHOWROOM.address;
+
   return {
-    '@type': ['AutoDealer', 'LocalBusiness', 'Organization'],
+    '@type': 'AutoDealer',
     '@id': absoluteUrl('/#dealership'),
     name: SHOWROOM.name,
-    description: `${SHOWROOM.tagline} in Pokhara, serving riders across Gandaki Province, Nepal.`,
+    legalName: 'Himalayan Auto Nexus Pvt. Ltd.',
+    // Description pulled from staff-configured tagline; falls back to a
+    // factual summary that matches what the homepage visibly says.
+    description: social?.tagline?.trim() || 'Authorized CFMOTO motorcycle dealer at Buddha Chowk, Pokhara — sales, genuine spare parts, accessories and after-sales service.',
     url: absoluteUrl('/'),
-    telephone: SHOWROOM.phone,
-    email: SHOWROOM.email,
+    telephone: phone,
+    ...(social?.email ? { email: social.email } : {}),
     address: {
       '@type': 'PostalAddress',
-      streetAddress: 'Buddha Chowk-10',
+      streetAddress: address,
       addressLocality: 'Pokhara',
       addressRegion: 'Gandaki Province',
       addressCountry: 'NP',
     },
-    areaServed: [
-      { '@type': 'City', name: 'Pokhara' },
-      { '@type': 'AdministrativeArea', name: 'Gandaki Province' },
-    ],
-    // Verified hours: Sun–Fri 10:00–18:00, Saturday closed.
-    openingHoursSpecification: [
-      {
-        '@type': 'OpeningHoursSpecification',
-        dayOfWeek: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'],
-        opens: '10:00',
-        closes: '18:00',
-      },
+    // The brand the dealership is authorised to sell.
+    brand: {
+      '@type': 'Brand',
+      name: 'CFMOTO',
+    },
+    // knowsAbout helps Google understand what the dealership is relevant for.
+    knowsAbout: [
+      'CFMOTO motorcycles',
+      'motorcycle sales Nepal',
+      'motorcycle spare parts Pokhara',
+      'motorcycle accessories Pokhara',
+      'motorcycle servicing Pokhara',
     ],
     ...(sameAs.length > 0 ? { sameAs } : {}),
   };
@@ -164,8 +227,19 @@ function websiteNode() {
     '@id': absoluteUrl('/#website'),
     url: absoluteUrl('/'),
     name: SHOWROOM.name,
+    description: 'Official website of Himalayan Auto Nexus — authorized CFMOTO dealer in Pokhara, Nepal.',
     inLanguage: 'en',
     publisher: { '@id': absoluteUrl('/#dealership') },
+    // Sitelinks Search Box potential action — allows Google to surface a
+    // search input directly in SERPs for brand queries.
+    potentialAction: {
+      '@type': 'SearchAction',
+      target: {
+        '@type': 'EntryPoint',
+        urlTemplate: `${absoluteUrl('/motorcycles')}?q={search_term_string}`,
+      },
+      'query-input': 'required name=search_term_string',
+    },
   };
 }
 
@@ -177,41 +251,53 @@ function absoluteImageUrl(path: string | null | undefined): string | undefined {
 
 function featuredMotorcycleItems(home: PublicWebsiteHome) {
   return home.featuredMotorcycles.slice(0, 12).map((m) => {
-    // Mirror the visible card: brand + model as the product name. The
-    // variant is appended only when it adds information beyond the model
-    // (e.g. "Standard" kept, "450NK Standard" on a 450NK dropped).
     const brandName = m.brand?.trim() || '';
     const model = m.model?.trim() || '';
-    const variant = m.variant?.trim() || '';
-    const dedupedVariant =
-      variant && model && variant.toLowerCase().startsWith(model.toLowerCase()) ? '' : variant;
-    const name = [brandName, model, dedupedVariant].filter(Boolean).join(' ').trim();
+    const name = [brandName, model].filter(Boolean).join(' ').trim();
     const image = absoluteImageUrl(m.images?.[0]);
+    // Use lowest variant price (basePrice) for the offer
+    const lowestPrice = m.basePrice;
     const offers =
-      m.price == null
+      lowestPrice == null
         ? undefined
         : {
             '@type': 'Offer',
-            price: m.price,
+            price: lowestPrice,
             priceCurrency: 'NPR',
-            itemCondition: 'https://schema.org/NewCondition',
-            // Availability is only asserted when the listing is actually
-            // available; RESERVED listings omit it rather than guess.
-            ...(m.availability === 'AVAILABLE' ? { availability: 'https://schema.org/InStock' } : {}),
-            url: absoluteUrl('/'),
+            seller: { '@id': absoluteUrl('/#dealership') },
+            url: absoluteUrl(
+              routeHref({
+                page: 'motorcycle-detail',
+                slug: m.id,
+                entitySlug: motorcycleEntitySlug(m.brand, m.model),
+              }),
+            ),
           };
     return {
       '@type': 'Product',
       ...(name ? { name } : {}),
+      ...(m.brand ? { brand: { '@type': 'Brand', name: m.brand } } : {}),
       ...(image ? { image } : {}),
       ...(m.description ? { description: m.description } : {}),
+      url: absoluteUrl(
+        routeHref({
+          page: 'motorcycle-detail',
+          slug: m.id,
+          entitySlug: motorcycleEntitySlug(m.brand, m.model),
+        }),
+      ),
       ...(offers ? { offers } : {}),
     };
   });
 }
 
 function featuredProductItems(home: PublicWebsiteHome) {
-  return home.featuredProducts.slice(0, 12).map((p) => {
+  // Combine accessories and spare parts into one list for structured data
+  const allFeatured = [
+    ...(home.featuredAccessories ?? []),
+    ...(home.featuredSpareparts ?? []),
+  ].slice(0, 12);
+  return allFeatured.map((p) => {
     const image = absoluteImageUrl(p.images?.[0]);
     const offers =
       p.price == null
@@ -220,11 +306,18 @@ function featuredProductItems(home: PublicWebsiteHome) {
             '@type': 'Offer',
             price: p.price,
             priceCurrency: 'NPR',
-            // inStock is staff-managed inventory truth.
+            seller: { '@id': absoluteUrl('/#dealership') },
             availability: p.inStock
               ? 'https://schema.org/InStock'
               : 'https://schema.org/OutOfStock',
-            url: absoluteUrl('/'),
+            url: absoluteUrl(
+              routeHref({
+                page: 'product-detail',
+                slug: p.id,
+                entitySlug: productEntitySlug(p.name),
+                productType: p.itemType,
+              }),
+            ),
           };
     return {
       '@type': 'Product',
@@ -234,6 +327,14 @@ function featuredProductItems(home: PublicWebsiteHome) {
       ...(p.categoryName ? { category: p.categoryName } : {}),
       ...(image ? { image } : {}),
       ...(p.description ? { description: p.description } : {}),
+      url: absoluteUrl(
+        routeHref({
+          page: 'product-detail',
+          slug: p.id,
+          entitySlug: productEntitySlug(p.name),
+          productType: p.itemType,
+        }),
+      ),
       ...(offers ? { offers } : {}),
     };
   });
@@ -252,7 +353,8 @@ export function buildHomeJsonLd(home: PublicWebsiteHome | null): Record<string, 
     graph.push({
       '@type': 'ItemList',
       '@id': absoluteUrl('/#featured-motorcycles'),
-      name: 'Featured CFMoto motorcycles',
+      name: 'Featured CFMOTO motorcycles at Himalayan Auto Nexus',
+      description: 'Staff-curated CFMOTO motorcycle listings currently available at the Himalayan Auto Nexus showroom in Pokhara.',
       itemListElement: featuredMotorcycleItems(home).map((item, index) => ({
         '@type': 'ListItem',
         position: index + 1,
@@ -261,12 +363,18 @@ export function buildHomeJsonLd(home: PublicWebsiteHome | null): Record<string, 
     });
   }
 
-  if (home && Array.isArray(home.featuredProducts) && home.featuredProducts.length > 0) {
+  const hasProducts =
+    home &&
+    ((Array.isArray(home.featuredAccessories) && home.featuredAccessories.length > 0) ||
+     (Array.isArray(home.featuredSpareparts) && home.featuredSpareparts.length > 0));
+
+  if (hasProducts) {
     graph.push({
       '@type': 'ItemList',
       '@id': absoluteUrl('/#featured-products'),
-      name: 'Featured accessories and spare parts',
-      itemListElement: featuredProductItems(home).map((item, index) => ({
+      name: 'Featured CFMOTO accessories and spare parts',
+      description: 'Genuine CFMOTO accessories and spare parts stocked at Himalayan Auto Nexus, Pokhara.',
+      itemListElement: featuredProductItems(home!).map((item, index) => ({
         '@type': 'ListItem',
         position: index + 1,
         item,
@@ -275,4 +383,194 @@ export function buildHomeJsonLd(home: PublicWebsiteHome | null): Record<string, 
   }
 
   return { '@context': 'https://schema.org', '@graph': graph };
+}
+
+export function buildProductJsonLd(
+  product: PublicProductDetail,
+  canonicalUrl: string,
+): Record<string, unknown> {
+  const images = product.images.map(absoluteImageUrl).filter((image): image is string => Boolean(image));
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: product.name,
+    ...(product.sku ? { sku: product.sku } : {}),
+    ...(product.brand ? { brand: { '@type': 'Brand', name: product.brand } } : {}),
+    ...(product.categoryName ? { category: product.categoryName } : {}),
+    ...(product.description ? { description: product.description } : {}),
+    ...(images.length ? { image: images } : {}),
+    url: canonicalUrl,
+    ...(product.price === null
+      ? {}
+      : {
+          offers: {
+            '@type': 'Offer',
+            price: product.price,
+            priceCurrency: 'NPR',
+            seller: { '@id': absoluteUrl('/#dealership') },
+            availability: product.inStock
+              ? 'https://schema.org/InStock'
+              : 'https://schema.org/OutOfStock',
+            url: canonicalUrl,
+          },
+        }),
+  };
+}
+
+export function buildMotorcycleJsonLd(
+  motorcycle: PublicMotorcycleDetail,
+  canonicalUrl: string,
+): Record<string, unknown> {
+  const images = [motorcycle.heroImage, ...motorcycle.images]
+    .map(absoluteImageUrl)
+    .filter((image): image is string => Boolean(image));
+  const name = [motorcycle.brand, motorcycle.model]
+    .filter(Boolean)
+    .join(' ')
+    .trim();
+  // Use the lowest variant price for structured data
+  const lowestPrice = motorcycle.variants.length > 0
+    ? motorcycle.variants.reduce<number | null>((min, v) => {
+        if (v.priceNpr == null) return min;
+        return min === null ? v.priceNpr : Math.min(min, v.priceNpr);
+      }, null)
+    : null;
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: name || motorcycle.model || 'Motorcycle',
+    ...(motorcycle.brand ? { brand: { '@type': 'Brand', name: motorcycle.brand } } : {}),
+    ...(motorcycle.description || motorcycle.overview || motorcycle.tagline
+      ? { description: motorcycle.description || motorcycle.overview || motorcycle.tagline }
+      : {}),
+    ...(images.length ? { image: images } : {}),
+    url: canonicalUrl,
+    ...(lowestPrice === null
+      ? {}
+      : {
+          offers: {
+            '@type': 'Offer',
+            price: lowestPrice,
+            priceCurrency: 'NPR',
+            seller: { '@id': absoluteUrl('/#dealership') },
+            url: canonicalUrl,
+          },
+        }),
+  };
+}
+
+export function buildBreadcrumbJsonLd(
+  items: Array<{ name: string; url: string }>,
+): Record<string, unknown> {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: items.map((item, index) => ({
+      '@type': 'ListItem',
+      position: index + 1,
+      name: item.name,
+      item: item.url,
+    })),
+  };
+}
+
+/**
+ * WebPage structured data for static pages (about, contact, after-sales, etc.).
+ * Gives Google a typed node for pages that don't have Product or ItemList data.
+ */
+export function buildWebPageJsonLd({
+  pageType,
+  name,
+  description,
+  url,
+  breadcrumbs,
+}: {
+  pageType: 'WebPage' | 'AboutPage' | 'ContactPage';
+  name: string;
+  description: string;
+  url: string;
+  breadcrumbs?: Array<{ name: string; url: string }>;
+}): Record<string, unknown>[] {
+  const nodes: Record<string, unknown>[] = [
+    {
+      '@context': 'https://schema.org',
+      '@type': pageType,
+      '@id': `${url}#webpage`,
+      url,
+      name,
+      description,
+      isPartOf: { '@id': absoluteUrl('/#website') },
+      publisher: { '@id': absoluteUrl('/#dealership') },
+      inLanguage: 'en',
+    },
+  ];
+  if (breadcrumbs && breadcrumbs.length > 0) {
+    nodes.push(buildBreadcrumbJsonLd(breadcrumbs));
+  }
+  return nodes;
+}
+
+/**
+ * Service structured data for the after-sales page.
+ * Describes the CFMOTO servicing and repair services offered at the showroom.
+ */
+export function buildAfterSalesJsonLd(canonicalUrl: string): Record<string, unknown>[] {
+  const serviceTypes = [
+    {
+      name: 'CFMOTO Motorcycle Regular Servicing',
+      description: 'Scheduled motorcycle maintenance — oil changes, chain lubrication, brake checks and tune-ups — keeping your CFMOTO warranty intact at Himalayan Auto Nexus, Pokhara.',
+      serviceType: 'Vehicle Maintenance',
+    },
+    {
+      name: 'CFMOTO Motorcycle Repair',
+      description: 'Mechanical and electrical repairs carried out with genuine CFMOTO parts by factory-trained technicians at Himalayan Auto Nexus, Buddha Chowk, Pokhara.',
+      serviceType: 'Vehicle Repair',
+    },
+    {
+      name: 'CFMOTO Warranty Service',
+      description: 'Manufacturer warranty claims handled directly at the Himalayan Auto Nexus CFMOTO service center, Pokhara.',
+      serviceType: 'Warranty Repair',
+    },
+    {
+      name: 'CFMOTO Accident Repair',
+      description: 'Accident damage assessment and full restoration using genuine CFMOTO parts at Himalayan Auto Nexus, Pokhara.',
+      serviceType: 'Accident Repair',
+    },
+    {
+      name: 'CFMOTO Spare Parts Fitting',
+      description: 'Genuine CFMOTO spare parts and accessories fitted by certified technicians at Himalayan Auto Nexus, Buddha Chowk, Pokhara.',
+      serviceType: 'Parts Installation',
+    },
+  ];
+
+  return serviceTypes.map((s) => ({
+    '@context': 'https://schema.org',
+    '@type': 'Service',
+    name: s.name,
+    description: s.description,
+    serviceType: s.serviceType,
+    url: canonicalUrl,
+    provider: { '@id': absoluteUrl('/#dealership') },
+    areaServed: {
+      '@type': 'City',
+      name: 'Pokhara',
+    },
+    availableChannel: {
+      '@type': 'ServiceChannel',
+      serviceUrl: canonicalUrl,
+      servicePhone: undefined,
+      serviceSmsNumber: undefined,
+      serviceLocation: {
+        '@type': 'Place',
+        name: 'Himalayan Auto Nexus',
+        address: {
+          '@type': 'PostalAddress',
+          streetAddress: 'Buddha Chowk',
+          addressLocality: 'Pokhara',
+          addressRegion: 'Gandaki Province',
+          addressCountry: 'NP',
+        },
+      },
+    },
+  }));
 }

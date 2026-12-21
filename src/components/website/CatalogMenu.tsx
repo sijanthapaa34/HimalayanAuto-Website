@@ -10,15 +10,18 @@
 //   models      → websiteService.motorcycles()  (published listings grouped by brand+model)
 //   accessories → websiteService.products('ACCESSORY')
 //   parts       → websiteService.products('SPARE_PART')
-// There is no public product detail page, so gear rows open the listing
-// pre-filtered to the product's category.
+// Product rows link to their public detail URLs; DISCOVER opens a category
+// listing URL for the active rail selection.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight, TriangleAlert, X } from 'lucide-react';
 import { websiteService } from '@/lib/backend/services';
 import type { PublicProductCard } from '@/lib/backend/types';
 import { formatNpr } from '@/lib/format';
-import { useApp } from '@/components/providers/AppProvider';
+import type { WebsiteRoute } from '@/lib/types';
+import {
+  motorcycleEntitySlug, productEntitySlug,} from '@/lib/website-routes';
+import { RouteLink } from '@/components/website/RouteLink';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
@@ -28,12 +31,13 @@ interface ModelGroup {
   key: string;
   brand: string;
   name: string;
+  slug: string;
   priceMin: number | null;
   priceMax: number | null;
   unitCount: number;
 }
 
-/** Group published listings into model summaries keyed by brand + model. */
+/** Group published model listings by model name for the catalog menu. */
 function groupListingsByModel(listings: PublicMotorcycleCard2[]): ModelGroup[] {
   const byKey = new Map<string, ModelGroup>();
   for (const l of listings) {
@@ -42,13 +46,22 @@ function groupListingsByModel(listings: PublicMotorcycleCard2[]): ModelGroup[] {
     const key = `${brand}::${name}`.toLowerCase();
     let entry = byKey.get(key);
     if (!entry) {
-      entry = { key, brand, name, priceMin: null, priceMax: null, unitCount: 0 };
+      entry = {key,
+              brand,
+              name,
+              slug: l.slug,
+              priceMin: null,
+              priceMax: null,
+              unitCount: 0,
+            };
       byKey.set(key, entry);
     }
-    entry.unitCount += 1;
-    if (l.price !== null) {
-      entry.priceMin = entry.priceMin === null ? l.price : Math.min(entry.priceMin, l.price);
-      entry.priceMax = entry.priceMax === null ? l.price : Math.max(entry.priceMax, l.price);
+    // Count variants as the available configurations
+    entry.unitCount = l.variants.length;
+    // Use basePrice (lowest variant price) for the range
+    if (l.basePrice !== null) {
+      entry.priceMin = entry.priceMin === null ? l.basePrice : Math.min(entry.priceMin, l.basePrice);
+      entry.priceMax = entry.priceMax === null ? l.basePrice : Math.max(entry.priceMax, l.basePrice);
     }
   }
   return Array.from(byKey.values());
@@ -78,7 +91,7 @@ interface Row {
   label: string;
   meta: string;
   dim: boolean;
-  onSelect: () => void;
+  route: WebsiteRoute;
 }
 
 const CONFIG: Record<
@@ -136,7 +149,6 @@ export function CatalogMenu({
   open: boolean;
   onClose: () => void;
 }) {
-  const { navigate } = useApp();
   const cfg = CONFIG[variant];
   const [cache, setCache] = useState<Partial<Record<MenuVariant, CatalogData>>>({});
   const inFlightRef = useRef<MenuVariant | null>(null);
@@ -223,9 +235,13 @@ export function CatalogMenu({
         .map((m) => ({
           key: m.key,
           label: m.name,
-          meta: `${m.unitCount} unit${m.unitCount === 1 ? '' : 's'} · ${formatPriceRange(m.priceMin, m.priceMax)}`,
+          meta: `${m.unitCount} variant${m.unitCount === 1 ? '' : 's'} · ${formatPriceRange(m.priceMin, m.priceMax)}`,
           dim: false,
-          onSelect: () => navigate({ page: 'motorcycles' }),
+          route: {
+                  page: 'motorcycle-detail',
+                  slug: m.slug,
+                  entitySlug: motorcycleEntitySlug(m.brand, m.name),
+                },
         }));
     }
     return data.items
@@ -235,27 +251,19 @@ export function CatalogMenu({
         label: i.name,
         meta: i.price !== null ? formatNpr(i.price) : 'Price on request',
         dim: !i.inStock,
-        onSelect: () => navigate({ page: cfg.discoverPage, category: i.categoryName ?? undefined }),
+        route: {
+          page: 'product-detail',
+          slug: i.id,
+          entitySlug: productEntitySlug(i.name),
+          productType: i.itemType,
+        },
       }));
-  }, [data, current, cfg.discoverPage, navigate]);
+  }, [data, current]);
 
-  const discover = useCallback(() => {
-    onClose();
-    if (variant === 'models') {
-      // The public API cannot filter units by model category — show all.
-      navigate({ page: 'motorcycles' });
-      return;
-    }
-    navigate({ page: cfg.discoverPage, category: current ?? undefined });
-  }, [cfg.discoverPage, current, navigate, onClose, variant]);
-
-  const openRow = useCallback(
-    (row: Row) => {
-      onClose();
-      row.onSelect();
-    },
-    [onClose],
-  );
+  const discoverRoute: WebsiteRoute = {
+    page: cfg.discoverPage,
+    ...(variant !== 'models' && current ? { category: current } : {}),
+  };
 
   const retry = useCallback(() => {
     setError(null);
@@ -352,10 +360,10 @@ export function CatalogMenu({
               {currentLabel.toUpperCase()}
             </h2>
             <Button
-              onClick={discover}
+              asChild
               className="mt-10 min-h-14 rounded-none bg-accent-brand px-12 font-mono text-sm font-bold uppercase tracking-[0.25em] text-ink hover:bg-accent-deep"
             >
-              Discover
+              <RouteLink route={discoverRoute} onClick={onClose}>Discover</RouteLink>
             </Button>
           </div>
 
@@ -367,9 +375,9 @@ export function CatalogMenu({
               ) : (
                 rows.map((row) => (
                   <li key={row.key}>
-                    <button
-                      type="button"
-                      onClick={() => openRow(row)}
+                    <RouteLink
+                      route={row.route}
+                      onClick={onClose}
                       className={cn(
                         'group -mx-3 flex w-full items-center justify-between gap-4 rounded-md px-3 py-4 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent-brand hover:bg-accent-wash md:py-5',
                         row.dim && 'opacity-55',
@@ -386,7 +394,7 @@ export function CatalogMenu({
                         className="h-4 w-4 shrink-0 text-ink/45 transition-all group-hover:translate-x-0.5 group-hover:text-accent-strong"
                         aria-hidden
                       />
-                    </button>
+                    </RouteLink>
                   </li>
                 ))
               )}

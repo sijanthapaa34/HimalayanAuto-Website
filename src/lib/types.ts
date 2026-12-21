@@ -18,8 +18,12 @@ export type WebsitePage =
 
 export interface WebsiteRoute {
   page: WebsitePage;
-  /** Motorcycle model slug for the model detail page. */
+  /** Stable backend ID used to request the detail record. */
   slug?: string;
+  /** Readable URL segment derived from the backend entity name. */
+  entitySlug?: string;
+  /** Product type determines its canonical category URL. */
+  productType?: 'ACCESSORY' | 'SPARE_PART';
   /** Model slug to preselect on the test-ride page (deprecated — prefer prefillUnitId). */
   prefillSlug?: string;
   /** Motorcycle UNIT id (stock record UUID) to preselect on the test-ride page. */

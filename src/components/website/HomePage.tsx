@@ -3,7 +3,7 @@
 // Public landing page — soft-sky editorial layout driven entirely by staff-
 // managed website content (Spring backend, GET /api/public/website/home):
 //   • Hero SLIDESHOW — staff hero banners first; falls back to the featured
-//     motorcycle listings, then to a static ink panel when nothing is live.
+//     motorcycle listings, then to a neutral state when nothing is published.
 //     The hero stays cinematic: full-bleed dark photography with elegant
 //     text overlays (one of the few deliberately dark surfaces on the site).
 //   • "Featured motorcycles" — interactive SPOTLIGHT: a large photo panel of
@@ -12,8 +12,8 @@
 //     premium product showcase — no inventory-status badges here (availability
 //     stays on the motorcycle detail pages and staff inventory screens).
 //   • Promotional sections — HOME page content sections from Pages & Settings.
-//   • "Featured gear & parts" — clean white PRODUCT-CARD GRID of staff-starred
-//     products, topped up with live accessory / spare-part inventory.
+//   • "Featured gear & parts" — clean white product-card grid of backend-
+//     published products.
 //   • Catalog duo band — pale-blue accessories tile beside a cinematic
 //     spare-parts tile, linking into the two catalogs.
 //   • "Locate us" — full-bleed showroom photo with address/hours/phone CTAs
@@ -26,32 +26,32 @@ import {
   ArrowRight,
   ChevronLeft,
   ChevronRight,
-  Clock,
   MapPin,
   Phone,
   TriangleAlert,
 } from 'lucide-react';
-import { publicService, websiteService } from '@/lib/backend/services';
 import type {
   PublicBanner,
-  PublicInventoryItem,
   PublicMotorcycleCard,
   PublicProductCard,
   PublicSection,
   PublicWebsiteHome,
 } from '@/lib/backend/types';
 import { assetUrl } from '@/lib/backend/client';
-import { SHOWROOM } from '@/lib/site-identity';
+import { SHOWROOM, showroomMapUrl, showroomPhoneHref } from '@/lib/site-identity';
 import { useApp } from '@/components/providers/AppProvider';
 import type { WebsiteRoute } from '@/lib/types';
 import { BrandMark } from '@/components/brand/BrandMark';
 import { SafeImage } from '@/components/SafeImage';
 import { Reveal } from '@/components/website/Reveal';
-import { formatPublicPrice } from '@/components/website/MotorcycleCard';
+import { formatNpr } from '@/lib/format';
+import { formatModelStartingPrice } from '@/components/website/MotorcycleCard';
 import { ProductCard } from '@/components/website/ProductCard';
+import { RouteLink } from '@/components/website/RouteLink';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
+import { motorcycleEntitySlug } from '@/lib/website-routes';
 
 // ─── Small helpers ─────────────────────────────────────────────────────
 
@@ -360,7 +360,7 @@ function bannerSlides(banners: PublicBanner[], navigate: (r: WebsiteRoute) => vo
     return {
       key: b.id,
       image: assetUrl(b.imageUrl),
-      kicker: SHOWROOM.tagline,
+      kicker: 'HIMALAYAN AUTO',
       title: b.title,
       blurb: b.subtitle ?? 'Visit us at Buddha Chowk, Pokhara.',
       actions: [
@@ -397,13 +397,35 @@ function FeaturedSpotlight({
   navigate: (r: WebsiteRoute) => void;
 }) {
   const [rawIdx, setRawIdx] = useState(0);
-  const count = listings.length;
-  const idx = Math.min(rawIdx, count - 1);
-  const bike = listings[idx];
-  const priceLine = formatPublicPrice(bike.price, bike.basePrice, bike.discountPercent);
-  const meta = [bike.brand ?? 'CFMOTO', bike.year ? `MY${bike.year}` : null, bike.variant]
-    .filter(Boolean)
-    .join(' · ');
+const count = listings.length;
+
+if (count === 0) return null;
+
+const idx = Math.min(rawIdx, count - 1);
+const bike = listings[idx];
+
+if (!bike) return null;
+
+const variants = Array.isArray(bike.variants) ? bike.variants : [];
+// Select the lowest-priced variant for the featured spotlight.
+// Select the lowest-priced variant for the featured spotlight.
+const pricedVariants = variants
+  .filter((variant) => variant.priceNpr != null)
+  .sort((a, b) => Number(a.priceNpr) - Number(b.priceNpr));
+
+const featuredVariant = pricedVariants[0] ?? variants[0] ?? null;
+
+const priceValue = featuredVariant?.priceNpr ?? bike?.basePrice;
+
+const priceDisplay =
+  priceValue != null ? formatNpr(priceValue) : null;
+
+const meta = [
+  bike.brand ?? 'CFMOTO',
+  bike.year ? `MY${bike.year}` : null,
+]
+  .filter(Boolean)
+  .join(' · ');
 
   const step = (dir: 1 | -1) => setRawIdx((i) => (i + dir + count) % count);
 
@@ -413,7 +435,7 @@ function FeaturedSpotlight({
         <SectionHeader
           kicker="Showroom"
           title="Featured motorcycles"
-          lede="Hand-picked units from the floor at Buddha Chowk — priced, serviced and ready to ride."
+          lede="Hand-picked models from our lineup at Buddha Chowk — priced, serviced and ready to ride."
           titleId="featured-motorcycles-title"
           actions={[
             { key: 'view-all', label: 'View all models', onSelect: () => navigate({ page: 'motorcycles' }) },
@@ -427,14 +449,9 @@ function FeaturedSpotlight({
               <SafeImage
                 key={bike.id}
                 src={assetUrl(bike.images[0] ?? null)}
-                alt={`${bike.model ?? 'Motorcycle'} — featured unit`}
+                alt={`${bike.model ?? 'Motorcycle'} — featured model`}
                 className="kenburns-loop aspect-[16/11] w-full object-cover"
               />
-              {priceLine.percent > 0 ? (
-                <span className="absolute right-4 top-4 rounded bg-accent-brand px-2.5 py-1.5 font-mono text-[11px] font-bold tracking-[0.15em] text-ink uppercase shadow-sm">
-                  {priceLine.percent}% off
-                </span>
-              ) : null}
               {count > 1 ? (
                 <div className="absolute bottom-4 right-4 flex gap-2">
                   <button
@@ -485,7 +502,16 @@ function FeaturedSpotlight({
           <Reveal delay={100} className="flex flex-col lg:col-span-5">
             <p className="font-mono text-xs tracking-[0.3em] text-accent-strong uppercase">{meta}</p>
             <h3 className="mt-3 font-serif text-4xl font-bold tracking-tight text-ink md:text-5xl">
-              {bike.model ?? 'CFMoto'}
+              <RouteLink
+                route={{
+                  page: 'motorcycle-detail',
+                  slug: bike.id,
+                  entitySlug: motorcycleEntitySlug(bike.brand, bike.model),
+                }}
+                className="hover:text-accent-strong"
+              >
+                {bike.model ?? 'CFMoto'}
+              </RouteLink>
             </h3>
             {bike.tagline ? (
               <p className="mt-3 font-serif text-base italic leading-relaxed text-ink/65 md:text-lg">
@@ -493,14 +519,33 @@ function FeaturedSpotlight({
               </p>
             ) : null}
 
+            {/* Color swatches for quick visual reference */}
+            {variants.filter((v) => v.colorHex).length > 0 ? (
+              <div className="mt-5 flex items-center gap-2">
+                {variants.filter((v) => v.colorHex).slice(0, 5).map((v) => (
+                  <span
+                    key={v.id}
+                    title={v.color ?? v.name}
+                    className="h-5 w-5 rounded-full border-2 border-line shadow-sm"
+                    style={{ backgroundColor: v.colorHex! }}
+                    aria-hidden
+                  />
+                ))}
+                {variants.length > 5 ? (
+                  <span className="font-mono text-xs text-ink/50">+{variants.length - 5} more</span>
+                ) : null}
+              </div>
+            ) : null}
+
             <div className="mt-8 flex flex-wrap items-baseline gap-x-3 gap-y-1.5">
-              <p className="font-mono text-2xl font-bold tracking-tight text-ink md:text-3xl">
-                {priceLine.final ?? 'Price on request'}
-              </p>
-              {priceLine.base ? (
-                <span className="text-sm text-ink/60 line-through">{priceLine.base}</span>
-              ) : null}
-            </div>
+                <p className="font-mono text-2xl font-bold tracking-tight text-ink md:text-3xl">
+                  {priceDisplay
+                    ? pricedVariants.length > 1
+                      ? `From ${priceDisplay}`
+                      : priceDisplay
+                    : 'Price on request'}
+                </p>
+              </div>
 
             {bike.highlights.length > 0 ? (
               <ul className="mt-7 space-y-3 border-t border-line pt-7">
@@ -515,17 +560,25 @@ function FeaturedSpotlight({
 
             <div className="mt-auto flex flex-wrap gap-3 pt-8">
               <Button
-                onClick={() => navigate({ page: 'motorcycle-detail', slug: bike.id })}
+                asChild
                 className="min-h-12 flex-1 bg-accent-brand px-7 text-ink hover:bg-accent-deep sm:flex-none"
               >
-                View details
+                <RouteLink
+                  route={{
+                    page: 'motorcycle-detail',
+                    slug: bike.id,
+                    entitySlug: motorcycleEntitySlug(bike.brand, bike.model),
+                  }}
+                >
+                  View details
+                </RouteLink>
               </Button>
               <Button
-                onClick={() => navigate({ page: 'test-ride', prefillUnitId: bike.id })}
+                asChild
                 variant="outline"
                 className="min-h-12 flex-1 border-ink/25 bg-transparent px-6 text-ink hover:border-ink hover:bg-ink hover:text-white sm:flex-none"
               >
-                Book test ride
+                <RouteLink route={{ page: 'test-ride' }}>Book test ride</RouteLink>
               </Button>
             </div>
           </Reveal>
@@ -612,47 +665,31 @@ function CatalogTile({
 
 // ─── Page ──────────────────────────────────────────────────────────────
 
-export function HomePage() {
+export function HomePage({
+  home,
+  loading,
+  error,
+  onRetry,
+}: {
+  home: PublicWebsiteHome | null;
+  loading: boolean;
+  error: string | null;
+  onRetry: () => void;
+}) {
   const { navigate } = useApp();
-  const [home, setHome] = useState<PublicWebsiteHome | null>(null);
-  const [accessories, setAccessories] = useState<PublicInventoryItem[]>([]);
-  const [parts, setParts] = useState<PublicInventoryItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [retry, setRetry] = useState(0);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const [h, a, p] = await Promise.all([
-        websiteService.home(),
-        publicService.accessories().catch(() => [] as PublicInventoryItem[]),
-        publicService.spares().catch(() => [] as PublicInventoryItem[]),
-      ]);
-      setHome(h);
-      setAccessories(Array.isArray(a) ? a : []);
-      setParts(Array.isArray(p) ? p : []);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load content.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void load();
-  }, [load, retry]);
 
   if (loading) return <HomeLoadingState />;
-  if (error || !home) return <HomeErrorPanel message={error ?? 'No content.'} onRetry={() => setRetry((r) => r + 1)} />;
+  if (error || !home) return <HomeErrorPanel message={error ?? 'No homepage content was returned.'} onRetry={onRetry} />;
 
   const banners = home.banners ?? [];
   const featuredMotorcycles = home.featuredMotorcycles ?? [];
-  const featuredProducts = home.featuredProducts ?? [];
+  const featuredAccessories = home.featuredAccessories ?? [];
+  const featuredSpareparts = home.featuredSpareparts ?? [];
   const sections = home.sections ?? [];
+  // Combined gear grid for the homepage gear section
+  const featuredProducts = [...featuredAccessories, ...featuredSpareparts];
 
-  // Hero priority: staff banners → featured listings → static ink panel.
+  // Hero priority: staff banners → featured listings → neutral empty state.
   const heroSlides =
     banners.length > 0
       ? bannerSlides(banners, navigate)
@@ -660,18 +697,14 @@ export function HomePage() {
         ? listingSlides(featuredMotorcycles, navigate)
         : [];
 
-  // Gear grid: the staff-starred products (they carry the curated photos and
-  // the Featured badge). Live inventory rows carry no website imagery, so
-  // they are left to the catalog pages instead of rendering photo-less cards.
+  // Gear grid: staff-starred products from both accessory and spare part collections
   const gearGrid = featuredProducts.slice(0, 8);
 
-  // Duo-band photography: the staff-curated website photos (inventory rows
-  // carry no imagery of their own) — first accessory photo and first spare-
-  // part photo from the featured product set.
+  // Duo-band photography from staff-published featured products.
   const accPhoto =
-    featuredProducts.find((p) => p.itemType === 'ACCESSORY' && p.images[0])?.images[0] ?? null;
+    featuredAccessories.find((p) => p.images[0])?.images[0] ?? null;
   const partPhoto =
-    featuredProducts.find((p) => p.itemType === 'SPARE_PART' && p.images[0])?.images[0] ?? null;
+    featuredSpareparts.find((p) => p.images[0])?.images[0] ?? null;
 
   return (
     <>
@@ -689,13 +722,13 @@ export function HomePage() {
               <BrandMark />
             </div>
             <p className="mt-6 font-mono text-[11px] uppercase tracking-[0.3em] text-accent-brand md:text-xs">
-              {home.settings?.tagline || SHOWROOM.tagline}
+              {home.settings?.tagline || ''}
             </p>
             <h1 className="mx-auto mt-4 max-w-2xl font-serif text-4xl font-bold text-white md:text-6xl">
-              The CFMoto lineup is being updated.
+              Explore the CFMoto lineup.
             </h1>
             <p className="mx-auto mt-4 max-w-md text-sm leading-relaxed text-white/70">
-              Fresh stock is on its way to Buddha Chowk — talk to the team and we will find the right ride for you.
+              There are no current homepage highlights. Browse the published lineup or contact the showroom.
             </p>
             <Button
               onClick={() => navigate({ page: 'contact' })}
@@ -746,7 +779,6 @@ export function HomePage() {
                 <Reveal key={p.id} delay={Math.min(i, 7) * 60} className="h-full">
                   <ProductCard
                     item={p}
-                    onOpen={(item) => navigate({ page: 'product-detail', slug: item.id })}
                     onEnquire={(item) => navigate({ page: 'contact', productId: item.id })}
                   />
                 </Reveal>
@@ -757,7 +789,7 @@ export function HomePage() {
       ) : null}
 
       {/* ── Catalog duo band — light accessories tile + cinematic parts tile ── */}
-      {(accessories.length > 0 || parts.length > 0) ? (
+      {(accPhoto || partPhoto) ? (
         <section aria-label="Browse the catalogs" className="bg-white py-14 md:py-20">
           <div className="mx-auto w-full max-w-7xl px-4 md:px-6">
             <div className="grid gap-5 md:grid-cols-2">
@@ -797,7 +829,7 @@ export function HomePage() {
         <div className="absolute inset-0 transition-transform duration-[1600ms] ease-out group-hover:scale-[1.045]">
           <SafeImage
             src="/images/showroom.png"
-            alt={`${SHOWROOM.name} — the showroom at ${SHOWROOM.address}`}
+            alt={`${SHOWROOM.name} showroom`}
             className="kenburns-loop h-full w-full object-cover"
           />
         </div>
@@ -812,42 +844,43 @@ export function HomePage() {
               {home.settings?.siteTitle || SHOWROOM.name}
             </h2>
             <ul className="mt-5 flex max-w-3xl flex-wrap items-center gap-x-6 gap-y-2 text-xs text-white/85 md:text-sm">
-              <li className="flex items-center gap-2">
-                <MapPin className="h-4 w-4 shrink-0 text-accent-brand" aria-hidden />
-                <span>{home.settings?.address || SHOWROOM.address}</span>
-              </li>
-              <li className="flex items-center gap-2">
-                <Clock className="h-4 w-4 shrink-0 text-accent-brand" aria-hidden />
-                <span>{SHOWROOM.hours}</span>
-              </li>
-              <li className="flex items-center gap-2">
-                <Phone className="h-4 w-4 shrink-0 text-accent-brand" aria-hidden />
-                <a
-                  href={`tel:${(home.settings?.phone || SHOWROOM.phone).replace(/[^+\d]/g, '')}`}
-                  className="transition-colors hover:text-white hover:underline"
-                >
-                  {home.settings?.phone || SHOWROOM.phone}
-                </a>
-              </li>
+              {home.settings?.address ? (
+                <li className="flex items-center gap-2">
+                  <MapPin className="h-4 w-4 shrink-0 text-accent-brand" aria-hidden />
+                  <span>{home.settings.address}</span>
+                </li>
+              ) : null}
+              {home.settings?.phone ? (
+                <li className="flex items-center gap-2">
+                  <Phone className="h-4 w-4 shrink-0 text-accent-brand" aria-hidden />
+                  <a
+                    href={showroomPhoneHref(home.settings.phone) ?? undefined}
+                    className="transition-colors hover:text-white hover:underline"
+                  >
+                    {home.settings.phone}
+                  </a>
+                </li>
+              ) : null}
             </ul>
             <div className="mt-6 flex flex-wrap gap-3">
-              <Button
-                asChild
-                className="min-h-11 bg-accent-brand px-6 text-ink hover:bg-accent-deep"
-              >
-                <a href={`tel:${(home.settings?.phone || SHOWROOM.phone).replace(/[^+\d]/g, '')}`}>
-                  <Phone className="h-4 w-4" aria-hidden /> Call the showroom
-                </a>
-              </Button>
-              <Button
-                asChild
-                variant="outline"
-                className="min-h-11 border-white/40 bg-transparent px-6 text-white hover:border-white hover:bg-white/10 hover:text-white"
-              >
-                <a href={SHOWROOM.mapUrl} target="_blank" rel="noreferrer">
-                  Directions
-                </a>
-              </Button>
+              {home.settings?.phone ? (
+                <Button asChild className="min-h-11 bg-accent-brand px-6 text-ink hover:bg-accent-deep">
+                  <a href={showroomPhoneHref(home.settings.phone) ?? undefined}>
+                    <Phone className="h-4 w-4" aria-hidden /> Call the showroom
+                  </a>
+                </Button>
+              ) : null}
+              {showroomMapUrl(home.settings?.address) ? (
+                <Button
+                  asChild
+                  variant="outline"
+                  className="min-h-11 border-white/40 bg-transparent px-6 text-white hover:border-white hover:bg-white/10 hover:text-white"
+                >
+                  <a href={showroomMapUrl(home.settings?.address) ?? undefined} target="_blank" rel="noreferrer">
+                    Directions
+                  </a>
+                </Button>
+              ) : null}
             </div>
           </div>
         </div>
@@ -863,7 +896,7 @@ export function HomePage() {
             <h2 className="mt-1.5 font-serif text-2xl font-bold tracking-tight text-ink md:text-3xl">
               Ride before you decide.
             </h2>
-            <p className="mt-1 text-sm text-ink/85">Book a free test ride at Buddha Chowk.</p>
+            <p className="mt-1 text-sm text-ink/85">Book a free CFMOTO test ride at Buddha Chowk, Pokhara.</p>
           </div>
           <Button
             onClick={() => navigate({ page: 'test-ride' })}
@@ -872,6 +905,50 @@ export function HomePage() {
             Book a test ride
             <ArrowRight className="ml-1 h-4 w-4" aria-hidden />
           </Button>
+        </div>
+      </section>
+
+      {/* ── About the dealership band ────────────────────────────────── */}
+      <section className="border-t border-line bg-white py-10 text-ink md:py-12">
+        <div className="mx-auto w-full max-w-7xl px-4 md:px-6">
+          <div className="grid gap-6 text-sm leading-relaxed text-ink/65 sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <h2 className="mb-1.5 text-xs font-bold uppercase tracking-[0.2em] text-ink/50">About Himalayan Auto Nexus</h2>
+              <p>
+                Himalayan Auto Nexus — also known as Himalayan Auto, Himalayan Nexus and Auto Nexus
+                Pokhara — is the authorized CFMOTO motorcycle dealer at Buddha Chowk, Pokhara, Nepal.
+                We are the CFMOTO showroom in Pokhara for Himalayan Auto Pokhara customers.
+              </p>
+            </div>
+            <div>
+              <h2 className="mb-1.5 text-xs font-bold uppercase tracking-[0.2em] text-ink/50">CFMOTO Bikes in Pokhara</h2>
+              <p>
+                Browse CFMOTO bikes in Pokhara at the Himalayan Auto Nexus showroom. We stock the
+                latest CFMOTO motorcycle models in Nepal — street bikes, adventure bikes and sport
+                bikes — with on-road pricing and immediate availability. CFMOTO dealer near me?
+                We&apos;re at Buddha Chowk.
+              </p>
+            </div>
+            <div>
+              <h2 className="mb-1.5 text-xs font-bold uppercase tracking-[0.2em] text-ink/50">CFMOTO Accessories &amp; Parts Pokhara</h2>
+              <p>
+                Genuine CFMOTO spare parts and CFMOTO accessories are stocked at the showroom in
+                Pokhara. Our factory-trained technicians handle all CFMOTO motorcycle servicing,
+                maintenance and repairs across Gandaki Province.
+              </p>
+            </div>
+            <div>
+              <h2 className="mb-1.5 text-xs font-bold uppercase tracking-[0.2em] text-ink/50">CFMOTO Showroom Near Me</h2>
+              <p>
+                The Himalayan Auto Nexus CFMOTO showroom Pokhara is located at Buddha Chowk, Pokhara
+                33700, Gandaki Province, Nepal. Call{' '}
+                <a href="tel:+97761540788" className="font-medium text-accent-strong hover:underline">
+                  +977-61-540788
+                </a>{' '}
+                to reach our sales team.
+              </p>
+            </div>
+          </div>
         </div>
       </section>
     </>

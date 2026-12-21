@@ -599,7 +599,7 @@ export interface UpdateInquiryRequest { status?: InquiryStatus; outcomeNotes?: s
 export interface AssignInquiryRequest { assignedTo: string }
 export interface PublicInquiryRequest {
   customerName: string; customerPhone: string; customerEmail?: string; message: string;
-  subjectType?: string; variantId?: string; motorcycleId?: string; productId?: string;
+  subjectType?: string; variantId?: string; motorcycleId?: string;
 }
 
 export interface TestRideResponse {
@@ -656,7 +656,7 @@ export interface CustomerAcquisitionReport {
 export interface UploadResponse { urls: string[] }
 
 // ─── CMS (read-only) ──────────────────────────────────────────────────────
-export interface CmsPageResponse { id: string; slug: string; title: string; bodyHtml: string; seoTitle: string | null; seoDescription: string | null }
+// export interface CmsPageResponse { id: string; slug: string; title: string; bodyHtml: string; seoTitle: string | null; seoDescription: string | null }
 
 // ─── Website Management (public reads; managed by staff via /api/website/**) ──
 
@@ -701,35 +701,86 @@ export interface WebsiteColorOption { name: string; hex: string; image?: string 
 export interface WebsiteGroupedSpecRow { group: string; label: string; value: string }
 export interface WebsiteAttributeRow { name: string; value: string }
 
-/** One published motorcycle listing (a physical unit) as shown publicly. */
+// ─── Public motorcycle catalogue (MotorcycleModel-based) ─────────────────
+
+/** One variant summary nested under a model card. */
+export interface PublicVariantSummary {
+  id: string;
+  name: string;
+  color: string | null;
+  colorHex: string | null;
+  priceNpr: number | null;
+  displayOrder: number;
+}
+
+/**
+ * One published motorcycle model card.
+ * id = model UUID; use slug for URL routing; variants are nested for
+ * the color/price selector.
+ */
 export interface PublicMotorcycleCard {
   id: string;
   brand: string | null;
   model: string | null;
-  variant: string | null;
+  slug: string;
   year: number | null;
-  color: string | null;
-  price: number | null;
-  basePrice: number | null;
-  discountPercent: number;
+  basePrice: number | null;      // lowest published variant price
   images: string[];
   highlights: string[];
   tagline: string | null;
   description: string | null;
-  /** AVAILABLE or RESERVED (the only statuses eligible for publication). */
-  availability: 'AVAILABLE' | 'RESERVED';
   featured: boolean;
+  variants: PublicVariantSummary[];
 }
 
-export interface PublicMotorcycleDetail extends PublicMotorcycleCard {
+/** One variant with its full specifications (nested on detail page). */
+export interface PublicSpecRow {
+  key: string;
+  value: string;
+  unit: string | null;
+  group: string;
+  displayOrder: number;
+}
+
+export interface PublicVariantDetail {
+  id: string;
+  name: string;
+  color: string | null;
+  colorHex: string | null;
+  priceNpr: number | null;
+  displayOrder: number;
+  specifications: PublicSpecRow[];
+}
+
+/**
+ * Full model detail page — shared model content + nested published variants.
+ * Variant selection (color/price/specs) is managed client-side.
+ */
+export interface PublicMotorcycleDetail {
+  // Model identity
+  id: string;
+  brand: string | null;
+  model: string | null;
+  slug: string;
+  year: number | null;
+  category: string | null;
+  displacement: number | null;
+  warranty: string | null;
+  // Shared editorial content
+  description: string | null;
+  tagline: string | null;
   heroImage: string | null;
   overview: string | null;
+  images: string[];
   designGallery: string[];
   engineSpecs: WebsiteSpecRow[];
   features: WebsiteFeatureItem[];
   lifestyleImages: string[];
-  colors: WebsiteColorOption[];
   techSpecs: WebsiteGroupedSpecRow[];
+  highlights: string[];
+  featured: boolean;
+  // Variants with their own specs and color
+  variants: PublicVariantDetail[];
 }
 
 /** One visible product (spare part / accessory) as shown publicly. */
@@ -759,6 +810,7 @@ export interface PublicWebsiteHome {
   settings: PublicWebsiteSettings;
   banners: PublicBanner[];
   featuredMotorcycles: PublicMotorcycleCard[];
-  featuredProducts: PublicProductCard[];
+  featuredAccessories: PublicProductCard[];
+  featuredSpareparts: PublicProductCard[];
   sections: PublicSection[];
 }

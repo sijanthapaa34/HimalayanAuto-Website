@@ -6,8 +6,7 @@
 //   { customerName, customerPhone, customerEmail?, motorcycleId (UNIT UUID),
 //     scheduledAt (ISO instant, Nepal offset), durationMinutes?, notes? }
 // The motorcycle select is grouped by model (optgroup) and can be prefilled
-// from a model detail page via `prefillUnitId`. Sidebar content comes from
-// SHOWROOM site identity — no invented backend data.
+// from a model detail page via `prefillUnitId`.
 
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
@@ -24,9 +23,9 @@ import {
 } from 'lucide-react';
 import { publicService, websiteService } from '@/lib/backend/services';
 import { ApiError } from '@/lib/backend/client';
-import type { PublicMotorcycleCard } from '@/lib/backend/types';
+import type { PublicMotorcycleCard, PublicWebsiteSettings } from '@/lib/backend/types';
 import { formatDate, isValidNepalPhone, todayIso } from '@/lib/format';
-import { SHOWROOM } from '@/lib/site-identity';
+import { showroomMapUrl, showroomPhoneHref } from '@/lib/site-identity';
 import { PAGE_SEO, setMetaDescription } from '@/lib/seo';
 import { useApp } from '@/components/providers/AppProvider';
 import { Button } from '@/components/ui/button';
@@ -63,8 +62,16 @@ function groupByModel(units: PublicMotorcycleCard[]): [string, PublicMotorcycleC
   return [...map.entries()];
 }
 
-export function TestRidePage({ prefillUnitId }: { prefillUnitId?: string }) {
+export function TestRidePage({
+  prefillUnitId,
+  settings,
+}: {
+  prefillUnitId?: string;
+  settings: PublicWebsiteSettings | null;
+}) {
   const { navigate } = useApp();
+  const phoneHref = showroomPhoneHref(settings?.phone);
+  const mapUrl = showroomMapUrl(settings?.address);
   const [units, setUnits] = useState<PublicMotorcycleCard[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -97,8 +104,8 @@ export function TestRidePage({ prefillUnitId }: { prefillUnitId?: string }) {
       try {
         const list = await websiteService.motorcycles();
         if (!alive) return;
-        // Only AVAILABLE units can serve as demo bikes; RESERVED stays hidden.
-        setUnits(list.filter((u) => u.availability === 'AVAILABLE'));
+        // All published models are available for test rides.
+        setUnits(list);
         if (prefillUnitId && list.some((u) => u.id === prefillUnitId)) {
           setUnitId((prev) => prev || prefillUnitId);
         }
@@ -163,7 +170,7 @@ export function TestRidePage({ prefillUnitId }: { prefillUnitId?: string }) {
         name: name.trim(),
         phone: phone.trim(),
         unitLabel: chosen
-          ? `${chosen.brand ?? 'CFMoto'} ${chosen.model ?? ''} — ${chosen.variant ?? ''}`.trim()
+          ? `${chosen.brand ?? 'CFMoto'} ${chosen.model ?? ''}`.trim()
           : chosenLabel(units, unitId),
         dateIso: scheduledAt,
         time,
@@ -214,6 +221,41 @@ export function TestRidePage({ prefillUnitId }: { prefillUnitId?: string }) {
         </div>
       </section>
 
+      {/* ── SEO content — crawlable text for test ride searches ────────────── */}
+      <section className="border-b border-line bg-mist">
+        <div className="mx-auto w-full max-w-7xl px-4 py-8 md:px-6 md:py-10">
+          <div className="grid gap-6 text-sm leading-relaxed text-ink/70 sm:grid-cols-3">
+            <div>
+              <h2 className="mb-1.5 font-semibold text-ink">Book a CFMOTO Test Ride in Pokhara</h2>
+              <p>
+                Himalayan Auto Nexus offers free CFMOTO test rides at our showroom on Buddha Chowk,
+                Pokhara. Choose any available unit from the CFMOTO Nepal lineup, pick a date and
+                time, and ride with a showroom escort around Pokhara.
+              </p>
+            </div>
+            <div>
+              <h2 className="mb-1.5 font-semibold text-ink">CFMOTO Test Ride Nepal — What to Expect</h2>
+              <p>
+                Bring your riding licence. We confirm every booking by phone before you arrive.
+                Test rides are available on all CFMOTO motorcycle models currently in stock at the
+                Himalayan Auto Nexus showroom, Gandaki Province.
+              </p>
+            </div>
+            <div>
+              <h2 className="mb-1.5 font-semibold text-ink">CFMOTO Showroom Near Me — Pokhara</h2>
+              <p>
+                Located at Buddha Chowk, Pokhara — the Himalayan Auto Nexus CFMOTO showroom is the
+                closest authorized CFMOTO dealer in Gandaki Province. Call{' '}
+                <a href="tel:+97761540788" className="font-medium text-accent-strong hover:underline">
+                  +977-61-540788
+                </a>{' '}
+                to arrange a test ride today.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* ── Booking area — light ──────────────────────────────────────────── */}
       <section className="py-14 md:py-20">
         <div className="mx-auto w-full max-w-7xl px-4 md:px-6">
@@ -233,12 +275,12 @@ export function TestRidePage({ prefillUnitId }: { prefillUnitId?: string }) {
                 >
                   Try again
                 </Button>
-                <a
-                  href={SHOWROOM.phoneHref}
+                {settings?.phone ? <a
+                  href={phoneHref ?? undefined}
                   className="inline-flex min-h-11 items-center gap-2 rounded-md border border-line bg-white px-5 text-sm font-medium text-ink transition-colors hover:bg-mist"
                 >
-                  <Phone className="h-4 w-4" aria-hidden /> {SHOWROOM.phone}
-                </a>
+                  <Phone className="h-4 w-4" aria-hidden /> {settings.phone}
+                </a> : null}
               </div>
             </div>
           ) : units.length === 0 ? (
@@ -248,14 +290,12 @@ export function TestRidePage({ prefillUnitId }: { prefillUnitId?: string }) {
                 No motorcycles are listed as available right now
               </h2>
               <p className="mt-1 text-sm text-[#687780]">
-                Call the showroom and we&apos;ll arrange a ride as soon as a unit is back on the floor.
+                Check back later or contact the showroom for availability.
               </p>
               <div className="mt-5 flex flex-wrap justify-center gap-3">
-                <Button asChild className="min-h-11 bg-accent-brand px-6 text-ink hover:bg-accent-deep">
-                  <a href={SHOWROOM.phoneHref}>
-                    <Phone className="h-4 w-4" aria-hidden /> {SHOWROOM.phone}
-                  </a>
-                </Button>
+                {settings?.phone ? <Button asChild className="min-h-11 bg-accent-brand px-6 text-ink hover:bg-accent-deep">
+                  <a href={phoneHref ?? undefined}><Phone className="h-4 w-4" aria-hidden /> {settings.phone}</a>
+                </Button> : null}
                 <Button variant="outline" className="min-h-11" onClick={() => navigate({ page: 'motorcycles' })}>
                   Browse the lineup
                 </Button>
@@ -293,11 +333,11 @@ export function TestRidePage({ prefillUnitId }: { prefillUnitId?: string }) {
                       >
                         Book another ride
                       </Button>
-                      <Button asChild variant="outline" className="min-h-11">
-                        <a href={SHOWROOM.mapUrl} target="_blank" rel="noreferrer">
+                      {mapUrl ? <Button asChild variant="outline" className="min-h-11">
+                        <a href={mapUrl} target="_blank" rel="noreferrer">
                           <Navigation className="h-4 w-4" aria-hidden /> Showroom directions
                         </a>
-                      </Button>
+                      </Button> : null}
                     </div>
                   </div>
                 ) : (
@@ -324,9 +364,10 @@ export function TestRidePage({ prefillUnitId }: { prefillUnitId?: string }) {
                             <optgroup key={modelName} label={modelName}>
                               {modelUnits.map((u) => (
                                 <option key={u.id} value={u.id}>
-                                  {u.color
-                                    ? `${u.model ?? 'CFMoto'} — ${u.variant}${u.color && u.color !== u.variant ? ` (${u.color})` : ''}`
-                                    : `${u.model ?? 'CFMoto'} — ${u.variant ?? u.color ?? ''}`}
+                                  {u.model ?? 'CFMoto'}
+                                  {u.variants.length > 0
+                                    ? ` — ${u.variants.map((v) => v.color ?? v.name).join(' / ')}`
+                                    : ''}
                                 </option>
                               ))}
                             </optgroup>
@@ -336,7 +377,7 @@ export function TestRidePage({ prefillUnitId }: { prefillUnitId?: string }) {
                           <p className="text-sm text-bad">{errors.unitId}</p>
                         ) : selectedUnit ? (
                           <p className="text-xs text-[#687780]">
-                            MY{selectedUnit.year ?? ''} · {selectedUnit.availability === 'AVAILABLE' ? 'Available now' : 'Reserved'}
+                            {selectedUnit.year ? `MY${selectedUnit.year} · ` : ''}{selectedUnit.variants.length} variant{selectedUnit.variants.length === 1 ? '' : 's'} available
                           </p>
                         ) : null}
                       </div>
@@ -515,26 +556,17 @@ export function TestRidePage({ prefillUnitId }: { prefillUnitId?: string }) {
                     </ul>
 
                     <div className="mt-7 space-y-4 border-t border-ink/10 pt-6 text-sm">
-                      <p className="flex gap-3 text-ink/75">
-                        <Clock className="mt-0.5 h-4 w-4 shrink-0 text-accent-strong" aria-hidden />
-                        <span>
-                          <span className="block text-[10px] tracking-[0.25em] text-ink/65 uppercase">
-                            Hours
-                          </span>
-                          {SHOWROOM.hours}
-                        </span>
-                      </p>
-                      <p className="flex gap-3 text-ink/75">
+                      {settings?.address ? <p className="flex gap-3 text-ink/75">
                         <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-accent-strong" aria-hidden />
                         <span>
                           <span className="block text-[10px] tracking-[0.25em] text-ink/65 uppercase">
                             Showroom
                           </span>
-                          {SHOWROOM.address}
+                          {settings.address}
                         </span>
-                      </p>
-                      <a
-                        href={SHOWROOM.phoneHref}
+                      </p> : null}
+                      {settings?.phone ? <a
+                        href={phoneHref ?? undefined}
                         className="flex gap-3 text-ink/75 transition-colors hover:text-accent-strong"
                       >
                         <Phone className="mt-0.5 h-4 w-4 shrink-0 text-accent-strong" aria-hidden />
@@ -542,20 +574,20 @@ export function TestRidePage({ prefillUnitId }: { prefillUnitId?: string }) {
                           <span className="block text-[10px] tracking-[0.25em] text-ink/65 uppercase">
                             Reservations
                           </span>
-                          <span className="font-mono">{SHOWROOM.phone}</span>
+                          <span className="font-mono">{settings.phone}</span>
                         </span>
-                      </a>
+                      </a> : null}
                     </div>
 
-                    <a
-                      href={SHOWROOM.mapUrl}
+                    {mapUrl ? <a
+                      href={mapUrl}
                       target="_blank"
                       rel="noreferrer"
                       className="mt-6 inline-flex min-h-10 w-full items-center justify-center gap-2 border border-ink/25 bg-white font-mono text-[11px] font-bold tracking-[0.2em] text-ink uppercase transition-colors hover:bg-white/70"
                     >
                       <Navigation className="h-4 w-4" aria-hidden />
                       Open in maps
-                    </a>
+                    </a> : null}
                   </div>
                 </Reveal>
               </aside>
@@ -593,8 +625,8 @@ function TestRideSkeleton() {
   );
 }
 
-/** Fallback label if the chosen unit vanished from the list between submit and render. */
+/** Fallback label if the chosen model vanished from the list between submit and render. */
 function chosenLabel(units: PublicMotorcycleCard[], id: string): string {
   const u = units.find((x) => x.id === id);
-  return u ? `${u.brand ?? 'CFMoto'} ${u.model ?? ''} — ${u.variant ?? ''}`.trim() : 'Selected motorcycle';
+  return u ? `${u.brand ?? 'CFMoto'} ${u.model ?? ''}`.trim() : 'Selected motorcycle';
 }

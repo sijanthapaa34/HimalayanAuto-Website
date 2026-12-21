@@ -11,7 +11,8 @@ import { FileText, Phone, TriangleAlert } from 'lucide-react';
 import { assetUrl } from '@/lib/backend/client';
 import type { PublicMotorcycleCard } from '@/lib/backend/types';
 import { websiteService } from '@/lib/backend/services';
-import { SHOWROOM } from '@/lib/site-identity';
+import type { PublicWebsiteSettings } from '@/lib/backend/types';
+import { showroomPhoneHref } from '@/lib/site-identity';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { SafeImage } from '@/components/SafeImage';
@@ -20,7 +21,7 @@ import { useApp } from '@/components/providers/AppProvider';
 const OUTLINE_LIGHT =
   'min-h-11 border-line bg-white text-ink hover:bg-accent-wash hover:text-ink';
 
-function ModelCard({ model }: { model: PublicMotorcycleCard }) {
+function ModelCard({ model, phone }: { model: PublicMotorcycleCard; phone: string | null }) {
   const { navigate } = useApp();
   return (
     <figure className="group flex h-full flex-col overflow-hidden rounded-lg border border-line bg-white shadow-sm outline-none transition-colors duration-300 focus-within:border-accent-brand hover:border-accent-brand hover:bg-accent-wash/40">
@@ -40,11 +41,9 @@ function ModelCard({ model }: { model: PublicMotorcycleCard }) {
           Owner&apos;s manuals are issued with the vehicle at delivery.
         </p>
         <div className="mt-auto flex flex-wrap gap-2.5 pt-5">
-          <Button asChild className="min-h-11 bg-accent-brand px-4 text-ink hover:bg-accent-deep">
-            <a href={SHOWROOM.phoneHref}>
-              <Phone className="h-4 w-4" aria-hidden /> Call the showroom
-            </a>
-          </Button>
+          {phone ? <Button asChild className="min-h-11 bg-accent-brand px-4 text-ink hover:bg-accent-deep">
+            <a href={showroomPhoneHref(phone) ?? undefined}><Phone className="h-4 w-4" aria-hidden /> Call the showroom</a>
+          </Button> : null}
           <Button variant="outline" onClick={() => navigate({ page: 'contact' })} className={OUTLINE_LIGHT}>
             Ask via inquiry
           </Button>
@@ -54,7 +53,7 @@ function ModelCard({ model }: { model: PublicMotorcycleCard }) {
   );
 }
 
-export function OwnersManualPage() {
+export function OwnersManualPage({ settings }: { settings: PublicWebsiteSettings | null }) {
   const [bikes, setBikes] = useState<PublicMotorcycleCard[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -100,8 +99,8 @@ export function OwnersManualPage() {
             Documentation for your CFMoto
           </h1>
           <p className="mt-5 max-w-2xl text-[15px] leading-relaxed text-ink/70">
-            Printed manuals ship in the document wallet of every new CFMoto. Can&apos;t find yours?
-            The showroom keeps copies for every model we sell — call us or send an inquiry.
+            The backend currently publishes motorcycle listings but does not provide owner-manual
+            documents for download. Contact the showroom to ask about a specific model.
           </p>
         </div>
       </section>
@@ -137,20 +136,15 @@ export function OwnersManualPage() {
             <div className="flex flex-col items-center rounded-lg border border-line bg-white px-6 py-14 text-center shadow-sm">
               <FileText className="h-8 w-8 text-ink/50" aria-hidden />
               <h2 className="mt-3 font-serif text-xl font-semibold text-ink">No models listed yet</h2>
-              <p className="mt-1 max-w-md text-sm text-ink/60">
-                Our model list is being updated — please check back soon, or call the showroom and
-                we&apos;ll arrange a copy of your manual.
-              </p>
-              <Button asChild className="mt-5 min-h-11 bg-accent-brand px-5 text-ink hover:bg-accent-deep">
-                <a href={SHOWROOM.phoneHref}>
-                  <Phone className="h-4 w-4" aria-hidden /> {SHOWROOM.phone}
-                </a>
-              </Button>
+              <p className="mt-1 max-w-md text-sm text-ink/60">No published motorcycle listings are available.</p>
+              {settings?.phone ? <Button asChild className="mt-5 min-h-11 bg-accent-brand px-5 text-ink hover:bg-accent-deep">
+                <a href={showroomPhoneHref(settings.phone) ?? undefined}><Phone className="h-4 w-4" aria-hidden /> {settings.phone}</a>
+              </Button> : null}
             </div>
           ) : (
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {models.map((model) => (
-                <ModelCard key={model.id} model={model} />
+                <ModelCard key={model.id} model={model} phone={settings?.phone ?? null} />
               ))}
             </div>
           )}

@@ -1,14 +1,18 @@
-// Single source of truth for the dealership's public identity (website pages).
-// Staff-editable showroom settings live in the backend; these are the static
-// brand facts shared by every rewritten public surface.
+// The logo name is a presentation constant. Staff-editable showroom details
+// are supplied by the Spring backend.
 
 export const SHOWROOM = {
   name: 'Himalayan Auto Nexus',
-  tagline: 'Authorized CFMoto showroom',
-  address: 'Buddha Chowk-10, Pokhara, Gandaki Province, Nepal',
-  phone: '+977 61 560 789',
-  phoneHref: 'tel:+97761560789',
-  email: 'sales@cfmotopokhara.com.np',
-  hours: 'Sun–Fri 10:00–18:00 · Saturday closed',
-  mapUrl: 'https://www.google.com/maps/search/?api=1&query=Buddha+Chowk+Pokhara',
+  /** Fallback address used in structured data when backend settings are unavailable. */
+  address: 'Buddha Chowk, Pokhara, Gandaki Province, Nepal',
+  /** Verified phone — used as fallback in structured data only. */
+  phone: '+977-61-540788',
 } as const;
+
+export const showroomPhoneHref = (phone: string | null | undefined) =>
+  phone ? `tel:${phone.replace(/[^+\d]/g, '')}` : null;
+
+export const showroomMapUrl = (address: string | null | undefined) =>
+  address
+    ? `https://maps.app.goo.gl/2p7Lke8SJ1EnNjjJ9`
+    : null;

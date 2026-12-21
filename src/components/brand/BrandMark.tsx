@@ -1,10 +1,10 @@
+import Image from 'next/image';
 import { cn } from '@/lib/utils';
 
 /**
  * Himalayan Auto Nexus brand lockup — the single source of truth for the
- * dealership logo. A geometric twin-peak mark inside a square outline sits
- * next to a two-line mono wordmark ("HIMALAYAN" over a wide-tracked
- * "AUTO NEXUS"), matching the site's soft-sky technical design language.
+ * dealership logo. The emblem from logo.png sits next to a two-line mono
+ * wordmark ("HIMALAYAN" over a wide-tracked "AUTO NEXUS").
  * Shared by the public website and the staff dashboard so every surface
  * renders the same logo.
  *
@@ -25,22 +25,21 @@ export function BrandMark({
   const light = tone === 'light';
   return (
     <span className={cn('flex items-center', small ? 'gap-2' : 'gap-2.5', className)}>
-      <svg
-        viewBox="0 0 28 28"
-        aria-hidden
-        className={cn('shrink-0 text-accent-brand', small ? 'h-6 w-6' : 'h-8 w-8')}
+      <span
+        aria-hidden="true"
+        className={cn(
+          'relative block shrink-0 overflow-hidden',
+          small ? 'h-8 w-16' : 'h-10 w-20'
+        )}
       >
-        <rect
-          x="1.25"
-          y="1.25"
-          width="25.5"
-          height="25.5"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
+        <Image
+          src="/logo-emblem.png"
+          alt=""
+          fill
+          sizes={small ? '64px' : '80px'}
+          className="object-contain"
         />
-        <path d="M4.5 21.75 L11.5 9 L15.75 15.5 L18.25 12 L23.5 21.75 Z" fill="currentColor" />
-      </svg>
+      </span>
       <span className="flex min-w-0 flex-col leading-none">
         <span
           className={cn(

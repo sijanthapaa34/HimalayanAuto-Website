@@ -27,10 +27,11 @@ import {
 } from 'lucide-react';
 import { websiteService } from '@/lib/backend/services';
 import { ApiError, assetUrl } from '@/lib/backend/client';
-import type { PublicProductDetail } from '@/lib/backend/types';
+import type { PublicProductDetail, PublicWebsiteSettings } from '@/lib/backend/types';
 import { formatNpr } from '@/lib/format';
-import { SHOWROOM } from '@/lib/site-identity';
-import { setMetaDescription } from '@/lib/seo';
+import { SHOWROOM, showroomPhoneHref } from '@/lib/site-identity';
+import { absoluteUrl, setPageMetadata } from '@/lib/seo';
+import { productEntitySlug, routeHref } from '@/lib/website-routes';
 import { useApp } from '@/components/providers/AppProvider';
 import { SafeImage } from '@/components/SafeImage';
 import { RelatedProducts } from '@/components/website/RelatedProducts';
@@ -40,15 +41,47 @@ import { cn } from '@/lib/utils';
 
 type LoadState = 'loading' | 'ready' | 'error' | 'not-found';
 
-export function ProductDetailPage({ slug }: { slug: string }) {
+function updateProductMetadata(product: PublicProductDetail) {
+  const route = {
+    page: 'product-detail' as const,
+    slug: product.id,
+    entitySlug: productEntitySlug(product.name),
+    productType: product.itemType,
+  };
+  const image = assetUrl(product.images[0] ?? null);
+  setPageMetadata({
+    title: `${product.name} — ${SHOWROOM.name}`,
+    description:
+      product.description?.trim() ||
+      `${product.name} from ${SHOWROOM.name}, Pokhara, Nepal.`,
+    url: absoluteUrl(routeHref(route)),
+    image: absoluteUrl(image || '/images/og-cover.jpg'),
+  });
+}
+
+export function ProductDetailPage({
+  slug,
+  settings,
+  initialProduct = null,
+}: {
+  slug: string;
+  settings: PublicWebsiteSettings | null;
+  initialProduct?: PublicProductDetail | null;
+}) {
   const { navigate } = useApp();
-  const [status, setStatus] = useState<LoadState>('loading');
-  const [product, setProduct] = useState<PublicProductDetail | null>(null);
+  const initialMatches = initialProduct?.id === slug;
+  const [status, setStatus] = useState<LoadState>(initialMatches ? 'ready' : 'loading');
+  const [product, setProduct] = useState<PublicProductDetail | null>(initialMatches ? initialProduct : null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [retry, setRetry] = useState(0);
   const [photo, setPhoto] = useState(0);
 
   useEffect(() => {
+    if (initialMatches) {
+      updateProductMetadata(initialProduct);
+      return;
+    }
+
     let alive = true;
     (async () => {
       setStatus('loading');
@@ -59,10 +92,7 @@ export function ProductDetailPage({ slug }: { slug: string }) {
         const p = await websiteService.productDetail(slug);
         if (!alive) return;
         setProduct(p);
-        document.title = `${p.name} — ${SHOWROOM.name}`;
-        // Sync the meta description to this product's own staff-curated copy.
-        const metaDescription = p.description?.trim() || undefined;
-        if (metaDescription) setMetaDescription(metaDescription);
+        updateProductMetadata(p);
         setStatus('ready');
       } catch (err) {
         if (!alive) return;
@@ -77,7 +107,7 @@ export function ProductDetailPage({ slug }: { slug: string }) {
     return () => {
       alive = false;
     };
-  }, [slug, retry]);
+  }, [slug, retry, initialMatches, initialProduct]);
 
   if (status === 'loading') return <DetailSkeleton />;
 
@@ -282,15 +312,15 @@ export function ProductDetailPage({ slug }: { slug: string }) {
                 <MessagesSquare className="h-4 w-4" aria-hidden /> Enquire about this{' '}
                 {isAccessory ? 'accessory' : 'part'}
               </Button>
-              <Button
+              {settings?.phone ? <Button
                 asChild
                 variant="outline"
                 className="min-h-12 border-ink/25 bg-transparent px-5 text-ink hover:border-ink hover:bg-ink hover:text-white"
               >
-                <a href={SHOWROOM.phoneHref}>
-                  <Phone className="h-4 w-4" aria-hidden /> {SHOWROOM.phone}
+                <a href={showroomPhoneHref(settings.phone) ?? undefined}>
+                  <Phone className="h-4 w-4" aria-hidden /> {settings.phone}
                 </a>
-              </Button>
+              </Button> : null}
             </div>
           </div>
         </div>

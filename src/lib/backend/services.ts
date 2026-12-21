@@ -7,17 +7,13 @@
  * test ride requests. It NEVER touches staff management endpoints — that
  * is the existing staff management application's job.
  *
- * Paths, methods, params and payloads mirror the controllers exactly
- * (see /home/z/HimalayanAuto/.../controller/PublicApiController.java).
+ * Paths, methods, params and payloads mirror the Spring Boot public API.
  */
 
 import { backendGet, backendPost } from './client';
 import type {
   InquiryResponse,
   PublicInquiryRequest,
-  PublicInventoryItem,
-  PublicModelDetail,
-  PublicMotorcycle,
   PublicMotorcycleCard,
   PublicMotorcycleDetail,
   PublicProductCard,
@@ -27,34 +23,35 @@ import type {
   TestRideResponse,
 } from './types';
 
-// ─── Legacy public catalog endpoints (pre-website-module) ─────────────────
+// ─── Public inquiry and CMS endpoints ─────────────────────────────────────
 export const publicService = {
-  motorcycles: () => backendGet<PublicMotorcycle[]>('/api/public/motorcycles', undefined),
-  modelDetail: (slug: string) => backendGet<PublicModelDetail>(`/api/public/motorcycles/${slug}`),
-  inventory: (type?: string) => backendGet<PublicInventoryItem[]>('/api/public/inventory', { type }),
-  accessories: () => backendGet<PublicInventoryItem[]>('/api/public/accessories'),
-  spares: () => backendGet<PublicInventoryItem[]>('/api/public/spares'),
   createInquiry: (body: PublicInquiryRequest) => backendPost<InquiryResponse>('/api/public/inquiries', body, undefined),
   createTestRide: (body: PublicTestRideRequest) => backendPost<TestRideResponse>('/api/public/test-rides', body, undefined),
+  // cmsPage: (slug: string, headers?: Record<string, string>) =>
+  //   backendGet<CmsPageResponse>(`/api/public/pages/${encodeURIComponent(slug)}`, undefined, headers),
 };
 
 // ─── Staff-managed website content (public reads) ──────────────────────────
 export const websiteService = {
   /** Homepage bundle: settings + banners + featured motorcycles/products + HOME sections. */
-  home: () => backendGet<PublicWebsiteHome>('/api/public/website/home'),
+  home: (headers?: Record<string, string>) =>
+    backendGet<PublicWebsiteHome>('/api/public/website/home', undefined, headers),
 
   /** All published, sellable motorcycle listings (staff-curated cards). */
-  motorcycles: () => backendGet<PublicMotorcycleCard[]>('/api/public/website/motorcycles'),
+  motorcycles: (headers?: Record<string, string>) =>
+    backendGet<PublicMotorcycleCard[]>('/api/public/website/motorcycles', undefined, headers),
 
   /** One published listing's full detail-page content. */
-  motorcycleDetail: (id: string) => backendGet<PublicMotorcycleDetail>(`/api/public/website/motorcycles/${id}`),
+  motorcycleDetail: (slug: string, headers?: Record<string, string>) =>
+    backendGet<PublicMotorcycleDetail>(`/api/public/website/motorcycles/${slug}`, undefined, headers),
 
   /** Visible products; type: SPARE_PART | ACCESSORY (optional). */
-  products: (type?: 'SPARE_PART' | 'ACCESSORY') =>
-    backendGet<PublicProductCard[]>('/api/public/website/products', { type }),
+  products: (type?: 'SPARE_PART' | 'ACCESSORY', headers?: Record<string, string>) =>
+    backendGet<PublicProductCard[]>('/api/public/website/products', { type }, headers),
 
   /** One visible product's detail. */
-  productDetail: (id: string) => backendGet<PublicProductDetail>(`/api/public/website/products/${id}`),
+  productDetail: (id: string, headers?: Record<string, string>) =>
+    backendGet<PublicProductDetail>(`/api/public/website/products/${id}`, undefined, headers),
 
   /**
    * Scored related products for one product (accessories ↔ accessories,
@@ -63,15 +60,18 @@ export const websiteService = {
    * itself or known-incompatible items, and drops zero-relevance candidates
    * — an empty array simply means "hide the section".
    */
-  relatedProducts: (id: string, limit = 8) =>
-    backendGet<PublicProductCard[]>(`/api/public/website/products/${id}/related`, { limit }),
+  relatedProducts: (id: string, limit = 8, headers?: Record<string, string>) =>
+    backendGet<PublicProductCard[]>(`/api/public/website/products/${id}/related`, { limit }, headers),
 };
 
 // Re-export types used by components.
 export type {
-  InquiryResponse, PublicInquiryRequest, PublicInventoryItem, PublicModelDetail, PublicMotorcycle,
-  PublicMotorcycleCard, PublicMotorcycleDetail, PublicProductCard, PublicProductDetail,
+  InquiryResponse, PublicInquiryRequest,
+  PublicMotorcycleCard, PublicMotorcycleDetail,
+  PublicVariantSummary, PublicVariantDetail, PublicSpecRow,
+  PublicProductCard, PublicProductDetail,
   PublicTestRideRequest, PublicWebsiteHome, TestRideResponse,
+  // CmsPageResponse,
   PublicBanner, PublicSection, PublicWebsiteSettings,
   WebsiteSpecRow, WebsiteFeatureItem, WebsiteColorOption, WebsiteGroupedSpecRow,
 } from './types';

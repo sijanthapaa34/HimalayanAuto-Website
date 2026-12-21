@@ -16,6 +16,8 @@ import { WebsiteApp } from '@/components/website/WebsiteApp';
 import { fetchHomeBundle } from '@/lib/backend/server';
 import { buildHomeJsonLd } from '@/lib/seo';
 
+export const dynamic = 'force-dynamic';
+
 export default async function Home() {
   const home = await fetchHomeBundle();
   const jsonLd = buildHomeJsonLd(home);
@@ -32,7 +34,7 @@ export default async function Home() {
         />
       )}
       <AppProvider>
-        <WebsiteApp />
+        <WebsiteApp initialHome={home} />
       </AppProvider>
     </>
   );

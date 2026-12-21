@@ -2,14 +2,14 @@
 
 // After Sales page — soft-sky ownership hub. The six service tiles are built
 // from the backend's ServiceType enum (labels mapped locally), followed by a
-// warranty band and the service-booking desk (SHOWROOM facts + shared light
-// inquiry form with subjectType 'service').
+// warranty band and a service inquiry form. The public backend currently
+// accepts inquiries here; it does not expose a service appointment endpoint.
 
+import { useEffect } from 'react';
 import {
   Car,
   ClipboardCheck,
   ChevronRight,
-  Clock,
   Cog,
   MapPin,
   PackageOpen,
@@ -18,8 +18,9 @@ import {
   Wrench,
   type LucideIcon,
 } from 'lucide-react';
-import type { ServiceType } from '@/lib/backend/types';
-import { SHOWROOM } from '@/lib/site-identity';
+import type { PublicWebsiteSettings, ServiceType } from '@/lib/backend/types';
+import { absoluteUrl, PAGE_SEO, setPageMetadata } from '@/lib/seo';
+import { showroomPhoneHref } from '@/lib/site-identity';
 import { Button } from '@/components/ui/button';
 import { useApp } from '@/components/providers/AppProvider';
 import { InquiryForm } from '@/components/website/InquiryForm';
@@ -28,37 +29,37 @@ const SERVICE_TILES: { type: ServiceType; label: string; text: string; icon: Luc
   {
     type: 'REGULAR_SERVICE',
     label: 'Regular service',
-    text: 'Scheduled maintenance — oil, chain and tune-ups — that keeps your bike and your warranty intact.',
+    text: 'Scheduled CFMOTO motorcycle maintenance — oil changes, chain lubrication, brake inspections and tune-ups — keeping your CFMOTO warranty intact.',
     icon: Wrench,
   },
   {
     type: 'REPAIR',
     label: 'Repairs',
-    text: 'Mechanical and electrical fixes carried out with genuine CFMoto parts.',
+    text: 'Mechanical and electrical CFMOTO motorcycle repairs carried out with genuine CFMOTO parts by factory-trained technicians.',
     icon: Cog,
   },
   {
     type: 'WARRANTY_SERVICE',
     label: 'Warranty service',
-    text: 'Warranty claims handled by our certified team, directly with the manufacturer.',
+    text: 'CFMOTO warranty claims handled by our certified service team, directly with the manufacturer in Nepal.',
     icon: ShieldCheck,
   },
   {
     type: 'ACCIDENT_REPAIR',
     label: 'Accident repair',
-    text: 'From damage assessment to a full restoration — we handle the paperwork too.',
+    text: 'From CFMOTO damage assessment to full restoration — we handle the parts, the labour and the paperwork.',
     icon: Car,
   },
   {
     type: 'PRE_DELIVERY_INSPECTION',
     label: 'Pre-delivery inspection',
-    text: 'A multi-point check before any bike leaves Buddha Chowk, so day one is worry-free.',
+    text: 'A multi-point check before any CFMOTO motorcycle leaves Buddha Chowk, so your first day on the road is worry-free.',
     icon: ClipboardCheck,
   },
   {
     type: 'PARTS_FITTING',
     label: 'Parts fitting',
-    text: 'Genuine accessories and spare parts fitted by the technicians who know them best.',
+    text: 'Genuine CFMOTO spare parts and accessories fitted by the technicians who know them best — at the Himalayan Auto Nexus showroom, Pokhara.',
     icon: PackageOpen,
   },
 ];
@@ -66,8 +67,20 @@ const SERVICE_TILES: { type: ServiceType; label: string; text: string; icon: Luc
 const scrollToBooking = () =>
   document.getElementById('service-booking')?.scrollIntoView({ behavior: 'smooth' });
 
-export function AfterSalesPage() {
+export function AfterSalesPage({ settings }: { settings: PublicWebsiteSettings | null }) {
   const { navigate } = useApp();
+
+  // Sync client-side metadata when navigating to this page via the app shell.
+  // The server-side metadata is set in src/app/[...segments]/page.tsx for
+  // direct URL access; this effect ensures consistency for in-app navigation.
+  useEffect(() => {
+    setPageMetadata({
+      title: PAGE_SEO['after-sales'].title,
+      description: PAGE_SEO['after-sales'].description,
+      url: absoluteUrl('/after-sales'),
+      image: absoluteUrl('/images/og-cover.jpg'),
+    });
+  }, []);
 
   return (
     <article className="bg-page text-ink">
@@ -76,18 +89,17 @@ export function AfterSalesPage() {
         <div className="mx-auto w-full max-w-7xl px-4 pb-12 pt-14 md:px-6 md:pb-16 md:pt-20">
           <p className="font-mono text-xs uppercase tracking-[0.3em] text-accent-strong">AFTER SALES</p>
           <h1 className="mt-4 max-w-3xl font-serif text-3xl font-bold leading-tight md:text-5xl">
-            Service that keeps you riding.
+            CFMOTO Service Center — Pokhara
           </h1>
           <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-ink/70">
-            Sales, service and genuine parts under one roof at Buddha Chowk — booked by phone or in
-            the form below, done by factory-trained technicians.
+            Servicing, repairs and genuine spare parts under one roof at Buddha Chowk — booked by phone or the form below, done by factory-trained technicians at Himalayan Auto Nexus.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Button
               onClick={scrollToBooking}
               className="min-h-12 bg-accent-brand px-8 font-mono text-sm font-bold uppercase tracking-[0.25em] text-ink hover:bg-accent-deep"
             >
-              Book a service
+              Request service information
             </Button>
             <Button
               onClick={() => navigate({ page: 'owners-manual' })}
@@ -96,6 +108,40 @@ export function AfterSalesPage() {
             >
               Owner&apos;s manuals <ChevronRight className="h-4 w-4" aria-hidden />
             </Button>
+          </div>
+        </div>
+      </section>
+
+      {/* ── SEO content block — crawlable text targeting service/repair queries ── */}
+      <section className="border-b border-line bg-white">
+        <div className="mx-auto w-full max-w-7xl px-4 py-10 md:px-6 md:py-12">
+          <div className="grid gap-6 text-sm leading-relaxed text-ink/70 sm:grid-cols-2 lg:grid-cols-3">
+            <div>
+              <h2 className="mb-2 font-semibold text-ink">CFMOTO Service Center in Pokhara</h2>
+              <p>
+                Himalayan Auto Nexus operates the authorized CFMOTO service center at Buddha Chowk,
+                Pokhara. Our factory-trained technicians carry out regular servicing, mechanical
+                repairs, electrical work and warranty claims for all CFMOTO motorcycle models sold in
+                Nepal. CFMOTO service Nepal — handled right here in Pokhara.
+              </p>
+            </div>
+            <div>
+              <h2 className="mb-2 font-semibold text-ink">CFMOTO Motorcycle Maintenance Pokhara</h2>
+              <p>
+                Scheduled CFMOTO motorcycle maintenance keeps your warranty intact and your bike in
+                peak condition. We service every model in the CFMOTO Nepal lineup — including the
+                450NK, 450MT and 450SR — using genuine CFMOTO parts stocked on-site at the showroom.
+              </p>
+            </div>
+            <div>
+              <h2 className="mb-2 font-semibold text-ink">CFMOTO Motorcycle Repair Pokhara</h2>
+              <p>
+                From minor electrical fixes to full accident repair, Himalayan Auto Nexus handles all
+                CFMOTO motorcycle repair work in Pokhara. CFMOTO servicing and after-sales support is
+                available for every model. Bring your bike to Buddha Chowk or call
+                +977-61-540788 to book a service slot.
+              </p>
+            </div>
           </div>
         </div>
       </section>
@@ -133,12 +179,12 @@ export function AfterSalesPage() {
           <div className="flex items-center gap-4">
             <ShieldCheck className="h-10 w-10 shrink-0 text-ink/80" strokeWidth={1.25} aria-hidden />
             <h2 className="max-w-md font-serif text-2xl font-semibold leading-snug text-ink md:text-3xl">
-              Manufacturer warranty on every new CFMoto
+              Manufacturer warranty on every new CFMOTO
             </h2>
           </div>
           <p className="max-w-2xl text-sm leading-relaxed text-ink/75 md:text-[15px]">
-            Every new CFMoto ships with manufacturer warranty — confirm your coverage in the
-            showroom.
+            Every new CFMOTO motorcycle ships with manufacturer warranty — confirm your coverage
+            with our team at the Himalayan Auto Nexus showroom, Buddha Chowk, Pokhara.
           </p>
         </div>
       </section>
@@ -150,27 +196,23 @@ export function AfterSalesPage() {
             <p className="font-mono text-xs uppercase tracking-[0.3em] text-accent-strong">
               SERVICE DESK
             </p>
-            <h2 className="mt-3 font-serif text-2xl font-bold md:text-3xl">Book your next service</h2>
+            <h2 className="mt-3 font-serif text-2xl font-bold md:text-3xl">Send a service inquiry</h2>
             <p className="mt-4 max-w-lg text-[15px] leading-relaxed text-ink/70">
-              Call the desk, drop by, or send the form — describe the bike and the issue and the
-              service team will confirm your slot.
+              Describe the motorcycle and the service you need. This form submits an inquiry to the
+              showroom; it does not create or confirm an appointment.
             </p>
 
             <ul className="mt-8 space-y-4 text-sm text-ink/80">
-              <li className="flex gap-2.5">
-                <Clock className="mt-0.5 h-4 w-4 shrink-0 text-accent-strong" aria-hidden />
-                <span>{SHOWROOM.hours}</span>
-              </li>
-              <li className="flex gap-2.5">
+              {settings?.phone ? <li className="flex gap-2.5">
                 <Phone className="mt-0.5 h-4 w-4 shrink-0 text-accent-strong" aria-hidden />
-                <a href={SHOWROOM.phoneHref} className="font-mono transition-colors hover:text-accent-strong">
-                  {SHOWROOM.phone}
+                <a href={showroomPhoneHref(settings.phone) ?? undefined} className="font-mono transition-colors hover:text-accent-strong">
+                  {settings.phone}
                 </a>
-              </li>
-              <li className="flex gap-2.5">
+              </li> : null}
+              {settings?.address ? <li className="flex gap-2.5">
                 <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-accent-strong" aria-hidden />
-                <span>{SHOWROOM.address}</span>
-              </li>
+                <span>{settings.address}</span>
+              </li> : null}
             </ul>
           </div>
 
@@ -178,8 +220,8 @@ export function AfterSalesPage() {
             <InquiryForm
               tone="light"
               subjectType="SERVICE_BOOKING"
-              heading="Book a service visit"
-              blurb="Describe the bike and the issue — the service desk will confirm your slot."
+              heading="Request service information"
+              blurb="Describe the motorcycle and the service you need. The showroom will follow up on your inquiry."
             />
           </div>
         </div>

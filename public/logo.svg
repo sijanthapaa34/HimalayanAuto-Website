@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Himalayan Auto Nexus — dealership brand lockup (twin-peak mark + wordmark) -->
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 64" role="img" aria-label="Himalayan Auto Nexus">
-  <rect width="320" height="64" fill="#1a1b1c"/>
-  <rect x="8" y="12" width="40" height="40" fill="none" stroke="#3681a6" stroke-width="3"/>
-  <path d="M13 44 L23 22 L30 32.5 L33.5 28 L43 44 Z" fill="#3681a6"/>
-  <text x="60" y="35" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', monospace" font-size="19" font-weight="700" letter-spacing="3.4" fill="#ffffff">HIMALAYAN</text>
-  <text x="60" y="51" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', monospace" font-size="10" letter-spacing="4" fill="#3681a6">AUTO NEXUS</text>
-</svg>

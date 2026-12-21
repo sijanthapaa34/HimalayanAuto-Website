@@ -17,11 +17,17 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 
-export function MotorcyclesPage({ initialCategory: _initialCategory }: { initialCategory?: string }) {
+export function MotorcyclesPage({
+  initialCategory: _initialCategory,
+  initialListings = null,
+}: {
+  initialCategory?: string;
+  initialListings?: PublicMotorcycleCard[] | null;
+}) {
   void _initialCategory; // kept for route-compatibility; listings carry no category filter
 
-  const [listings, setListings] = useState<PublicMotorcycleCard[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [listings, setListings] = useState<PublicMotorcycleCard[]>(initialListings ?? []);
+  const [loading, setLoading] = useState(initialListings === null);
   const [error, setError] = useState<string | null>(null);
   const [retry, setRetry] = useState(0);
   const [query, setQuery] = useState('');
@@ -40,23 +46,26 @@ export function MotorcyclesPage({ initialCategory: _initialCategory }: { initial
   }, []);
 
   useEffect(() => {
+    if (initialListings !== null) return;
     void load();
-  }, [load, retry]);
+  }, [initialListings, load, retry]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return listings;
     return listings.filter((l) =>
-      [l.brand, l.model, l.variant, l.color, l.year]
+      [l.brand, l.model, l.slug, l.year ? String(l.year) : null]
         .filter(Boolean)
         .join(' ')
         .toLowerCase()
-        .includes(q),
+        .includes(q) ||
+      l.variants.some((v) =>
+        [v.name, v.color].filter(Boolean).join(' ').toLowerCase().includes(q)
+      ),
     );
   }, [listings, query]);
 
   const total = listings.length;
-  const available = listings.filter((l) => l.availability === 'AVAILABLE').length;
 
   return (
     <article>
@@ -64,17 +73,26 @@ export function MotorcyclesPage({ initialCategory: _initialCategory }: { initial
       <section className="border-b border-line bg-mist text-ink">
         <div className="mx-auto w-full max-w-7xl px-4 pb-12 pt-10 md:px-6 md:pb-14 md:pt-14">
           <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-accent-strong md:text-xs">
-            Buddha Chowk · Pokhara
+            Buddha Chowk · Pokhara · Nepal
           </p>
           <h1 className="mt-3 font-mono text-4xl font-bold uppercase leading-[0.95] tracking-tight break-words sm:text-5xl md:text-6xl">
-            The lineup
+            CFMOTO Motorcycles
           </h1>
+          <p className="mt-3 max-w-xl text-sm leading-relaxed text-ink/65">
+            Every listed unit is physically at Buddha Chowk — priced, serviced and ready to ride from the Himalayan Auto Nexus showroom in Pokhara.
+          </p>
+          {!loading && !error && total > 0 ? (
+            <p className="mt-2 max-w-xl text-sm text-ink/50">
+              Browse CFMOTO street bikes Nepal, adventure bikes Nepal and sport bikes Nepal. All
+              CFMOTO motorcycle prices in Nepal shown are on-road prices for Pokhara, Gandaki Province.
+            </p>
+          ) : null}
           <p className="mt-4 font-mono text-xs uppercase tracking-[0.25em] text-ink/65">
             {loading
               ? 'Loading the showroom…'
               : error
-                ? 'Genuine CFMoto motorcycles'
-                : `${total} listing${total === 1 ? '' : 's'} · ${available} available at Buddha Chowk`}
+                ? 'Genuine CFMOTO motorcycles'
+                : `${total} model${total === 1 ? '' : 's'} in the lineup`}
           </p>
 
           {!error ? (

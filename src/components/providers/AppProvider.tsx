@@ -12,9 +12,11 @@ import {
   useContext,
   useMemo,
   useState,
+  useEffect,
   type ReactNode,
 } from 'react';
 import type { WebsiteRoute } from '@/lib/types';
+import { routeFromBrowserLocation, routeHref } from '@/lib/website-routes';
 
 interface AppContextValue {
   route: WebsiteRoute;
@@ -23,12 +25,28 @@ interface AppContextValue {
 
 const AppContext = createContext<AppContextValue | null>(null);
 
-export function AppProvider({ children }: { children: ReactNode }) {
-  const [route, setRoute] = useState<WebsiteRoute>({ page: 'home' });
+export function AppProvider({
+  children,
+  initialRoute = { page: 'home' },
+}: {
+  children: ReactNode;
+  initialRoute?: WebsiteRoute;
+}) {
+  const [route, setRoute] = useState<WebsiteRoute>(initialRoute);
 
   const navigate = useCallback((r: WebsiteRoute) => {
+    const href = routeHref(r);
+    if (`${window.location.pathname}${window.location.search}` !== href) {
+      window.history.pushState(null, '', href);
+    }
     setRoute(r);
     window.scrollTo({ top: 0 });
+  }, []);
+
+  useEffect(() => {
+    const handlePopState = () => setRoute(routeFromBrowserLocation());
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
   const value = useMemo<AppContextValue>(

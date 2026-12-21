@@ -44,7 +44,7 @@ bun run build
 # 若用户/AI 编辑项目时改写或删除了该配置，bun run build 仍会成功（static 照常
 # 产出、退出码 0），但 standalone 缺失——打出的包里没有 server.js，部署到 FC 后
 # start.sh 找不到 next-service-dist/server.js → 不启动 Next → Caddy:81 反代空的
-# 3000 → FC 健康检查 120s 超时失败（线上 warmup_412 / FunctionNotStarted 的主因）。
+# 3001 → FC 健康检查 120s 超时失败（线上 warmup_412 / FunctionNotStarted 的主因）。
 # 这里做一次自愈：仅在确实缺失时，给 next.config 补回 output:"standalone" 并重建。
 # 正常项目（已生成 server.js）整段跳过，不读写任何用户文件。
 if [ ! -f ".next/standalone/server.js" ]; then
@@ -139,11 +139,6 @@ fi
 # 依赖清单，在构建期将生产依赖固化到产物，并保持 Python 源码的项目相对路径。
 PROJECT_DIR="$NEXTJS_PROJECT_DIR" BUILD_DIR="$BUILD_DIR" \
     bash "$SCRIPT_DIR/python-runtime-build.sh"
-
-# 有 Preview 数据库时复制现有数据；没有时直接在部署产物中初始化空库。
-# 模板源码不携带 db/custom.db，不能依赖 dev.sh 必须在 Deploy 前成功运行过。
-PROJECT_DIR="$NEXTJS_PROJECT_DIR" BUILD_DIR="$BUILD_DIR" \
-    bash "$SCRIPT_DIR/database-runtime-build.sh"
 
 # 复制 Caddyfile（如果存在）
 if [ -f "Caddyfile" ]; then

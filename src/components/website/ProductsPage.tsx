@@ -15,22 +15,24 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ProductCard } from '@/components/website/ProductCard';
+import { RouteLink } from '@/components/website/RouteLink';
 import { cn } from '@/lib/utils';
+import { slugify } from '@/lib/website-routes';
 
 export function ProductsPage({
   kind,
   initialCategory,
+  initialItems = null,
 }: {
   kind: 'ACCESSORY' | 'PART';
   initialCategory?: string;
+  initialItems?: PublicProductCard[] | null;
 }) {
   const { navigate } = useApp();
-  const [items, setItems] = useState<PublicProductCard[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [items, setItems] = useState<PublicProductCard[]>(initialItems ?? []);
+  const [loading, setLoading] = useState(initialItems === null);
   const [error, setError] = useState<string | null>(null);
   const [retry, setRetry] = useState(0);
-  /** User-picked chip (null = follow the deep-link pre-filter). */
-  const [picked, setPicked] = useState<string | null>(null);
   const [query, setQuery] = useState('');
 
   const load = useCallback(async () => {
@@ -47,8 +49,9 @@ export function ProductsPage({
   }, [kind]);
 
   useEffect(() => {
+    if (initialItems !== null) return;
     void load();
-  }, [load, retry]);
+  }, [initialItems, load, retry]);
 
   // Distinct categories (name → name) in encounter order.
   const categories = useMemo(() => {
@@ -59,33 +62,30 @@ export function ProductsPage({
         seen.set(item.categoryName, item.categoryName);
       }
     }
-    return Array.from(seen.entries()).map(([slug, name]) => ({ slug, name }));
+    return Array.from(seen.values()).map((name) => ({ slug: slugify(name), name }));
   }, [items]);
 
-  // Active chip: the user's pick wins; otherwise the deep-link category
-  // pre-filter (a categorySlug) applies once the items are known.
-  const category =
-    picked ??
-    (initialCategory && categories.some((c) => c.slug === initialCategory) ? initialCategory : 'ALL');
+  // The selected category is part of the URL so it can be shared and indexed.
+  const initialCategorySlug = categories.find(
+    (category) => category.slug === initialCategory || category.name === initialCategory,
+  )?.slug;
+  const category = initialCategorySlug ?? 'ALL';
+  const activeCategoryName = categories.find((item) => item.slug === category)?.name;
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return items.filter((p) => {
-      if (category !== 'ALL' && p.categoryName !== category) return false;
+      if (activeCategoryName && p.categoryName !== activeCategoryName) return false;
       if (q && !`${p.name} ${p.sku} ${p.brand ?? ''} ${p.categoryName ?? ''}`.toLowerCase().includes(q)) {
         return false;
       }
       return true;
     });
-  }, [items, category, query]);
-
-  const clearFilters = useCallback(() => {
-    setPicked('ALL');
-    setQuery('');
-  }, []);
+  }, [items, activeCategoryName, query]);
 
   const noun = kind === 'ACCESSORY' ? 'accessory' : 'part';
   const nounPlural = kind === 'ACCESSORY' ? 'accessories' : 'parts';
+  const listingPage = kind === 'ACCESSORY' ? 'accessories' : 'parts';
 
   return (
     <article>
@@ -98,6 +98,11 @@ export function ProductsPage({
           <h1 className="mt-3 font-mono text-4xl font-bold uppercase leading-[0.95] tracking-tight break-words sm:text-5xl md:text-6xl">
             {kind === 'ACCESSORY' ? 'Accessories' : 'Spare parts'}
           </h1>
+          <p className="mt-3 max-w-xl text-sm leading-relaxed text-ink/65">
+            {kind === 'ACCESSORY'
+              ? 'Genuine CFMOTO motorcycle accessories Pokhara — helmets, riding gloves, jackets and touring equipment stocked and fitted at the Himalayan Auto Nexus showroom, Buddha Chowk. CFMOTO Pokhara — your local CFMOTO dealer Nepal for accessories.'
+              : 'Genuine CFMOTO spare parts in Pokhara — model-specific components for the 450NK, 450MT, 450SR and other CFMOTO motorcycles, stocked on-site at Himalayan Auto Nexus, Buddha Chowk. Genuine spare parts Nepal-wide. CFMOTO Pokhara — parts stocked by your CFMOTO dealer Nepal. Order CFMOTO parts Nepal-wide.'}
+          </p>
           <p className="mt-4 font-mono text-xs uppercase tracking-[0.25em] text-ink/65">
             {loading
               ? 'Loading the showroom…'
@@ -109,13 +114,17 @@ export function ProductsPage({
           {!error ? (
             <>
               <div className="mt-8 flex gap-2 overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                <Chip label="All" active={category === 'ALL'} onClick={() => setPicked('ALL')} />
+                <Chip
+                  label="All"
+                  active={category === 'ALL'}
+                  route={{ page: listingPage }}
+                />
                 {categories.map((c) => (
                   <Chip
                     key={c.slug}
                     label={c.name}
                     active={category === c.slug}
-                    onClick={() => setPicked(c.slug)}
+                    route={{ page: listingPage, category: c.name }}
                   />
                 ))}
               </div>
@@ -174,8 +183,10 @@ export function ProductsPage({
                   : 'Try a different category or search term.'}
               </p>
               {items.length > 0 ? (
-                <Button variant="outline" onClick={clearFilters} className="mt-3 min-h-11">
-                  Clear filters
+                <Button asChild variant="outline" className="mt-3 min-h-11">
+                  <RouteLink route={{ page: listingPage }} onClick={() => setQuery('')}>
+                    Clear filters
+                  </RouteLink>
                 </Button>
               ) : null}
             </div>
@@ -185,7 +196,6 @@ export function ProductsPage({
                 <ProductCard
                   key={p.id}
                   item={p}
-                  onOpen={(item) => navigate({ page: 'product-detail', slug: item.id })}
                   onEnquire={(item) => navigate({ page: 'contact', productId: item.id })}
                 />
               ))}
@@ -197,12 +207,19 @@ export function ProductsPage({
   );
 }
 
-function Chip({ label, active, onClick }: { label: string; active: boolean; onClick: () => void }) {
+function Chip({
+  label,
+  active,
+  route,
+}: {
+  label: string;
+  active: boolean;
+  route: { page: 'accessories' | 'parts'; category?: string };
+}) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
+    <RouteLink
+      route={route}
+      aria-current={active ? 'page' : undefined}
       className={cn(
         'min-h-11 shrink-0 whitespace-nowrap rounded-full border px-4 font-mono text-xs uppercase tracking-[0.18em] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent-brand',
         active
@@ -211,6 +228,6 @@ function Chip({ label, active, onClick }: { label: string; active: boolean; onCl
       )}
     >
       {label}
-    </button>
+    </RouteLink>
   );
 }

@@ -2,9 +2,7 @@
  * Centralized HTTP client for the HimalayanAuto Spring Boot backend —
  * PUBLIC WEBSITE EDITION (no staff auth in this surface).
  *
- * - All backend requests go through the same-origin `/bapi` proxy
- *   (route handler → Spring Boot on :8080), so the backend's CORS
- *   allowlist never rejects arbitrary preview origins.
+ * - Browser and server requests use one configurable Spring API origin.
  * - Normalizes the backend's error shapes into one `ApiError`:
  *     1. ApiResponse envelope  { success:false, error:{ status, code, message, field } }
  *     2. Security filter 401   { code:"UNAUTHORIZED", message:"Authentication required" }
@@ -12,8 +10,7 @@
  */
 
 import type { ApiEnvelope } from './types';
-
-const BACKEND_BASE = '/bapi';
+import { API_BASE_URL } from './config';
 
 export class ApiError extends Error {
   status: number;
@@ -37,13 +34,13 @@ function backendUrl(path: string, query?: Record<string, string | number | boole
     }
   }
   const q = qs.toString();
-  return `${BACKEND_BASE}${path}${q ? `?${q}` : ''}`;
+  return `${API_BASE_URL}${path}${q ? `?${q}` : ''}`;
 }
 
 /** Resolve an image path returned by the backend into a renderable URL. */
 export function assetUrl(path: string | null | undefined): string | null {
   if (!path) return null;
-  if (path.startsWith('/uploads/')) return `${BACKEND_BASE}${path}`;
+  if (path.startsWith('/uploads/')) return `${API_BASE_URL}${path}`;
   return path;
 }
 
@@ -74,15 +71,23 @@ async function requestOnce<T>(
   path: string,
   query: Record<string, string | number | boolean | undefined | null> | undefined,
   body: unknown,
+  requestHeaders?: Record<string, string>,
 ): Promise<T> {
-  const headers: Record<string, string> = {};
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  const headers: Record<string, string> = { ...requestHeaders };
+  const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
+  if (body !== undefined && !isFormData) headers['Content-Type'] = 'application/json';
+  let requestBody: BodyInit | undefined;
+  if (body !== undefined) {
+    requestBody = isFormData && typeof FormData !== 'undefined' && body instanceof FormData
+      ? body
+      : JSON.stringify(body);
+  }
   let res: Response;
   try {
     res = await fetch(backendUrl(path, query), {
       method,
       headers,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: requestBody,
       cache: 'no-store',
     });
   } catch {
@@ -97,7 +102,9 @@ async function requestOnce<T>(
     try {
       payload = JSON.parse(text);
     } catch {
-      payload = null;
+      if (res.ok) {
+        throw new ApiError(res.status, 'INVALID_RESPONSE', 'The backend returned an invalid response.');
+      }
     }
   }
 
@@ -120,13 +127,21 @@ export async function apiRequest<T>(
   opts?: {
     query?: Record<string, string | number | boolean | undefined | null>;
     body?: unknown;
+    headers?: Record<string, string>;
   },
 ): Promise<T> {
-  return requestOnce<T>(method, path, opts?.query, opts?.body);
+  return requestOnce<T>(method, path, opts?.query, opts?.body, opts?.headers);
 }
 
-export const backendGet = <T>(path: string, query?: Record<string, string | number | boolean | undefined | null>) =>
-  apiRequest<T>('GET', path, { query });
+export const backendGet = <T>(
+  path: string,
+  query?: Record<string, string | number | boolean | undefined | null>,
+  headers?: Record<string, string>,
+) => apiRequest<T>('GET', path, { query, headers });
 
-export const backendPost = <T>(path: string, body?: unknown, query?: Record<string, string | number | boolean | undefined | null>) =>
-  apiRequest<T>('POST', path, { body, query });
+export const backendPost = <T>(
+  path: string,
+  body?: unknown,
+  query?: Record<string, string | number | boolean | undefined | null>,
+  headers?: Record<string, string>,
+) => apiRequest<T>('POST', path, { body, query, headers });

@@ -12,45 +12,40 @@ import { MessagesSquare, PackageX } from 'lucide-react';
 import type { PublicProductCard as ProductCardData } from '@/lib/backend/types';
 import { assetUrl } from '@/lib/backend/client';
 import { formatNpr } from '@/lib/format';
+import { productEntitySlug } from '@/lib/website-routes';
 import { SafeImage } from '@/components/SafeImage';
 import { Button } from '@/components/ui/button';
+import { RouteLink } from '@/components/website/RouteLink';
 import { cn } from '@/lib/utils';
 
 export function ProductCard({
   item,
-  onOpen,
   onEnquire,
 }: {
   item: ProductCardData;
-  onOpen?: (item: ProductCardData) => void;
   /** Optional quick-enquiry path (contact form prefilled with this product). */
   onEnquire?: (item: ProductCardData) => void;
 }) {
-  const open = () => onOpen?.(item);
+  const detailRoute = {
+    page: 'product-detail' as const,
+    slug: item.id,
+    entitySlug: productEntitySlug(item.name),
+    productType: item.itemType,
+  };
 
   return (
-    <article
-      role="button"
-      tabIndex={0}
-      aria-label={`View details for ${item.name}`}
-      onClick={open}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          open();
-        }
-      }}
-      className="group flex h-full cursor-pointer flex-col overflow-hidden rounded-xl border border-line bg-white shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-brand focus-visible:ring-offset-2"
-    >
+    <article className="group flex h-full flex-col overflow-hidden rounded-xl border border-line bg-white shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-lg">
       <div className="relative overflow-hidden">
-        <SafeImage
-          src={assetUrl(item.images[0] ?? null)}
-          alt={item.name}
-          className={cn(
-            'aspect-square w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]',
-            !item.inStock && 'grayscale',
-          )}
-        />
+        <RouteLink route={detailRoute} className="block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-brand">
+          <SafeImage
+            src={assetUrl(item.images[0] ?? null)}
+            alt={item.name}
+            className={cn(
+              'aspect-square w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]',
+              !item.inStock && 'grayscale',
+            )}
+          />
+        </RouteLink>
         {!item.inStock ? (
           <span className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-ink/85 px-2.5 py-1 text-xs font-medium text-white">
             <PackageX className="h-3.5 w-3.5" aria-hidden />
@@ -67,7 +62,9 @@ export function ProductCard({
         <span className="font-mono text-[11px] uppercase tracking-[0.22em] text-[#687780]">
           {item.brand ?? 'Generic'}
         </span>
-        <h3 className="font-serif text-base font-semibold leading-snug text-ink">{item.name}</h3>
+        <h3 className="font-serif text-base font-semibold leading-snug text-ink">
+          <RouteLink route={detailRoute} className="hover:text-accent-strong">{item.name}</RouteLink>
+        </h3>
         <div className="flex flex-wrap items-baseline gap-2 pt-0.5">
           <p className="font-mono text-[15px] font-semibold text-ink">
             {item.price !== null ? formatNpr(item.price) : 'Price on request'}
@@ -106,16 +103,8 @@ export function ProductCard({
                 Enquire
               </Button>
             ) : null}
-            <Button
-              size="sm"
-              variant="outline"
-              className="min-h-9 px-3 text-xs"
-              onClick={(e) => {
-                e.stopPropagation();
-                open();
-              }}
-            >
-              Details
+            <Button asChild size="sm" variant="outline" className="min-h-9 px-3 text-xs">
+              <RouteLink route={detailRoute}>Details</RouteLink>
             </Button>
           </span>
         </div>

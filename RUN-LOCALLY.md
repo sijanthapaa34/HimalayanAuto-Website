@@ -20,13 +20,21 @@ bun install        # or: npm install
 
 ## 2. Configure the backend URL (optional)
 
-The site proxies API calls through `src/app/bapi/[...path]/route.ts`. By
-default it targets `http://localhost:8080`. Override with an env var if your
-backend runs elsewhere:
+The browser and server-rendered page call the Spring API directly using
+`NEXT_PUBLIC_API_BASE_URL`. It defaults to `http://localhost:8080` in
+development and `https://api.himalayanauto.com` in production. Override it
+through `.env.local` for development or set it in the production build
+environment (Next.js embeds public variables at build time):
 
 ```bash
-echo 'BACKEND_BASE_URL=http://localhost:8080' > .env.local
+cp .env.example .env.local
 ```
+
+Direct browser requests also require the Spring API CORS allowlist to include
+the frontend origin (`http://localhost:3001` locally and
+`https://www.himalayanauto.com` in production). Server-rendered requests use
+the private `API_REQUEST_ORIGIN` setting; its production default matches the
+currently allowlisted apex origin.
 
 ## 3. Run
 
@@ -34,7 +42,7 @@ echo 'BACKEND_BASE_URL=http://localhost:8080' > .env.local
 bun run dev        # or: npm run dev
 ```
 
-Open http://localhost:3000.
+Open http://localhost:3001.
 
 > The staff app (port 3100) controls what appears here: banners, featured
 > motorcycles/products, promotional sections and the site-wide publication
@@ -64,7 +72,5 @@ Change colors there — components consume the tokens (`bg-mist`,
 
 ## Notes
 
-- The H2/SQLite files (`db/`, `prisma/`) are leftover scaffolding from the
-  template; the website itself does not read them at runtime.
 - `public/downloads/` holds the downloadable project zips and is not part of
   the app.
